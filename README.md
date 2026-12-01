@@ -1,0 +1,177 @@
+# Environmental Social Platform
+
+A mobile-first environmental social platform for discovering environmental news, sharing trusted external articles, connecting with like-minded people, participating in public communities, and completing practical daily environmental challenges.
+
+## Product vision
+
+Bring environmental information and environmental action together in one community.
+
+### Initial features
+
+- Local and international environmental, nature, wildlife, science, space, archaeology, climate, and conservation news.
+- Hybrid news ingestion through external APIs, RSS feeds, and user-submitted article links.
+- User profiles, mutual friendships, article voting, comments, and bookmarks.
+- Public communities with owners, admins, moderators, and members.
+- Configurable community post approval.
+- Direct messages, group conversations, and community chat.
+- Random shared daily environmental challenges.
+- Points, streaks, badges, and profile activity statistics.
+- In-app notifications and mobile push notifications.
+- Content reporting and platform administration.
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Mobile | React Native, Expo, TypeScript |
+| Navigation | Expo Router |
+| Server-state management | TanStack Query |
+| Client-state management | Zustand (where needed) |
+| Backend | Node.js, Express.js, TypeScript |
+| Database | PostgreSQL on Neon (target); local MySQL for development |
+| ORM/migrations | Prisma |
+| Real-time | Socket.IO |
+| Media | Cloudinary or compatible object storage |
+| Push notifications | Firebase Cloud Messaging |
+| Email | Resend or replaceable email provider |
+| Backend hosting | Render |
+| Android builds | Expo EAS Build |
+
+The backend starts as a modular monolith. Do not introduce microservices without a demonstrated need and an approved architecture change.
+
+## Repository layout
+
+```text
+environment-platform/
+  frontend/               # Expo application (initial setup)
+  backend/                # Express API (initial setup)
+  docs/
+  architecture.md         # Architecture and initial database design
+  AGENTS.md               # Mandatory AI coding-agent instructions
+  skills.md               # Optional task-specific skill index
+  README.md
+```
+
+The exact folders may evolve as implementation begins. Keep responsibilities separated and update this document when the actual structure changes.
+
+## Getting started
+
+Each workspace now has an initial setup with its own `.env.example`. Never commit real secrets.
+
+### Prerequisites
+
+- Node.js LTS and npm
+- Git
+- Local MySQL for development (the backend `.env` uses `mysql://.../econews`)
+- PostgreSQL access on Neon for hosted development
+- Expo Go for early device testing, and/or an Android emulator
+- An Expo/EAS account for APK builds
+
+### Environment configuration
+
+Create local environment files from the relevant `.env.example` files. Never commit real secrets.
+
+Expected backend configuration will include values similar to:
+
+```dotenv
+NODE_ENV=development
+PORT=3000
+DATABASE_URL=
+DIRECT_URL=
+ACCESS_TOKEN_SECRET=
+REFRESH_TOKEN_SECRET=
+CORS_ORIGIN=
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+FIREBASE_PROJECT_ID=
+FIREBASE_CLIENT_EMAIL=
+FIREBASE_PRIVATE_KEY=
+RESEND_API_KEY=
+```
+
+Use the actual variable names defined by the implementation. The backend currently requires `DATABASE_URL`; for local development it is a MySQL connection string such as `mysql://user:password@localhost:3306/econews`. `DIRECT_URL` is reserved for the hosted PostgreSQL/Prisma setup and is not used yet. Do not copy production credentials into local development.
+
+Expected mobile configuration may include:
+
+```dotenv
+EXPO_PUBLIC_API_URL=http://localhost:3000/api/v1
+```
+
+For a physical Android device, `localhost` refers to the device itself. Use the development machine's LAN address or a reachable development backend. Do not expose private secrets through `EXPO_PUBLIC_*` variables.
+
+### Development commands
+
+```bash
+# Backend
+cd backend
+npm install
+npm run dev
+
+# Mobile
+cd frontend
+npm install
+npm start
+```
+
+Do not run database reset or destructive migration commands against shared or production environments.
+
+## Architecture and database
+
+Read [`architecture.md`](./architecture.md) for:
+- Product decisions and high-level architecture.
+- Mobile and backend module boundaries.
+- The initial 45-entity PostgreSQL schema.
+- Relationships, indexes, integrity rules, security, and scalability guidance.
+- API and deployment principles.
+
+`backend/prisma/schema.prisma` currently contains only the local MySQL datasource. Models and versioned migrations will be added phase by phase and will become the implementation source of truth at that point.
+
+## AI coding-agent instructions
+
+All coding agents must follow [`AGENTS.md`](./AGENTS.md).
+
+Key requirements:
+- UI components and screens are presentation-only.
+- Business logic belongs in hooks/use cases/services, not visual components.
+- Controllers handle HTTP translation only.
+- Services own business rules.
+- Repositories own database queries.
+- External providers are isolated behind replaceable interfaces/adapters.
+- Add tests and run quality checks for every meaningful change.
+- Avoid giant files, circular dependencies, duplicated logic, and unnecessary abstractions.
+
+[`skills.md`](./skills.md) is optional. Agents should consult it only when a task matches a listed playbook; it is not required for unrelated work.
+
+## Development principles
+
+1. Build one coherent feature slice at a time.
+2. Keep modules independently understandable.
+3. Validate all untrusted input on the backend.
+4. Enforce authorization server-side.
+5. Keep API DTOs separate from database models.
+6. Use transactions for operations that must remain consistent.
+7. Make scheduled jobs and reward operations safe to retry.
+8. Store uploaded media outside PostgreSQL.
+9. Document material architecture and schema changes.
+10. Prefer maintainability and correctness over premature optimization.
+
+## Deployment direction
+
+- **Database:** Neon PostgreSQL.
+- **Backend:** Render web service.
+- **Media:** Cloudinary or compatible object storage.
+- **Push:** Firebase Cloud Messaging.
+- **Android:** EAS Build APK for internal testing and distribution.
+
+Production deployment requires configured environment variables, secure database access, migrations, health checks, logging, backups/retention planning, and end-to-end testing. An APK build alone does not publish the app to Google Play.
+
+## Project status
+
+**Current stage:** Initial frontend and backend scaffolding, with the backend connected to local MySQL.
+
+The Expo app and Express API have base configuration, separation of concerns, environment configuration, and a placeholder article feed. The backend has a validated `DATABASE_URL`, Prisma Client, and a health endpoint that reports database status. Prisma models/migrations, authentication, real-time features, jobs and provider integrations are intentionally deferred. See [`architecture.md`](./architecture.md) for the full planned scope.
+
+## License
+
+No license has been selected yet. Add a license before publishing the repository for public reuse.

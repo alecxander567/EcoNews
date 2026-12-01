@@ -1,0 +1,9 @@
+// Local development datasource. Models will be added phase by phase.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}

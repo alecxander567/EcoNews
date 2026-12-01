@@ -1,0 +1,889 @@
+# Environmental Social Platform — Architecture
+
+> **Document status:** Initial architecture baseline (v1.0)  
+> **Last updated:** 2026-12-01  
+> **Status:** Proposed; subject to implementation validation and product decisions.
+
+## 1. Product overview
+
+The Environmental Social Platform is a mobile-first environmental information and community network. It combines:
+
+- Local and international environmental, nature, wildlife, science, space, archaeology, climate, and conservation news.
+- User-submitted links to external articles, with moderation.
+- Mutual friendships, profiles, voting, bookmarks, and comments.
+- Public interest-based communities with configurable post approval and community roles.
+- Direct, group, and community messaging.
+- Random daily environmental challenges.
+- Points, streaks, badges, and profile activity analytics.
+- In-app and push notifications.
+- Platform-wide reporting and administration.
+
+The platform should encourage reliable environmental information and practical environmental action. It should not imply that an external article is owned by the platform or reproduce copyrighted publisher content without permission.
+
+## 2. Product decisions
+
+These are the agreed initial decisions, not permanent technical limitations.
+
+| Area | Initial decision |
+|---|---|
+| Mobile client | React Native + Expo + TypeScript |
+| Backend | Node.js + Express.js + TypeScript |
+| Database | PostgreSQL hosted on Neon |
+| ORM and migrations | Prisma |
+| News ingestion | Hybrid: APIs + RSS + user-submitted external links |
+| Friend model | Mutual friendship request and acceptance |
+| Communities | Public and discoverable; joining is immediate |
+| Community moderation | Per-community configurable post approval |
+| Daily challenges | Shared platform-wide random selection |
+| Real-time messaging | Socket.IO |
+| Media storage | Cloudinary or compatible object storage |
+| Push notifications | Firebase Cloud Messaging |
+| Backend deployment | Render |
+| Android distribution | EAS Build APK for testing/distribution |
+| API style | REST initially; Socket.IO for real-time events |
+
+The architecture is a **modular monolith**, not microservices. Keep modules independently organized so they can be extracted later only if scale and operational needs justify it.
+
+## 3. High-level architecture
+
+```mermaid
+flowchart TB
+    Mobile[React Native + Expo app]
+    Admin[Future web administration client]
+    API[Express + TypeScript API]
+    Socket[Socket.IO gateway]
+    Jobs[Background jobs / scheduled tasks]
+    DB[(Neon PostgreSQL)]
+    Media[Cloudinary / object storage]
+    FCM[Firebase Cloud Messaging]
+    News[External news APIs and RSS feeds]
+    Email[Email provider]
+
+    Mobile --> API
+    Mobile <--> Socket
+    Admin --> API
+    API --> DB
+    API --> Media
+    API --> FCM
+    API --> Email
+    Socket --> DB
+    Jobs --> News
+    Jobs --> DB
+    Jobs --> FCM
+```
+
+### Runtime responsibilities
+
+- **Mobile app:** rendering, navigation, local interaction state, form validation for user experience, API calls, secure token handling, and presentation.
+- **REST API:** authentication, authorization, validation, business rules, persistence, and response shaping.
+- **Socket.IO:** real-time message delivery, typing indicators, presence, and relevant live updates. PostgreSQL remains the durable source of truth.
+- **Background jobs:** news ingestion, daily challenge generation, notification dispatch/retries, cleanup, and aggregate refreshes.
+- **PostgreSQL:** authoritative structured data and transactional consistency.
+- **Object storage:** images and files. Store URLs and metadata in PostgreSQL, not file binaries.
+- **External providers:** news sources, FCM, email, and media services. Integrations must be behind adapters/services so providers can be replaced.
+
+## 4. Technology choices and boundaries
+
+### Mobile
+
+- React Native, Expo, TypeScript, Expo Router.
+- TanStack Query for server state and caching.
+- Zustand only for small cross-screen client state where needed.
+- React Hook Form + Zod for forms and client-side validation.
+- Keep UI components presentational. They must not contain API requests, database concepts, permission decisions, or business workflows.
+
+### Backend
+
+- Node.js + Express.js + TypeScript.
+- Prisma for schema management, migrations, and database access.
+- Zod (or a consistently selected validation library) for request validation.
+- Socket.IO for real-time features.
+- A job scheduler/queue abstraction for recurring and retryable work. Start with a simple scheduler if appropriate; introduce a durable queue such as BullMQ only when Redis and operational requirements justify it.
+- Use structured logging and centralized error handling.
+
+### Infrastructure
+
+- Neon PostgreSQL.
+- Render backend service.
+- Cloudinary or compatible object storage.
+- Firebase Cloud Messaging.
+- Resend or another replaceable email provider.
+- EAS Build for Android APK generation.
+
+Do not commit secrets. Use environment variables and separate development, staging, and production configuration.
+
+## 5. Backend module boundaries
+
+Recommended structure:
+
+```text
+backend/
+  prisma/
+    schema.prisma
+    migrations/
+    seed.ts
+  src/
+    app.ts
+    server.ts
+    config/
+    shared/
+      errors/
+      middleware/
+      validation/
+      types/
+      utils/
+    infrastructure/
+      database/
+      storage/
+      email/
+      push/
+      news-providers/
+      jobs/
+    modules/
+      auth/
+        auth.routes.ts
+        auth.controller.ts
+        auth.service.ts
+        auth.repository.ts
+        auth.validation.ts
+        auth.types.ts
+      users/
+      friends/
+      articles/
+      news-ingestion/
+      communities/
+      messaging/
+      challenges/
+      gamification/
+      notifications/
+      reports/
+      administration/
+    sockets/
+    jobs/
+  tests/
+```
+
+Each module owns its routes, controller, service, repository, validation, and module-specific types where applicable.
+
+**Dependency direction:**
+
+```text
+Routes -> Controllers -> Services -> Repositories -> Database
+                         |
+                         +-> provider interfaces -> infrastructure adapters
+```
+
+- Routes define HTTP endpoints and middleware composition.
+- Controllers translate HTTP input/output; they do not implement business rules.
+- Services implement use cases and business rules.
+- Repositories encapsulate persistence queries.
+- Provider interfaces isolate external services.
+- Infrastructure adapters implement provider interfaces.
+- Shared code must remain genuinely cross-cutting; do not use `shared/` as a dumping ground.
+
+Avoid circular module dependencies. Cross-module operations should call an exported service interface or publish a domain event, not reach into another module's private files.
+
+## 6. Mobile module boundaries
+
+Recommended structure:
+
+```text
+mobile/
+  app/                         # Expo Router route files/layouts only
+  src/
+    components/
+      ui/                      # Generic reusable visual components
+      layout/                  # Shared visual layouts
+    features/
+      auth/
+        screens/               # Screen composition
+        components/            # Feature-specific presentational UI
+        hooks/                 # Feature orchestration and view state
+        services/              # API client calls
+        schemas/               # Form/input schemas
+        types/
+      news/
+      friends/
+      communities/
+      messaging/
+      challenges/
+      gamification/
+      profile/
+      notifications/
+    navigation/
+    lib/
+      api/
+      query/
+      storage/
+    stores/                    # Small client-only state
+    theme/
+    assets/
+```
+
+**UI-only rule:** `components/` and `screens/` render props/state and forward user actions. They must not fetch data directly, call `fetch`/Axios, access AsyncStorage directly, contain business calculations, or decide authorization.
+
+- API calls belong in feature `services/` or a shared typed API client.
+- Reusable orchestration belongs in feature hooks.
+- Server state belongs in TanStack Query.
+- Client-only state belongs in a small store or local component state.
+- Theme tokens and visual primitives belong in `theme/` and `components/ui/`.
+- Expo Router files should be thin route declarations that compose feature screens.
+
+## 7. Initial database design
+
+### 7.1 Database conventions
+
+- PostgreSQL.
+- UUID primary keys (`gen_random_uuid()`).
+- `TIMESTAMPTZ` for instants; store and process timestamps in UTC.
+- `snake_case` table and column names.
+- Explicit foreign keys, unique constraints, and indexes.
+- Use transactions for multi-record business operations.
+- Prefer `ON DELETE RESTRICT` or soft deletion for valuable/auditable content. Cascade only for dependent records whose lifecycle is truly owned by the parent.
+- Use JSONB only for genuinely flexible metadata, not as a substitute for relational columns.
+- Keep uploaded files in object storage; database rows store URLs, provider keys, and metadata.
+- Enum values below are an initial contract. They can be changed through migrations as product requirements evolve.
+
+### 7.2 Entity inventory
+
+The baseline contains 45 entities across nine domains.
+
+| Domain | Entities |
+|---|---|
+| Identity | `users`, `user_profiles`, `user_settings`, `user_sessions`, `user_blocks` |
+| Social | `friend_requests`, `user_friends` |
+| News | `articles`, `article_sources`, `article_categories`, `article_tags`, `article_category_assignments`, `article_tag_assignments`, `article_votes`, `article_comments`, `article_bookmarks`, `article_submissions`, `article_views` |
+| Communities | `communities`, `community_members`, `community_posts`, `community_post_attachments`, `community_post_votes`, `community_post_comments`, `community_moderation_logs` |
+| Messaging | `conversations`, `conversation_members`, `messages`, `message_attachments`, `message_read_receipts` |
+| Challenges | `challenge_categories`, `challenge_templates`, `daily_challenges`, `user_challenge_completions`, `challenge_proofs` |
+| Gamification | `user_points`, `point_transactions`, `badges`, `user_badges`, `user_streaks` |
+| Notifications | `notifications`, `user_push_tokens` |
+| Governance | `user_roles`, `content_reports`, `admin_logs` |
+
+### 7.3 Initial PostgreSQL schema (DDL baseline)
+
+This is a starting schema, not a generated migration. Review it, add any product-specific fields, and test it against the selected Prisma version before applying it to a shared or production database. Prisma models should be the canonical schema once adopted; do not maintain independent conflicting DDL and Prisma definitions.
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- Enums
+CREATE TYPE account_status AS ENUM ('ACTIVE', 'SUSPENDED', 'DEACTIVATED');
+CREATE TYPE theme_preference AS ENUM ('LIGHT', 'DARK', 'SYSTEM');
+CREATE TYPE friend_request_status AS ENUM ('PENDING', 'ACCEPTED', 'DECLINED', 'CANCELLED');
+CREATE TYPE article_origin AS ENUM ('API', 'RSS', 'USER_SUBMITTED', 'EDITORIAL');
+CREATE TYPE article_status AS ENUM ('PUBLISHED', 'ARCHIVED', 'REMOVED');
+CREATE TYPE submission_status AS ENUM ('PENDING', 'APPROVED', 'REJECTED');
+CREATE TYPE vote_type AS ENUM ('UPVOTE', 'DOWNVOTE');
+CREATE TYPE community_role AS ENUM ('OWNER', 'ADMIN', 'MODERATOR', 'MEMBER');
+CREATE TYPE membership_status AS ENUM ('ACTIVE', 'BANNED');
+CREATE TYPE community_post_status AS ENUM ('PENDING', 'PUBLISHED', 'REJECTED', 'REMOVED');
+CREATE TYPE conversation_type AS ENUM ('DIRECT', 'GROUP', 'COMMUNITY');
+CREATE TYPE message_type AS ENUM ('TEXT', 'IMAGE', 'FILE', 'SYSTEM');
+CREATE TYPE challenge_completion_status AS ENUM ('COMPLETED', 'REVOKED');
+CREATE TYPE point_transaction_type AS ENUM ('CHALLENGE_COMPLETED', 'BADGE_REWARD', 'ADMIN_ADJUSTMENT');
+CREATE TYPE notification_type AS ENUM (
+  'FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'ARTICLE_VOTE', 'ARTICLE_COMMENT',
+  'COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED', 'NEW_MESSAGE',
+  'CHALLENGE_AVAILABLE', 'CHALLENGE_COMPLETED', 'BADGE_EARNED', 'SYSTEM'
+);
+CREATE TYPE platform_role AS ENUM ('USER', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN');
+CREATE TYPE report_status AS ENUM ('PENDING', 'REVIEWING', 'RESOLVED', 'DISMISSED');
+
+-- 1. Identity and profiles
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email VARCHAR(320) NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  email_verified_at TIMESTAMPTZ,
+  account_status account_status NOT NULL DEFAULT 'ACTIVE',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE user_profiles (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  username VARCHAR(30) NOT NULL UNIQUE,
+  display_name VARCHAR(80) NOT NULL,
+  bio VARCHAR(500),
+  avatar_url TEXT,
+  location VARCHAR(160),
+  website_url TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE user_settings (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  theme theme_preference NOT NULL DEFAULT 'SYSTEM',
+  language VARCHAR(12) NOT NULL DEFAULT 'en',
+  push_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  email_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE user_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  refresh_token_hash TEXT NOT NULL UNIQUE,
+  device_name VARCHAR(160),
+  device_id VARCHAR(200),
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE user_blocks (
+  blocker_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (blocker_id, blocked_id),
+  CHECK (blocker_id <> blocked_id)
+);
+
+-- 2. Mutual friendships
+CREATE TABLE friend_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  receiver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status friend_request_status NOT NULL DEFAULT 'PENDING',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  responded_at TIMESTAMPTZ,
+  CHECK (sender_id <> receiver_id)
+);
+CREATE UNIQUE INDEX friend_requests_one_pending_pair
+  ON friend_requests (LEAST(sender_id, receiver_id), GREATEST(sender_id, receiver_id))
+  WHERE status = 'PENDING';
+
+CREATE TABLE user_friends (
+  user_id_low UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id_high UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id_low, user_id_high),
+  CHECK (user_id_low < user_id_high)
+);
+
+-- 3. News and articles
+CREATE TABLE article_sources (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(200) NOT NULL,
+  source_type VARCHAR(30) NOT NULL CHECK (source_type IN ('API', 'RSS', 'PUBLISHER', 'USER_SUBMITTED')),
+  website_url TEXT,
+  feed_url TEXT,
+  external_source_key VARCHAR(300),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE articles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  source_id UUID REFERENCES article_sources(id) ON DELETE SET NULL,
+  submitted_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  origin article_origin NOT NULL,
+  title VARCHAR(500) NOT NULL,
+  summary TEXT,
+  content_excerpt TEXT,
+  canonical_url TEXT NOT NULL UNIQUE,
+  image_url TEXT,
+  publisher_name VARCHAR(200),
+  published_at TIMESTAMPTZ,
+  status article_status NOT NULL DEFAULT 'PUBLISHED',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE article_categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(100) NOT NULL,
+  slug VARCHAR(120) NOT NULL UNIQUE,
+  description TEXT
+);
+
+CREATE TABLE article_tags (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(80) NOT NULL,
+  slug VARCHAR(100) NOT NULL UNIQUE
+);
+
+CREATE TABLE article_category_assignments (
+  article_id UUID NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+  category_id UUID NOT NULL REFERENCES article_categories(id) ON DELETE CASCADE,
+  PRIMARY KEY (article_id, category_id)
+);
+
+CREATE TABLE article_tag_assignments (
+  article_id UUID NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+  tag_id UUID NOT NULL REFERENCES article_tags(id) ON DELETE CASCADE,
+  PRIMARY KEY (article_id, tag_id)
+);
+
+CREATE TABLE article_votes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  article_id UUID NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  vote vote_type NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (article_id, user_id)
+);
+
+CREATE TABLE article_comments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  article_id UUID NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  parent_comment_id UUID REFERENCES article_comments(id) ON DELETE CASCADE,
+  content TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE article_bookmarks (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  article_id UUID NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, article_id)
+);
+
+CREATE TABLE article_submissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  submitted_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  source_url TEXT NOT NULL,
+  proposed_title VARCHAR(500),
+  status submission_status NOT NULL DEFAULT 'PENDING',
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  review_reason TEXT,
+  article_id UUID UNIQUE REFERENCES articles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reviewed_at TIMESTAMPTZ
+);
+
+CREATE TABLE article_views (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  article_id UUID NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  viewed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 4. Public communities
+CREATE TABLE communities (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(120) NOT NULL,
+  slug VARCHAR(140) NOT NULL UNIQUE,
+  description TEXT,
+  icon_url TEXT,
+  cover_url TEXT,
+  created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  requires_post_approval BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE community_members (
+  community_id UUID NOT NULL REFERENCES communities(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role community_role NOT NULL DEFAULT 'MEMBER',
+  status membership_status NOT NULL DEFAULT 'ACTIVE',
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (community_id, user_id)
+);
+
+CREATE TABLE community_posts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  community_id UUID NOT NULL REFERENCES communities(id) ON DELETE CASCADE,
+  author_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  title VARCHAR(240),
+  content TEXT NOT NULL,
+  status community_post_status NOT NULL DEFAULT 'PUBLISHED',
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  rejection_reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE community_post_attachments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id UUID NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+  file_url TEXT NOT NULL,
+  media_type VARCHAR(80) NOT NULL,
+  position SMALLINT NOT NULL DEFAULT 0
+);
+
+CREATE TABLE community_post_votes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id UUID NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  vote vote_type NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (post_id, user_id)
+);
+
+CREATE TABLE community_post_comments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id UUID NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  parent_comment_id UUID REFERENCES community_post_comments(id) ON DELETE CASCADE,
+  content TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE community_moderation_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  community_id UUID NOT NULL REFERENCES communities(id) ON DELETE CASCADE,
+  moderator_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  post_id UUID REFERENCES community_posts(id) ON DELETE SET NULL,
+  action VARCHAR(40) NOT NULL,
+  reason TEXT,
+  metadata JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 5. Messaging
+CREATE TABLE conversations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_type conversation_type NOT NULL,
+  community_id UUID UNIQUE REFERENCES communities(id) ON DELETE CASCADE,
+  direct_key VARCHAR(100) UNIQUE,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (
+    (conversation_type = 'COMMUNITY' AND community_id IS NOT NULL AND direct_key IS NULL)
+    OR (conversation_type = 'DIRECT' AND community_id IS NULL AND direct_key IS NOT NULL)
+    OR (conversation_type = 'GROUP' AND community_id IS NULL AND direct_key IS NULL)
+  )
+);
+
+CREATE TABLE conversation_members (
+  conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_read_at TIMESTAMPTZ,
+  PRIMARY KEY (conversation_id, user_id)
+);
+
+CREATE TABLE messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  sender_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  content TEXT,
+  message_type message_type NOT NULL DEFAULT 'TEXT',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  edited_at TIMESTAMPTZ,
+  deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE message_attachments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  file_url TEXT NOT NULL,
+  media_type VARCHAR(80) NOT NULL,
+  file_size BIGINT
+);
+
+CREATE TABLE message_read_receipts (
+  message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  read_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (message_id, user_id)
+);
+
+-- 6. Daily challenges
+CREATE TABLE challenge_categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(100) NOT NULL UNIQUE,
+  description TEXT
+);
+
+CREATE TABLE challenge_templates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  category_id UUID REFERENCES challenge_categories(id) ON DELETE SET NULL,
+  title VARCHAR(200) NOT NULL,
+  description TEXT NOT NULL,
+  difficulty VARCHAR(20) NOT NULL DEFAULT 'EASY'
+    CHECK (difficulty IN ('EASY', 'MEDIUM', 'HARD')),
+  points_reward INTEGER NOT NULL DEFAULT 10 CHECK (points_reward >= 0),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE daily_challenges (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  template_id UUID NOT NULL REFERENCES challenge_templates(id) ON DELETE RESTRICT,
+  challenge_date DATE NOT NULL,
+  display_order SMALLINT NOT NULL DEFAULT 1,
+  UNIQUE (template_id, challenge_date),
+  UNIQUE (challenge_date, display_order)
+);
+
+CREATE TABLE user_challenge_completions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  daily_challenge_id UUID NOT NULL REFERENCES daily_challenges(id) ON DELETE RESTRICT,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status challenge_completion_status NOT NULL DEFAULT 'COMPLETED',
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, daily_challenge_id)
+);
+
+CREATE TABLE challenge_proofs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  completion_id UUID NOT NULL REFERENCES user_challenge_completions(id) ON DELETE CASCADE,
+  file_url TEXT NOT NULL,
+  uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 7. Gamification
+CREATE TABLE user_points (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  total_points BIGINT NOT NULL DEFAULT 0 CHECK (total_points >= 0),
+  current_level INTEGER NOT NULL DEFAULT 1 CHECK (current_level >= 1),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE point_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  points INTEGER NOT NULL,
+  transaction_type point_transaction_type NOT NULL,
+  reference_type VARCHAR(60),
+  reference_id UUID,
+  idempotency_key VARCHAR(200) UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE badges (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(120) NOT NULL UNIQUE,
+  description TEXT NOT NULL,
+  icon_url TEXT,
+  criteria_type VARCHAR(80) NOT NULL,
+  criteria_value INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE user_badges (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  badge_id UUID NOT NULL REFERENCES badges(id) ON DELETE CASCADE,
+  earned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, badge_id)
+);
+
+CREATE TABLE user_streaks (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  current_streak INTEGER NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
+  longest_streak INTEGER NOT NULL DEFAULT 0 CHECK (longest_streak >= 0),
+  last_activity_date DATE
+);
+
+-- 8. Notifications
+CREATE TABLE notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  actor_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  notification_type notification_type NOT NULL,
+  reference_type VARCHAR(60),
+  reference_id UUID,
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE user_push_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token TEXT NOT NULL UNIQUE,
+  platform VARCHAR(20) NOT NULL CHECK (platform IN ('ANDROID', 'IOS')),
+  device_id VARCHAR(200),
+  last_used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 9. Platform governance
+CREATE TABLE user_roles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role platform_role NOT NULL DEFAULT 'USER',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, role)
+);
+
+CREATE TABLE content_reports (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  reporter_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  target_type VARCHAR(40) NOT NULL,
+  target_id UUID NOT NULL,
+  reason VARCHAR(100) NOT NULL,
+  description TEXT,
+  status report_status NOT NULL DEFAULT 'PENDING',
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE admin_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  action VARCHAR(120) NOT NULL,
+  target_type VARCHAR(60),
+  target_id UUID,
+  metadata JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- High-value query indexes
+CREATE INDEX idx_articles_feed ON articles (status, published_at DESC);
+CREATE INDEX idx_articles_source ON articles (source_id);
+CREATE INDEX idx_article_votes_article ON article_votes (article_id);
+CREATE INDEX idx_article_comments_thread ON article_comments (article_id, created_at);
+CREATE INDEX idx_article_views_article_date ON article_views (article_id, viewed_at);
+CREATE INDEX idx_community_posts_feed ON community_posts (community_id, status, created_at DESC);
+CREATE INDEX idx_community_members_user ON community_members (user_id, status);
+CREATE INDEX idx_messages_conversation_date ON messages (conversation_id, created_at DESC);
+CREATE INDEX idx_notifications_inbox ON notifications (user_id, is_read, created_at DESC);
+CREATE INDEX idx_daily_challenges_date ON daily_challenges (challenge_date);
+CREATE INDEX idx_completions_user_date ON user_challenge_completions (user_id, completed_at DESC);
+CREATE INDEX idx_reports_queue ON content_reports (status, created_at);
+CREATE INDEX idx_friend_requests_receiver ON friend_requests (receiver_id, status, created_at DESC);
+```
+
+### 7.4 Important schema notes and safeguards
+
+The DDL is intentionally an initial baseline. Before production, implement and test the following in services and/or database constraints:
+
+1. **Friend request lifecycle:** prevent self-requests, prevent duplicate pending requests in either direction, handle reverse-direction pending requests, and create/delete the sorted friendship row atomically on acceptance/removal.
+2. **Friendship key generation:** sort the two UUIDs consistently in the service before inserting `user_friends`.
+3. **Community authorization:** only active members can post or access community chat; only authorized OWNER/ADMIN/MODERATOR roles can moderate. Ensure the creator is inserted as OWNER in the same transaction as community creation.
+4. **Community conversation:** create its conversation transactionally with the community, and synchronize membership/bans with conversation access.
+5. **Direct conversations:** create `direct_key` from the two sorted user IDs; ensure the participants are friends if that is the product rule.
+6. **Article submission approval:** approval must create/link the canonical article and update submission status in one transaction. Validate and normalize URLs and deduplicate canonical URLs.
+7. **Article source types:** keep source metadata and external provider identifiers; never store API keys in source rows.
+8. **Challenge generation:** run once per platform date in the chosen product timezone; use a transaction and the unique constraints to make retries safe.
+9. **Challenge completion and points:** create completion, point transaction, update point balance, and update streak atomically. Enforce one reward per completion with a deterministic idempotency key.
+10. **Content reports:** `target_type` + `target_id` is polymorphic and cannot use a normal foreign key. Validate target existence/type in the service layer; consider dedicated report tables if strict FK enforcement is required.
+11. **Views and analytics:** avoid recording every repeated refresh as a meaningful unique view. Define a view-counting window and consider partitioning/aggregation if volume grows.
+12. **Soft deletion and retention:** define account deletion, article removal, message deletion, and audit retention policies before launch.
+13. **Updated timestamps:** Prisma `@updatedAt` handles application writes; raw SQL/background writes must also maintain timestamps or use triggers consistently.
+14. **Privacy:** do not expose email, token hashes, session data, private messages, or internal moderation metadata in public API responses.
+
+The original entity inventory includes `user_roles` as platform roles. Community roles remain in `community_members.role`; these are separate authorization domains.
+
+## 8. Core relationship rules
+
+- One user has one profile and one settings record.
+- A user can send and receive many friend requests.
+- A friendship is mutual and represented by one sorted user pair.
+- Articles can have one source and many categories/tags.
+- Users can vote once per article and once per community post; changing a vote updates the existing row.
+- Article comments and community post comments support threaded replies through `parent_comment_id`.
+- Communities have many members and posts.
+- A community may have one shared community conversation.
+- Direct conversations have exactly two participants in the initial product; group conversations have multiple participants.
+- A challenge template can be selected for many dates; a daily challenge can have many user completions.
+- A user can earn each badge once.
+- Notifications belong to a recipient and may optionally reference an actor and target.
+
+## 9. API design principles
+
+Use versioned REST endpoints, for example `/api/v1/...`.
+
+Suggested resource groups:
+
+```text
+/api/v1/auth
+/api/v1/users
+/api/v1/friends
+/api/v1/articles
+/api/v1/article-submissions
+/api/v1/communities
+/api/v1/community-posts
+/api/v1/conversations
+/api/v1/messages
+/api/v1/challenges
+/api/v1/me/points
+/api/v1/me/badges
+/api/v1/notifications
+/api/v1/reports
+/api/v1/admin
+```
+
+Principles:
+
+- Use pagination for feeds, comments, messages, and member lists.
+- Prefer cursor pagination for frequently changing feeds.
+- Validate all request bodies, parameters, and query strings.
+- Use consistent response and error formats.
+- Apply authorization in backend middleware/services, never only in the mobile UI.
+- Rate-limit authentication, submission, voting, reporting, and messaging endpoints.
+- Make retryable write operations idempotent where practical.
+- Keep API DTOs separate from Prisma model types.
+
+## 10. Security and privacy
+
+- Hash passwords with Argon2id or bcrypt using a current secure configuration.
+- Use short-lived access tokens and rotated, hashed refresh tokens.
+- Store secrets only in environment variables or a secret manager.
+- Validate ownership and permissions for every private resource.
+- Sanitize and validate external URLs; defend against SSRF in URL preview/news ingestion services.
+- Limit upload size, MIME types, and file count; use provider-side upload policies.
+- Apply rate limits and abuse controls.
+- Use TLS for all production traffic.
+- Avoid logging credentials, tokens, message contents, or sensitive personal data.
+- Provide account export/deletion and clear retention policies before public launch.
+
+## 11. Scalability and change strategy
+
+Start simple and scale from evidence.
+
+| Concern | Start with | Scale path |
+|---|---|---|
+| Backend | One modular Express service | Extract independently deployable modules only when justified |
+| Database | Neon PostgreSQL | Query tuning, indexes, read replicas/plan upgrades |
+| News ingestion | Scheduled worker | Durable queue, retries, provider-specific workers |
+| Real-time | Socket.IO on one instance | Redis adapter and horizontally scaled socket nodes |
+| Media | Cloudinary | CDN/object-storage strategy |
+| Analytics | Indexed event tables and aggregate queries | Materialized views, rollups, analytics store |
+| Search | PostgreSQL full-text search | Dedicated search service if justified |
+| Notifications | FCM + database inbox | Queue, retry workers, delivery tracking |
+
+### Schema evolution rules
+
+- Every schema change must be a reviewed migration.
+- Never edit an already-applied production migration.
+- Prefer additive changes: add nullable fields/tables first, deploy compatible code, backfill, then enforce constraints.
+- Avoid destructive renames/drops in the same release as application code changes.
+- Seed reference data idempotently.
+- Keep a rollback or forward-fix plan for each production migration.
+- Update this document when an architectural decision materially changes.
+
+## 12. Out of scope for initial release
+
+These can be added later without blocking the baseline:
+
+- Personalized recommendation engine.
+- Follow/follower model (current decision is mutual friendship).
+- Private communities (current decision is public communities).
+- User-specific personalized daily challenge generation.
+- Environmental impact estimates and carbon accounting.
+- Location-based cleanup events and event attendance.
+- AI article summarization or classification.
+- Web client and standalone admin dashboard.
+- Advanced moderation automation and reputation scoring.
+
+## 13. Definition of done for the architecture baseline
+
+- [ ] Prisma schema represents the approved entities and relationships.
+- [ ] Migrations apply cleanly to a fresh PostgreSQL database.
+- [ ] Seed data is repeatable.
+- [ ] Foreign keys, unique constraints, and indexes are tested.
+- [ ] Authorization rules are covered by tests.
+- [ ] News ingestion handles duplicates and provider failures.
+- [ ] Challenge generation and point awards are idempotent.
+- [ ] Community and direct-chat membership rules are enforced server-side.
+- [ ] Environment variables and deployment secrets are documented.
+- [ ] API and Socket.IO contracts are documented.
+
+---
+
+**Architecture principle:** Keep the system modular, explicit, testable, and boring in the best possible way. Optimize for correctness and maintainability first; scale individual bottlenecks when real usage demonstrates the need.

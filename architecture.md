@@ -1,8 +1,12 @@
 # Environmental Social Platform — Architecture
 
-> **Document status:** Initial architecture baseline (v1.0)  
-> **Last updated:** 2026-12-01  
+> **Document status:** Initial architecture baseline (v1.0)
+>
+> **Last updated:** 2026-12-01
+>
 > **Status:** Proposed; subject to implementation validation and product decisions.
+>
+> **Implementation roadmap:** See section 14 for the phase-by-phase delivery plan.
 
 ## 1. Product overview
 
@@ -883,6 +887,329 @@ These can be added later without blocking the baseline:
 - [ ] Community and direct-chat membership rules are enforced server-side.
 - [ ] Environment variables and deployment secrets are documented.
 - [ ] API and Socket.IO contracts are documented.
+
+## 14. Phased implementation roadmap
+
+This roadmap is the execution plan for the baseline above. The full 45-entity design is the target state, not a single build task. Implement one coherent phase at a time, review it, and only then start the next phase.
+
+### 14.1 Phase rules
+
+- One phase should normally produce one reviewable pull request: a migration, one backend module slice, one mobile feature slice, and tests.
+- Do not introduce Prisma models that no service uses. Add tables when the owning phase needs them.
+- Every schema change requires a Prisma migration. Never edit an applied migration.
+- Backend authorization, validation, and ownership checks ship with the endpoint in the same phase. Mobile-only guards do not count.
+- TanStack Query owns server state. Do not move server-owned records into a persistent Zustand store.
+- Each phase ends with: `npm run typecheck`, backend `npm run build`, relevant tests, an updated `.env.example` if variables changed, and updated README/architecture notes if contracts changed.
+- If a phase becomes too large, split it into backend-first and mobile-follow-up slices, but do not leave the backend slice without tests.
+
+### 14.2 Current status
+
+| Phase | Area | Status |
+|---|---|---|
+| 0 | Initial scaffold | Complete |
+| 1 | Database foundation, identity, and authentication | Planned |
+| 2 | Persistent article read model | Planned |
+| 3 | Article interactions and submissions | Planned |
+| 4 | Profiles and mutual friendships | Planned |
+| 5 | Communities and community posts | Planned |
+| 6 | Messaging and real-time delivery | Planned |
+| 7 | Daily challenges and gamification | Planned |
+| 8 | In-app and push notifications | Planned |
+| 9 | News ingestion and URL previews | Planned |
+| 10 | Reporting, moderation, and administration | Planned |
+| 11 | Release hardening | Planned |
+
+### Phase 0 — Initial scaffold (complete)
+
+**Delivered:**
+
+- Expo Router app with feature folders, TanStack Query, small Zustand store, API client, theme tokens, and placeholder screens.
+- Express modular monolith with shared error handling, validation, structured logging, `/api/v1`, and health check.
+- Local MySQL connection via `DATABASE_URL` and Prisma Client generation.
+- Git repository with `.env` files ignored.
+
+**Not included:** Prisma models, migrations, auth, real persistence, Socket.IO, jobs, or provider integrations.
+
+### Phase 1 — Database foundation, identity, and authentication
+
+**Goal:** Establish the first real persisted domain and a trustworthy authentication context that later phases can use.
+
+**Schema/models:** `users`, `user_profiles`, `user_settings`, `user_sessions`, `user_roles`, `user_blocks`.
+
+**Backend:**
+
+- Add the Prisma models and first migration.
+- Implement `auth` and `users` modules: signup, login, logout, refresh-token rotation, and current-user endpoint.
+- Hash passwords with Argon2id or bcrypt; hash refresh tokens before storage.
+- Add authentication middleware that derives the user from verified server-side context.
+- Add initial seed for a local admin/test user; keep it idempotent.
+
+**Mobile:**
+
+- Add auth feature screens, form schemas, token storage appropriate for mobile, and protected route groups.
+- Replace the placeholder profile with the authenticated profile shell.
+
+**Schema decision to resolve here:** the implementation currently uses a local MySQL Prisma datasource while the hosted baseline targets PostgreSQL. Keep one Prisma schema as the implementation source of truth and document the chosen provider before adding the first production migration. Do not maintain two drifting schemas.
+
+**Exit criteria:**
+
+- Migration applies cleanly to a fresh database.
+- Duplicate email, invalid credentials, refresh rotation/revocation, and blocked-user access are tested.
+- No password hash, refresh-token hash, or private metadata is returned by any endpoint.
+
+### Phase 2 — Persistent article read model
+
+**Goal:** Replace the in-memory article repository with real persisted articles and categories.
+
+**Schema/models:** `article_sources`, `articles`, `article_categories`, `article_tags`, `article_category_assignments`, `article_tag_assignments`, `article_views`.
+
+**Backend:**
+
+- Add models and migration.
+- Keep `articles` module boundaries unchanged; replace only the repository implementation.
+- Implement paginated list, detail, category list, category filtering, and search.
+- Return explicit API DTOs; do not expose Prisma models directly.
+
+**Mobile:**
+
+- Wire the existing feed, search, and article detail screens to persistent data.
+- Keep bookmarks local for now; they move server-side in Phase 3.
+
+**Exit criteria:**
+
+- Pagination, filtering, empty states, and malformed query parameters are tested.
+- Canonical URL uniqueness and missing-article responses are tested.
+- The placeholder in-memory data source is removed.
+
+### Phase 3 — Article interactions and submissions
+
+**Goal:** Add user interactions around articles without adding a separate feature module for every small table.
+
+**Schema/models:** `article_votes`, `article_comments`, `article_bookmarks`, `article_submissions`.
+
+**Backend:**
+
+- Add vote, comment, bookmark, and submission endpoints in the `articles` module.
+- Enforce one vote per user per article, ownership for comment edits/deletes, and authenticated bookmarks.
+- Validate and normalize submitted URLs; prevent duplicate canonical articles.
+- Add rate limits for submissions and comments.
+
+**Mobile:**
+
+- Add vote/comment controls, server-backed bookmarks, and article submission form.
+- Replace the local bookmark store with TanStack Query state plus a small optimistic UI layer.
+
+**Exit criteria:**
+
+- Duplicate votes, repeated submissions, comment ownership, and invalid URLs are tested.
+- Server bookmarks survive reinstall; local-only bookmark state is removed.
+
+### Phase 4 — Profiles and mutual friendships
+
+**Goal:** Complete the social identity layer before communities and conversations depend on it.
+
+**Schema/models:** `friend_requests`, `user_friends` (plus profile fields already added in Phase 1).
+
+**Backend:**
+
+- Implement profile read/update and friend-request send/accept/decline/cancel/list flows.
+- Store friendships as a sorted user pair and apply it atomically on acceptance.
+- Enforce self-request prevention and one pending request per unordered pair.
+- Add user-block enforcement where visibility is affected.
+
+**Mobile:**
+
+- Add profile editing, friend list, and friend request screens.
+- Use the authenticated user from Phase 1; never trust a client-supplied user ID.
+
+**Exit criteria:**
+
+- Self-requests, duplicate pending requests, reverse-direction requests, acceptance atomicity, and block behavior are tested.
+
+### Phase 5 — Communities and community posts
+
+**Goal:** Deliver public communities with membership, roles, posts, and configurable approval.
+
+**Schema/models:** `communities`, `community_members`, `community_posts`, `community_post_attachments`, `community_post_votes`, `community_post_comments`, `community_moderation_logs`.
+
+**Backend:**
+
+- Implement community create/list/detail/join, member roles, post CRUD, voting, comments, and attachment metadata.
+- Insert the creator as OWNER in the same transaction as community creation.
+- Enforce active membership for posting and OWNER/ADMIN/MODERATOR checks for moderation and approval.
+- Apply the community's `requires_post_approval` setting when publishing posts.
+
+**Mobile:**
+
+- Add community discovery, detail, member list, post composer, and moderation actions for authorized roles.
+- Handle pending/rejected post states clearly in the UI.
+
+**Exit criteria:**
+
+- Non-members, banned members, and unauthorized moderators are tested.
+- Approval flow, ownership checks, and transaction behavior are tested.
+
+### Phase 6 — Messaging and real-time delivery
+
+**Goal:** Add durable messaging first, then Socket.IO as the delivery mechanism.
+
+**Schema/models:** `conversations`, `conversation_members`, `messages`, `message_attachments`, `message_read_receipts`.
+
+**Backend:**
+
+- Implement REST endpoints for conversation creation, participant lists, message history, and read receipts.
+- Create direct conversations from sorted user IDs and only when the friendship rule allows it.
+- Create community conversations transactionally with community membership rules from Phase 5.
+- Add authenticated Socket.IO handlers for send, typing, presence, and read events.
+- Persist messages before broadcasting them as successfully sent.
+
+**Mobile:**
+
+- Add conversation list, chat screen, attachment display, and read receipt indicators.
+- Reconnect, offline, loading, and retry states are explicit.
+
+**Exit criteria:**
+
+- Non-participants cannot read or send messages.
+- Persistence happens before broadcast; socket events are not the source of truth.
+- Replayed or duplicate send events do not create duplicate messages.
+
+### Phase 7 — Daily challenges and gamification
+
+**Goal:** Add shared daily challenges and reward bookkeeping with strict idempotency.
+
+**Schema/models:** `challenge_categories`, `challenge_templates`, `daily_challenges`, `user_challenge_completions`, `challenge_proofs`, `user_points`, `point_transactions`, `badges`, `user_badges`, `user_streaks`.
+
+**Backend:**
+
+- Implement challenge admin/reference endpoints and the current day's challenge list.
+- Generate the shared daily selection once per platform date using the unique constraints for retry safety.
+- Complete challenges in one transaction: completion row, point transaction, point balance, and streak update.
+- Use a deterministic idempotency key so a completion can only reward once.
+
+**Mobile:**
+
+- Add daily challenge list, proof upload, completion state, points, streak, and badge views.
+- Show already-completed state and prevent duplicate submissions in the UI, while relying on the server for enforcement.
+
+**Exit criteria:**
+
+- Repeated generation, duplicate completion, revoked completion, and repeated reward requests are tested.
+- Point totals cannot go negative and are derived from point transactions.
+
+### Phase 8 — In-app and push notifications
+
+**Goal:** Add notification inbox and provider-backed delivery without putting provider logic in feature code.
+
+**Schema/models:** `notifications`, `user_push_tokens`.
+
+**Backend:**
+
+- Implement paginated notification inbox, mark-as-read, and push-token registration.
+- Emit notifications from domain services in earlier phases: friend requests, comments, approvals, messages, challenges, badges.
+- Add a replaceable push provider interface and FCM adapter behind infrastructure.
+- Never log notification or message content.
+
+**Mobile:**
+
+- Add notification center, unread badge, and push-token registration.
+- Handle notification permission states and deep links to the relevant screen.
+
+**Exit criteria:**
+
+- Token ownership, provider failure, retry, and deduplicated notification delivery are tested.
+- In-app inbox works even when push is unavailable.
+
+### Phase 9 — News ingestion and URL previews
+
+**Goal:** Populate articles from external sources safely and predictably.
+
+**Schema/models:** reuse Phase 2 article/source models; no new core tables expected.
+
+**Backend:**
+
+- Add provider interfaces and adapters for selected news APIs and RSS feeds.
+- Implement scheduled ingestion, canonical URL normalization, deduplication, malformed-item handling, and source health tracking.
+- Implement URL preview/submission validation with SSRF and unsafe-redirect protection.
+- Keep all provider keys in environment variables.
+
+**Exit criteria:**
+
+- Malformed provider data, duplicate articles, redirects, private-network URLs, and provider failures are tested.
+- Ingestion is idempotent and does not overwrite editorially managed fields.
+
+### Phase 10 — Reporting, moderation, and administration
+
+**Goal:** Close the governance loop after all content types exist.
+
+**Schema/models:** `content_reports`, `admin_logs` (plus `user_roles` from Phase 1).
+
+**Backend:**
+
+- Implement report creation for articles, comments, posts, messages, and users.
+- Validate polymorphic `target_type` + `target_id` in the service layer.
+- Implement admin queues, resolve/dismiss actions, role management, and audit logging.
+- Add strict platform-role guards and rate limits for reporting.
+
+**Mobile:**
+
+- Add report actions on content and a clear submitted state.
+- Standalone admin dashboard remains out of scope; an admin API is sufficient for this phase.
+
+**Exit criteria:**
+
+- Invalid targets, duplicate reports, unauthorized role changes, and audit entries are tested.
+- No internal moderation metadata leaks into public DTOs.
+
+### Phase 11 — Release hardening
+
+**Goal:** Make the accumulated system safe and operable before a public release.
+
+**Backend/ops:**
+
+- Add global rate-limit policy for auth, messaging, voting, reporting, and submission endpoints.
+- Add request correlation IDs, structured error metrics, health/readiness checks, and backup/retention documentation.
+- Verify migration order on a fresh database and document rollback/forward-fix plans.
+- Document Socket.IO event contracts and REST response contracts.
+
+**Mobile/ops:**
+
+- Verify offline, empty, error, loading, and retry states for every screen.
+- Produce an EAS Android APK for internal testing.
+- Confirm no secret is shipped in `EXPO_PUBLIC_*` variables.
+
+**Exit criteria:**
+
+- Full typecheck, lint, tests, backend build, migration replay, and device smoke test pass.
+- Deployment environment variables are documented and secrets are not committed.
+
+### 14.3 Dependency order
+
+```text
+Phase 0 -> Phase 1 -> Phase 2 -> Phase 3
+                 \
+                  -> Phase 4 -> Phase 5 -> Phase 6
+                                      \
+                                       -> Phase 10
+Phase 1 -> Phase 7 -> Phase 8
+Phase 2 -> Phase 9 -> Phase 8
+All phases -> Phase 11
+```
+
+Do not start Phase 6 before Phases 4 and 5 because direct and community conversations depend on friendship and membership rules. Do not start Phase 8 before the domain events it consumes exist.
+
+### 14.4 Per-phase completion checklist
+
+Use this checklist to close every phase:
+
+- [ ] Prisma models and migration added only for tables this phase owns.
+- [ ] DTOs and validation schemas updated; Prisma types stay inside backend boundaries.
+- [ ] Authorization and ownership checks enforced server-side.
+- [ ] Mobile screens/components remain presentational; orchestration stays in hooks/services.
+- [ ] Tests cover success, validation failure, authorization failure, and duplicate/retry cases.
+- [ ] `npm run typecheck` and backend `npm run build` pass.
+- [ ] `.env.example`, README, and this roadmap updated if contracts or status changed.
+- [ ] Diff reviewed for unrelated changes and separation-of-concerns violations.
 
 ---
 

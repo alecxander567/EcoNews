@@ -123,6 +123,7 @@ Read [`architecture.md`](./architecture.md) for:
 - Mobile and backend module boundaries.
 - The initial 45-entity PostgreSQL schema.
 - Relationships, indexes, integrity rules, security, and scalability guidance.
+- A phase-by-phase implementation roadmap for building features incrementally.
 - API and deployment principles.
 
 `backend/prisma/schema.prisma` currently contains only the local MySQL datasource. Models and versioned migrations will be added phase by phase and will become the implementation source of truth at that point.

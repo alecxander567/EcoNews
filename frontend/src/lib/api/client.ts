@@ -1,5 +1,5 @@
-import { env } from '../../config/env';
-import type { ApiFailure } from './types';
+import { env } from "../../config/env";
+import type { ApiFailure } from "./types";
 
 export class HttpError extends Error {
   constructor(
@@ -8,45 +8,76 @@ export class HttpError extends Error {
     readonly code: string,
   ) {
     super(message);
-    this.name = 'HttpError';
+    this.name = "HttpError";
   }
 }
 
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 interface RequestOptions {
   method?: HttpMethod;
   body?: unknown;
   signal?: AbortSignal;
   query?: Record<string, string | number | undefined>;
+  /** Send the current access token when one exists. Defaults to true. */
+  auth?: boolean;
+  /** Allow one automatic refresh-and-retry after a 401. Defaults to true. */
+  retryOnUnauthorized?: boolean;
 }
 
-/** Centralized base URL, headers, JSON parsing and error normalization. */
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const url = new URL(`${env.apiUrl}${path}`);
+let accessTokenProvider: () => string | null = () => null;
+let refreshAccessToken: (() => Promise<string | null>) | null = null;
 
-  Object.entries(options.query ?? {}).forEach(([key, value]) => {
-    if (value !== undefined && value !== '') {
-      url.searchParams.set(key, String(value));
-    }
-  });
+/**
+ * Wires authentication into the transport layer without importing feature code.
+ * The auth feature calls this once during app bootstrap.
+ */
+export function configureApiAuth(options: {
+  getAccessToken: () => string | null;
+  refreshAccessToken: () => Promise<string | null>;
+}): void {
+  accessTokenProvider = options.getAccessToken;
+  refreshAccessToken = options.refreshAccessToken;
+}
 
-  let response: Response;
+async function send(
+  url: string,
+  options: RequestOptions,
+  token: string | null,
+): Promise<Response> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  if (options.auth !== false && token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   try {
-    response = await fetch(url.toString(), {
-      method: options.method ?? 'GET',
-      headers: {
-        Accept: 'application/json',
-        ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    return await fetch(url, {
+      method: options.method ?? "GET",
+      headers,
+      body:
+        options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: options.signal,
     });
   } catch (error) {
-    if ((error as { name?: string } | null)?.name === 'AbortError') {
+    if ((error as { name?: string } | null)?.name === "AbortError") {
       throw error;
     }
-    throw new HttpError('Unable to reach EcoNews. Check your connection and try again.', 0, 'NETWORK_ERROR');
+    throw new HttpError(
+      "Unable to reach EcoNews. Check your connection and try again.",
+      0,
+      "NETWORK_ERROR",
+    );
+  }
+}
+
+async function parseResponse<T>(response: Response): Promise<T> {
+  if (response.status === 204) {
+    return undefined as T;
   }
 
   const payload: unknown = await response.json().catch(() => null);
@@ -56,9 +87,52 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new HttpError(
       failure?.error?.message ?? `Request failed (${response.status})`,
       response.status,
-      failure?.error?.code ?? 'HTTP_ERROR',
+      failure?.error?.code ?? "HTTP_ERROR",
     );
   }
 
   return (payload as { data: T }).data;
+}
+
+/** Centralized base URL, auth headers, retry, JSON parsing, and error normalization. */
+export async function request<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const url = new URL(`${env.apiUrl}${path}`);
+
+  Object.entries(options.query ?? {}).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") {
+      url.searchParams.set(key, String(value));
+    }
+  });
+
+  const requestUrl = url.toString();
+  const canUseToken = options.auth !== false;
+  let response = await send(
+    requestUrl,
+    options,
+    canUseToken ? accessTokenProvider() : null,
+  );
+
+  if (
+    response.status === 401 &&
+    canUseToken &&
+    options.retryOnUnauthorized !== false &&
+    refreshAccessToken
+  ) {
+    let refreshedToken: string | null = null;
+
+    try {
+      refreshedToken = await refreshAccessToken();
+    } catch {
+      refreshedToken = null;
+    }
+
+    if (refreshedToken) {
+      response = await send(requestUrl, options, refreshedToken);
+    }
+  }
+
+  return parseResponse<T>(response);
 }

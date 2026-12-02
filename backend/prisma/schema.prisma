@@ -1,4 +1,10 @@
-// Local development datasource. Models will be added phase by phase.
+// EcoNews Prisma schema — implementation source of truth.
+//
+// Current provider: MySQL (local development).
+// Hosted target: Neon PostgreSQL. The Phase 1 models deliberately avoid
+// MySQL-only types so the provider can be switched with a dedicated migration
+// before the first production deployment. See backend/README.md.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -6,4 +12,118 @@ generator client {
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1 — Identity and authentication
+// ---------------------------------------------------------------------------
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum ThemePreference {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+enum PlatformRole {
+  USER
+  MODERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+model User {
+  id              String        @id @default(uuid()) @db.VarChar(36)
+  email           String        @unique @db.VarChar(320)
+  passwordHash    String        @map("password_hash") @db.VarChar(255)
+  emailVerifiedAt DateTime?     @map("email_verified_at")
+  accountStatus   AccountStatus @default(ACTIVE) @map("account_status")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  profile        UserProfile?
+  settings       UserSettings?
+  sessions       UserSession[]
+  roles          UserRole[]
+  blockedUsers   UserBlock[]   @relation("UserBlocksInitiated")
+  blockedByUsers UserBlock[]   @relation("UserBlocksReceived")
+
+  @@map("users")
+}
+
+model UserProfile {
+  userId      String   @id @map("user_id") @db.VarChar(36)
+  username    String   @unique @db.VarChar(30)
+  displayName String   @map("display_name") @db.VarChar(80)
+  bio         String?  @db.VarChar(500)
+  avatarUrl   String?  @map("avatar_url") @db.VarChar(500)
+  location    String?  @db.VarChar(160)
+  websiteUrl  String?  @map("website_url") @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model UserSettings {
+  userId       String          @id @map("user_id") @db.VarChar(36)
+  theme        ThemePreference @default(SYSTEM)
+  language     String          @default("en") @db.VarChar(12)
+  pushEnabled  Boolean         @default(true) @map("push_enabled")
+  emailEnabled Boolean         @default(true) @map("email_enabled")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model UserSession {
+  id               String    @id @default(uuid()) @db.VarChar(36)
+  userId           String    @map("user_id") @db.VarChar(36)
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.VarChar(64)
+  deviceName       String?   @map("device_name") @db.VarChar(160)
+  deviceId         String?   @map("device_id") @db.VarChar(200)
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+model UserRole {
+  id        String       @id @default(uuid()) @db.VarChar(36)
+  userId    String       @map("user_id") @db.VarChar(36)
+  role      PlatformRole @default(USER)
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@index([role])
+  @@map("user_roles")
+}
+
+model UserBlock {
+  blockerId String   @map("blocker_id") @db.VarChar(36)
+  blockedId String   @map("blocked_id") @db.VarChar(36)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  blocker User @relation("UserBlocksInitiated", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("UserBlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
 }

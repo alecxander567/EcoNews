@@ -1,14 +1,19 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from "expo-router";
+import { useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Screen } from '../../../components/ui/Screen';
-import { EmptyState, ErrorState, LoadingState } from '../../../components/ui/StateViews';
-import { useBookmarksStore } from '../../../stores/bookmarks.store';
-import { colors, radius, spacing } from '../../../theme';
-import { ArticleCard } from '../components/ArticleCard';
-import { articleErrorMessage, useArticles } from '../hooks/useArticles';
-import { useCategories } from '../hooks/useCategories';
+import { AppLogo } from "../../../components/ui/AppLogo";
+import { Screen } from "../../../components/ui/Screen";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "../../../components/ui/StateViews";
+import { useBookmarksStore } from "../../../stores/bookmarks.store";
+import { colors, radius, spacing } from "../../../theme";
+import { ArticleCard } from "../components/ArticleCard";
+import { articleErrorMessage, useArticles } from "../hooks/useArticles";
+import { useCategories } from "../hooks/useCategories";
 
 export function HomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -30,7 +35,10 @@ export function HomeScreen() {
   if (isError) {
     return (
       <Screen>
-        <ErrorState message={articleErrorMessage(error)} onRetry={() => void refetch()} />
+        <ErrorState
+          message={articleErrorMessage(error)}
+          onRetry={() => void refetch()}
+        />
       </Screen>
     );
   }
@@ -46,7 +54,12 @@ export function HomeScreen() {
           <ArticleCard
             article={item}
             saved={savedIds.includes(item.id)}
-            onPress={() => router.push({ pathname: '/article/[id]', params: { id: item.id } })}
+            onPress={() =>
+              router.push({
+                pathname: "/article/[id]",
+                params: { id: item.id },
+              })
+            }
             onToggleSaved={() => toggleSaved(item.id)}
           />
         )}
@@ -55,29 +68,45 @@ export function HomeScreen() {
         onRefresh={() => void refetch()}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.eyebrow}>ECO - CONSCIOUS LIVING</Text>
-            <Text style={styles.headline}>EcoNews</Text>
+            <View style={styles.brandRow}>
+              <AppLogo size={48} />
+              <View style={styles.brandText}>
+                <Text style={styles.eyebrow}>ECO - CONSCIOUS LIVING</Text>
+                <Text style={styles.headline}>EcoNews</Text>
+              </View>
+            </View>
             <Text style={styles.subtitle}>Stories for a greener tomorrow.</Text>
 
             <View style={styles.chipRow}>
-              {['All', ...categories.map((category) => category.name)].map((name) => {
-                const active = (selectedCategory ?? 'All') === name;
-                return (
-                  <Pressable
-                    key={name}
-                    onPress={() => setSelectedCategory(name === 'All' ? null : name)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    style={({ pressed }) => [
-                      styles.chip,
-                      active && styles.chipActive,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{name}</Text>
-                  </Pressable>
-                );
-              })}
+              {["All", ...categories.map((category) => category.name)].map(
+                (name) => {
+                  const active = (selectedCategory ?? "All") === name;
+                  return (
+                    <Pressable
+                      key={name}
+                      onPress={() =>
+                        setSelectedCategory(name === "All" ? null : name)
+                      }
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={({ pressed }) => [
+                        styles.chip,
+                        active && styles.chipActive,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipLabel,
+                          active && styles.chipLabelActive,
+                        ]}
+                      >
+                        {name}
+                      </Text>
+                    </Pressable>
+                  );
+                },
+              )}
             </View>
           </View>
         }
@@ -102,15 +131,24 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     marginBottom: spacing.lg,
   },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  brandText: {
+    flex: 1,
+    gap: spacing.xs,
+  },
   eyebrow: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: 1.2,
     color: colors.primary,
   },
   headline: {
     fontSize: 30,
-    fontWeight: '800',
+    fontWeight: "800",
     color: colors.text,
   },
   subtitle: {
@@ -119,8 +157,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
     marginTop: spacing.sm,
   },
@@ -132,7 +170,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
     minHeight: 36,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   chipActive: {
     backgroundColor: colors.primary,
@@ -140,7 +178,7 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: "600",
     color: colors.textMuted,
   },
   chipLabelActive: {

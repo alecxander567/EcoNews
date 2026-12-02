@@ -1,18 +1,26 @@
-import { router } from 'expo-router';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { router } from "expo-router";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 
-import { Screen } from '../../../components/ui/Screen';
-import { EmptyState, ErrorState, LoadingState } from '../../../components/ui/StateViews';
-import { useBookmarksStore } from '../../../stores/bookmarks.store';
-import { colors, spacing } from '../../../theme';
-import { ArticleCard } from '../components/ArticleCard';
-import { articleErrorMessage, useArticles } from '../hooks/useArticles';
+import { Screen } from "../../../components/ui/Screen";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "../../../components/ui/StateViews";
+import { useBookmarksStore } from "../../../stores/bookmarks.store";
+import { colors, spacing } from "../../../theme";
+import { ArticleCard } from "../components/ArticleCard";
+import { articleErrorMessage, useArticles } from "../hooks/useArticles";
 
 export function SavedScreen() {
   const savedIds = useBookmarksStore((state) => state.ids);
   const toggleSaved = useBookmarksStore((state) => state.toggle);
-  const { data, isPending, isError, error, refetch } = useArticles({ limit: 50 });
-  const savedArticles = (data?.items ?? []).filter((article) => savedIds.includes(article.id));
+  const { data, isPending, isError, error, refetch } = useArticles({
+    limit: 50,
+  });
+  const savedArticles = (data?.items ?? []).filter((article) =>
+    savedIds.includes(article.id),
+  );
 
   return (
     <Screen>
@@ -24,7 +32,10 @@ export function SavedScreen() {
       {isPending ? (
         <LoadingState />
       ) : isError ? (
-        <ErrorState message={articleErrorMessage(error)} onRetry={() => void refetch()} />
+        <ErrorState
+          message={articleErrorMessage(error)}
+          onRetry={() => void refetch()}
+        />
       ) : savedArticles.length === 0 ? (
         <EmptyState
           icon="🔖"
@@ -39,7 +50,12 @@ export function SavedScreen() {
             <ArticleCard
               article={item}
               saved={savedIds.includes(item.id)}
-              onPress={() => router.push({ pathname: '/article/[id]', params: { id: item.id } })}
+              onPress={() =>
+                router.push({
+                  pathname: "/article/[id]",
+                  params: { id: item.id },
+                })
+              }
               onToggleSaved={() => toggleSaved(item.id)}
             />
           )}
@@ -58,7 +74,7 @@ const styles = StyleSheet.create({
   },
   headline: {
     fontSize: 28,
-    fontWeight: '800',
+    fontWeight: "800",
     color: colors.text,
   },
   subtitle: {

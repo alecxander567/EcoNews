@@ -1,20 +1,33 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useLocalSearchParams } from "expo-router";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import { Screen } from '../../../components/ui/Screen';
-import { ErrorState, LoadingState } from '../../../components/ui/StateViews';
-import { useBookmarksStore } from '../../../stores/bookmarks.store';
-import { colors, radius, spacing } from '../../../theme';
-import { singleArticleErrorMessage, useArticle } from '../hooks/useArticle';
-import { formatDate, splitParagraphs } from '../utils/format';
+import { Screen } from "../../../components/ui/Screen";
+import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
+import { useBookmarksStore } from "../../../stores/bookmarks.store";
+import { colors, radius, spacing } from "../../../theme";
+import { singleArticleErrorMessage, useArticle } from "../hooks/useArticle";
+import { formatDate, splitParagraphs } from "../utils/format";
 
 export function ArticleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const articleId = Array.isArray(id) ? id[0] : id;
   const savedIds = useBookmarksStore((state) => state.ids);
   const toggleSaved = useBookmarksStore((state) => state.toggle);
-  const { data: article, isPending, isError, error, refetch } = useArticle(articleId);
+  const {
+    data: article,
+    isPending,
+    isError,
+    error,
+    refetch,
+  } = useArticle(articleId);
 
   if (isPending) {
     return (
@@ -28,7 +41,7 @@ export function ArticleScreen() {
     return (
       <Screen>
         <ErrorState
-          message={singleArticleErrorMessage(error) || 'Article not found.'}
+          message={singleArticleErrorMessage(error) || "Article not found."}
           onRetry={() => void refetch()}
         />
       </Screen>
@@ -42,7 +55,11 @@ export function ArticleScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           {article.imageUrl ? (
-            <Image source={{ uri: article.imageUrl }} style={styles.heroImage} resizeMode="cover" />
+            <Image
+              source={{ uri: article.imageUrl }}
+              style={styles.heroImage}
+              resizeMode="cover"
+            />
           ) : (
             <Ionicons name="leaf" size={42} color={colors.primary} />
           )}
@@ -53,11 +70,11 @@ export function ArticleScreen() {
           <Pressable
             onPress={() => toggleSaved(article.id)}
             accessibilityRole="button"
-            accessibilityLabel={saved ? 'Remove bookmark' : 'Bookmark article'}
+            accessibilityLabel={saved ? "Remove bookmark" : "Bookmark article"}
             style={styles.saveButton}
           >
             <Ionicons
-              name={saved ? 'bookmark' : 'bookmark-outline'}
+              name={saved ? "bookmark" : "bookmark-outline"}
               size={22}
               color={saved ? colors.primary : colors.textMuted}
             />
@@ -67,7 +84,8 @@ export function ArticleScreen() {
         <Text style={styles.title}>{article.title}</Text>
         <Text style={styles.summary}>{article.summary}</Text>
         <Text style={styles.meta}>
-          By {article.author} · {formatDate(article.publishedAt)} · {article.readMinutes} min read
+          By {article.author} · {formatDate(article.publishedAt)} ·{" "}
+          {article.readMinutes} min read
         </Text>
 
         <View style={styles.divider} />
@@ -91,23 +109,23 @@ const styles = StyleSheet.create({
     height: 180,
     borderRadius: radius.lg,
     backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
     marginBottom: spacing.lg,
   },
   heroImage: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
   },
   kickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   kicker: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: 1,
     color: colors.primary,
   },
@@ -115,12 +133,12 @@ const styles = StyleSheet.create({
     padding: spacing.xs,
     minWidth: 40,
     minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   title: {
     fontSize: 26,
-    fontWeight: '800',
+    fontWeight: "800",
     lineHeight: 33,
     color: colors.text,
     marginTop: spacing.sm,

@@ -182,6 +182,30 @@ npm test
 npm run build
 ```
 
+### 9.1 Mandatory file saving and formatter activation
+
+- After creating or modifying any source code file, the AI agent MUST explicitly save the file using `Ctrl + S` or the equivalent save operation in its editing environment.
+- Saving is mandatory, even when the agent edits files through direct file-writing tools or automated code editors.
+- Do not assume that changes are saved automatically.
+- Saving files is important because configured editor integrations, such as Prettier format-on-save, may only activate after a save operation.
+- After saving, verify that the formatter has been applied and that the file remains properly formatted.
+- If format-on-save does not activate, explicitly run the project's configured formatter (e.g., `npx prettier --write <file>` or the appropriate formatting script).
+- Never consider a file modification complete until the changes have been saved and formatting has been applied or verified.
+
+**Mandatory rule: Edit → Save (Ctrl + S) → Format verification.**
+
+### 9.2 Recommended agent workflow
+
+1. Implement the change.
+2. Save all modified files.
+3. Run Prettier on the modified files.
+4. Run ESLint when the project has an ESLint configuration.
+5. Run TypeScript type checking.
+6. Run tests.
+7. Review the diff for unrelated edits, unsafe types, and separation-of-concerns violations.
+
+Prettier handles formatting; ESLint handles code-quality rules. They are complementary, and neither replaces the other.
+
 ## 10. Testing expectations
 
 - Unit-test pure business rules and services.

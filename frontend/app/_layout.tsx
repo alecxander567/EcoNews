@@ -7,8 +7,47 @@ import { useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { AuthLoadingScreen } from "../src/features/auth/screens/AuthLoadingScreen";
+import { useAuthBootstrap } from "../src/features/auth/hooks/useAuthBootstrap";
 import { createQueryClient } from "../src/lib/query/queryClient";
 import { colors } from "../src/theme";
+
+function RootNavigator() {
+  const status = useAuthBootstrap();
+
+  if (status === "booting") {
+    return <AuthLoadingScreen />;
+  }
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        headerTintColor: colors.primary,
+        headerStyle: { backgroundColor: colors.surface },
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Protected guard={status === "authenticated"}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="article/[id]"
+          options={{
+            headerShown: true,
+            title: "Article",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+      </Stack.Protected>
+
+      <Stack.Protected guard={status === "unauthenticated"}>
+        <Stack.Screen name="sign-in" />
+        <Stack.Screen name="sign-up" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   const [queryClient] = useState(createQueryClient);
@@ -18,19 +57,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              headerTintColor: colors.primary,
-              headerStyle: { backgroundColor: colors.surface },
-              contentStyle: { backgroundColor: colors.background },
-            }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen
-              name="article/[id]"
-              options={{ headerShown: true, title: "Article" }}
-            />
-          </Stack>
+          <RootNavigator />
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

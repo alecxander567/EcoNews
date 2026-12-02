@@ -10,15 +10,15 @@ Skills are reusable, task-specific playbooks that an agent may consult when a ta
 
 ## Skill index
 
-| Skill | Use when |
-|---|---|
-| `database-migrations` | Adding or changing Prisma models, constraints, indexes, or migrations |
-| `api-module` | Creating or changing an Express feature module |
-| `mobile-feature` | Creating or changing a React Native feature |
-| `realtime-messaging` | Implementing Socket.IO messaging or presence |
-| `news-ingestion` | Integrating RSS feeds or external news APIs |
-| `challenge-rewards` | Implementing daily challenge generation, points, streaks, or badges |
-| `security-review` | Reviewing authentication, authorization, uploads, or external URL handling |
+| Skill                 | Use when                                                                   |
+| --------------------- | -------------------------------------------------------------------------- |
+| `database-migrations` | Adding or changing Prisma models, constraints, indexes, or migrations      |
+| `api-module`          | Creating or changing an Express feature module                             |
+| `mobile-feature`      | Creating or changing a React Native feature                                |
+| `realtime-messaging`  | Implementing Socket.IO messaging or presence                               |
+| `news-ingestion`      | Integrating RSS feeds or external news APIs                                |
+| `challenge-rewards`   | Implementing daily challenge generation, points, streaks, or badges        |
+| `security-review`     | Reviewing authentication, authorization, uploads, or external URL handling |
 
 ## Skill format
 
@@ -36,6 +36,7 @@ docs/skills/
 ```
 
 Each playbook should contain only:
+
 1. When to use it.
 2. Preconditions and files to inspect.
 3. A short, ordered workflow.

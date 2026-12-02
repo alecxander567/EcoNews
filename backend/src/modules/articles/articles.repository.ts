@@ -81,7 +81,11 @@ const articles: Article[] = [
 
 const categories: ArticleCategory[] = [
   { id: 'climate', name: 'Climate', description: 'The science and politics of a warming world.' },
-  { id: 'sustainability', name: 'Sustainability', description: 'Everyday practices with smaller footprints.' },
+  {
+    id: 'sustainability',
+    name: 'Sustainability',
+    description: 'Everyday practices with smaller footprints.',
+  },
   { id: 'wildlife', name: 'Wildlife', description: 'Habitats, species and biodiversity.' },
   { id: 'energy', name: 'Energy', description: 'How we power our lives.' },
   { id: 'policy', name: 'Policy', description: 'Rules shaping the green transition.' },

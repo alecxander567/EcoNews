@@ -14,12 +14,7 @@ export function validate(
 
     if (!result.success) {
       next(
-        new HttpError(
-          400,
-          'Validation failed.',
-          'VALIDATION_ERROR',
-          z.flattenError(result.error),
-        ),
+        new HttpError(400, 'Validation failed.', 'VALIDATION_ERROR', z.flattenError(result.error)),
       );
       return;
     }

@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 interface BookmarksState {
   ids: string[];
@@ -20,7 +20,7 @@ export const useBookmarksStore = create<BookmarksState>()(
         })),
     }),
     {
-      name: 'econews:bookmarks',
+      name: "econews:bookmarks",
       storage: createJSONStorage(() => AsyncStorage),
     },
   ),

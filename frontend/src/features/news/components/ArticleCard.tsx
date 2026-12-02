@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radius, spacing } from '../../../theme';
-import type { Article } from '../types/article';
-import { formatDate, truncate } from '../utils/format';
+import { colors, radius, spacing } from "../../../theme";
+import type { Article } from "../types/article";
+import { formatDate, truncate } from "../utils/format";
 
 interface ArticleCardProps {
   article: Article;
@@ -12,7 +12,12 @@ interface ArticleCardProps {
   onToggleSaved: () => void;
 }
 
-export function ArticleCard({ article, saved, onPress, onToggleSaved }: ArticleCardProps) {
+export function ArticleCard({
+  article,
+  saved,
+  onPress,
+  onToggleSaved,
+}: ArticleCardProps) {
   return (
     <View style={styles.card}>
       <Pressable
@@ -23,7 +28,11 @@ export function ArticleCard({ article, saved, onPress, onToggleSaved }: ArticleC
       >
         <View style={styles.thumbnail}>
           {article.imageUrl ? (
-            <Image source={{ uri: article.imageUrl }} style={styles.image} resizeMode="cover" />
+            <Image
+              source={{ uri: article.imageUrl }}
+              style={styles.image}
+              resizeMode="cover"
+            />
           ) : (
             <Ionicons name="leaf" size={28} color={colors.primary} />
           )}
@@ -47,11 +56,11 @@ export function ArticleCard({ article, saved, onPress, onToggleSaved }: ArticleC
         onPress={onToggleSaved}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel={saved ? 'Remove bookmark' : 'Bookmark article'}
+        accessibilityLabel={saved ? "Remove bookmark" : "Bookmark article"}
         style={styles.bookmark}
       >
         <Ionicons
-          name={saved ? 'bookmark' : 'bookmark-outline'}
+          name={saved ? "bookmark" : "bookmark-outline"}
           size={20}
           color={saved ? colors.primary : colors.textMuted}
         />
@@ -67,10 +76,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: spacing.md,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   pressable: {
-    flexDirection: 'row',
+    flexDirection: "row",
     padding: spacing.md,
     gap: spacing.md,
     minHeight: 96,
@@ -83,13 +92,13 @@ const styles = StyleSheet.create({
     height: 72,
     borderRadius: radius.sm,
     backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   image: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
   },
   body: {
     flex: 1,
@@ -98,13 +107,13 @@ const styles = StyleSheet.create({
   },
   category: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: 0.8,
     color: colors.primary,
   },
   title: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: "700",
     color: colors.text,
   },
   summary: {
@@ -116,13 +125,13 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   bookmark: {
-    position: 'absolute',
+    position: "absolute",
     top: spacing.sm,
     right: spacing.sm,
     padding: spacing.xs,
     minWidth: 36,
     minHeight: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

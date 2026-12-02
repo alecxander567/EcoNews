@@ -1,0 +1,28 @@
+import 'dotenv/config';
+
+import { defineConfig } from 'vitest/config';
+
+import { getTestDatabaseUrl } from './tests/helpers/test-database';
+
+const testDatabaseUrl = getTestDatabaseUrl();
+
+export default defineConfig({
+  test: {
+    environment: 'node',
+    include: ['tests/**/*.test.ts'],
+    fileParallelism: false,
+    globalSetup: ['./tests/global-setup.ts'],
+    env: {
+      NODE_ENV: 'test',
+      DATABASE_URL: testDatabaseUrl,
+      ACCESS_TOKEN_SECRET: 'test-access-token-secret-at-least-32-characters',
+      ACCESS_TOKEN_TTL_SECONDS: '900',
+      REFRESH_TOKEN_TTL_DAYS: '30',
+      AUTH_RATE_LIMIT_WINDOW_MS: '900000',
+      AUTH_RATE_LIMIT_MAX: '30',
+      LOG_LEVEL: 'error',
+    },
+    testTimeout: 20_000,
+    hookTimeout: 30_000,
+  },
+});

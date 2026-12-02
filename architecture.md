@@ -28,23 +28,23 @@ The platform should encourage reliable environmental information and practical e
 
 These are the agreed initial decisions, not permanent technical limitations.
 
-| Area | Initial decision |
-|---|---|
-| Mobile client | React Native + Expo + TypeScript |
-| Backend | Node.js + Express.js + TypeScript |
-| Database | PostgreSQL hosted on Neon |
-| ORM and migrations | Prisma |
-| News ingestion | Hybrid: APIs + RSS + user-submitted external links |
-| Friend model | Mutual friendship request and acceptance |
-| Communities | Public and discoverable; joining is immediate |
-| Community moderation | Per-community configurable post approval |
-| Daily challenges | Shared platform-wide random selection |
-| Real-time messaging | Socket.IO |
-| Media storage | Cloudinary or compatible object storage |
-| Push notifications | Firebase Cloud Messaging |
-| Backend deployment | Render |
-| Android distribution | EAS Build APK for testing/distribution |
-| API style | REST initially; Socket.IO for real-time events |
+| Area                 | Initial decision                                   |
+| -------------------- | -------------------------------------------------- |
+| Mobile client        | React Native + Expo + TypeScript                   |
+| Backend              | Node.js + Express.js + TypeScript                  |
+| Database             | PostgreSQL hosted on Neon                          |
+| ORM and migrations   | Prisma                                             |
+| News ingestion       | Hybrid: APIs + RSS + user-submitted external links |
+| Friend model         | Mutual friendship request and acceptance           |
+| Communities          | Public and discoverable; joining is immediate      |
+| Community moderation | Per-community configurable post approval           |
+| Daily challenges     | Shared platform-wide random selection              |
+| Real-time messaging  | Socket.IO                                          |
+| Media storage        | Cloudinary or compatible object storage            |
+| Push notifications   | Firebase Cloud Messaging                           |
+| Backend deployment   | Render                                             |
+| Android distribution | EAS Build APK for testing/distribution             |
+| API style            | REST initially; Socket.IO for real-time events     |
 
 The architecture is a **modular monolith**, not microservices. Keep modules independently organized so they can be extracted later only if scale and operational needs justify it.
 
@@ -233,6 +233,45 @@ mobile/
 - Theme tokens and visual primitives belong in `theme/` and `components/ui/`.
 - Expo Router files should be thin route declarations that compose feature screens.
 
+### 6.1 Visual design system
+
+The mobile app uses a single light theme defined in `frontend/src/theme/index.ts`. All brand colors must come from that file; feature components and screens must not hardcode hex values.
+
+**Brand palette**
+
+| Token                     | Hex       | Role                                                       |
+| ------------------------- | --------- | ---------------------------------------------------------- |
+| Forest (`primary`)        | `#135E4B` | Primary actions, active navigation, links, focus states    |
+| Leaf (`secondary`)        | `#4CB572` | Secondary emphasis and decorative accents                  |
+| Mint (`accent`, `border`) | `#A1D8B5` | Tinted surfaces, borders, dividers, active tab backgrounds |
+| Mist (`background`)       | `#CCDCDB` | App screen background                                      |
+
+**Supporting neutrals and semantics**
+
+| Token       | Hex       | Role                                      |
+| ----------- | --------- | ----------------------------------------- |
+| `surface`   | `#FFFFFF` | Cards, inputs, headers, tab bar           |
+| `text`      | `#14231C` | Primary text                              |
+| `textMuted` | `#3F5A4F` | Secondary text and placeholders           |
+| `danger`    | `#A93226` | Validation errors and destructive actions |
+
+**Contrast rules**
+
+- White text on `primary` measures 7.7:1 and meets AA for normal text.
+- `text` on `background` measures 11.5:1; `textMuted` on `background` measures 5.3:1.
+- `primary` on `accent` measures 4.8:1, which is why active tabs and avatar letters use dark text/icons.
+- `danger` on `background` measures 4.7:1 and remains usable for validation messages.
+- `secondary` has insufficient contrast against white (about 2.6:1), so it is reserved for decorative accents and must never be the sole indicator of state or used for text on light surfaces.
+- Validate contrast whenever a new color pairing is introduced.
+- If the product needs a new color, add a named token here and document it in this table rather than scattering hex values.
+
+**Brand mark**
+
+- Source artwork: `frontend/econews-icon.svg`.
+- Rasterized derivatives live in `frontend/assets/`: `icon.png`, `adaptive-icon.png`, `splash-icon.png`, `favicon.png`, and `logo.png`.
+- In-app rendering must go through `frontend/src/components/ui/AppLogo.tsx`; feature screens should not import the logo asset directly.
+- App icon, Android adaptive icon, splash screen, and web favicon are configured in `frontend/app.json`.
+
 ## 7. Initial database design
 
 ### 7.1 Database conventions
@@ -252,17 +291,17 @@ mobile/
 
 The baseline contains 45 entities across nine domains.
 
-| Domain | Entities |
-|---|---|
-| Identity | `users`, `user_profiles`, `user_settings`, `user_sessions`, `user_blocks` |
-| Social | `friend_requests`, `user_friends` |
-| News | `articles`, `article_sources`, `article_categories`, `article_tags`, `article_category_assignments`, `article_tag_assignments`, `article_votes`, `article_comments`, `article_bookmarks`, `article_submissions`, `article_views` |
-| Communities | `communities`, `community_members`, `community_posts`, `community_post_attachments`, `community_post_votes`, `community_post_comments`, `community_moderation_logs` |
-| Messaging | `conversations`, `conversation_members`, `messages`, `message_attachments`, `message_read_receipts` |
-| Challenges | `challenge_categories`, `challenge_templates`, `daily_challenges`, `user_challenge_completions`, `challenge_proofs` |
-| Gamification | `user_points`, `point_transactions`, `badges`, `user_badges`, `user_streaks` |
-| Notifications | `notifications`, `user_push_tokens` |
-| Governance | `user_roles`, `content_reports`, `admin_logs` |
+| Domain        | Entities                                                                                                                                                                                                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity      | `users`, `user_profiles`, `user_settings`, `user_sessions`, `user_blocks`                                                                                                                                                        |
+| Social        | `friend_requests`, `user_friends`                                                                                                                                                                                                |
+| News          | `articles`, `article_sources`, `article_categories`, `article_tags`, `article_category_assignments`, `article_tag_assignments`, `article_votes`, `article_comments`, `article_bookmarks`, `article_submissions`, `article_views` |
+| Communities   | `communities`, `community_members`, `community_posts`, `community_post_attachments`, `community_post_votes`, `community_post_comments`, `community_moderation_logs`                                                              |
+| Messaging     | `conversations`, `conversation_members`, `messages`, `message_attachments`, `message_read_receipts`                                                                                                                              |
+| Challenges    | `challenge_categories`, `challenge_templates`, `daily_challenges`, `user_challenge_completions`, `challenge_proofs`                                                                                                              |
+| Gamification  | `user_points`, `point_transactions`, `badges`, `user_badges`, `user_streaks`                                                                                                                                                     |
+| Notifications | `notifications`, `user_push_tokens`                                                                                                                                                                                              |
+| Governance    | `user_roles`, `content_reports`, `admin_logs`                                                                                                                                                                                    |
 
 ### 7.3 Initial PostgreSQL schema (DDL baseline)
 
@@ -840,16 +879,16 @@ Principles:
 
 Start simple and scale from evidence.
 
-| Concern | Start with | Scale path |
-|---|---|---|
-| Backend | One modular Express service | Extract independently deployable modules only when justified |
-| Database | Neon PostgreSQL | Query tuning, indexes, read replicas/plan upgrades |
-| News ingestion | Scheduled worker | Durable queue, retries, provider-specific workers |
-| Real-time | Socket.IO on one instance | Redis adapter and horizontally scaled socket nodes |
-| Media | Cloudinary | CDN/object-storage strategy |
-| Analytics | Indexed event tables and aggregate queries | Materialized views, rollups, analytics store |
-| Search | PostgreSQL full-text search | Dedicated search service if justified |
-| Notifications | FCM + database inbox | Queue, retry workers, delivery tracking |
+| Concern        | Start with                                 | Scale path                                                   |
+| -------------- | ------------------------------------------ | ------------------------------------------------------------ |
+| Backend        | One modular Express service                | Extract independently deployable modules only when justified |
+| Database       | Neon PostgreSQL                            | Query tuning, indexes, read replicas/plan upgrades           |
+| News ingestion | Scheduled worker                           | Durable queue, retries, provider-specific workers            |
+| Real-time      | Socket.IO on one instance                  | Redis adapter and horizontally scaled socket nodes           |
+| Media          | Cloudinary                                 | CDN/object-storage strategy                                  |
+| Analytics      | Indexed event tables and aggregate queries | Materialized views, rollups, analytics store                 |
+| Search         | PostgreSQL full-text search                | Dedicated search service if justified                        |
+| Notifications  | FCM + database inbox                       | Queue, retry workers, delivery tracking                      |
 
 ### Schema evolution rules
 
@@ -904,20 +943,20 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 ### 14.2 Current status
 
-| Phase | Area | Status |
-|---|---|---|
-| 0 | Initial scaffold | Complete |
-| 1 | Database foundation, identity, and authentication | Planned |
-| 2 | Persistent article read model | Planned |
-| 3 | Article interactions and submissions | Planned |
-| 4 | Profiles and mutual friendships | Planned |
-| 5 | Communities and community posts | Planned |
-| 6 | Messaging and real-time delivery | Planned |
-| 7 | Daily challenges and gamification | Planned |
-| 8 | In-app and push notifications | Planned |
-| 9 | News ingestion and URL previews | Planned |
-| 10 | Reporting, moderation, and administration | Planned |
-| 11 | Release hardening | Planned |
+| Phase | Area                                              | Status   |
+| ----- | ------------------------------------------------- | -------- |
+| 0     | Initial scaffold                                  | Complete |
+| 1     | Database foundation, identity, and authentication | Complete |
+| 2     | Persistent article read model                     | Planned  |
+| 3     | Article interactions and submissions              | Planned  |
+| 4     | Profiles and mutual friendships                   | Planned  |
+| 5     | Communities and community posts                   | Planned  |
+| 6     | Messaging and real-time delivery                  | Planned  |
+| 7     | Daily challenges and gamification                 | Planned  |
+| 8     | In-app and push notifications                     | Planned  |
+| 9     | News ingestion and URL previews                   | Planned  |
+| 10    | Reporting, moderation, and administration         | Planned  |
+| 11    | Release hardening                                 | Planned  |
 
 ### Phase 0 — Initial scaffold (complete)
 
@@ -949,13 +988,23 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Add auth feature screens, form schemas, token storage appropriate for mobile, and protected route groups.
 - Replace the placeholder profile with the authenticated profile shell.
 
-**Schema decision to resolve here:** the implementation currently uses a local MySQL Prisma datasource while the hosted baseline targets PostgreSQL. Keep one Prisma schema as the implementation source of truth and document the chosen provider before adding the first production migration. Do not maintain two drifting schemas.
+**Schema/provider decision (resolved):** Phase 1 keeps one Prisma schema as the implementation source of truth and applies it to local MySQL. Models use portable UUID string IDs, named relations, indexes, and Prisma enums so the hosted provider can be switched without redesigning the domain. Before the first production deployment, switch the datasource to PostgreSQL, create a fresh migration chain against Neon, and verify it on a blank database. MySQL development migrations are not production PostgreSQL migrations. Do not maintain two drifting schemas.
+
+**Delivered:**
+
+- First migration for `users`, `user_profiles`, `user_settings`, `user_sessions`, `user_roles`, and `user_blocks`.
+- `auth` and `users` modules with signup, login, logout, refresh-token rotation, and current-user lookup.
+- bcrypt password hashing, hashed opaque refresh tokens, atomic session rotation, and account-status enforcement in middleware and refresh.
+- Idempotent local admin/test seed behind optional `SEED_ADMIN_*` variables.
+- Mobile auth screens with React Hook Form + Zod validation, SecureStore refresh-token persistence, in-memory access tokens, API refresh-and-retry, protected route groups, and the authenticated profile shell.
+- Integration tests against a separate `econews_test` database.
 
 **Exit criteria:**
 
-- Migration applies cleanly to a fresh database.
-- Duplicate email, invalid credentials, refresh rotation/revocation, and blocked-user access are tested.
-- No password hash, refresh-token hash, or private metadata is returned by any endpoint.
+- Migration applies cleanly to a fresh database. Verified against the separate test database.
+- Duplicate email/username, invalid credentials, refresh rotation/revocation, expired sessions, and suspended-account access are tested.
+- No password hash, refresh-token hash, or private session metadata is returned by any endpoint; response-shape tests guard this.
+- `user_blocks` persistence is in place, but block-enforcement endpoints belong to the phases that introduce friend/community interactions.
 
 ### Phase 2 — Persistent article read model
 

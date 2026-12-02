@@ -1,12 +1,7 @@
 import { Router } from 'express';
 
 import { validate } from '../../shared/middleware/validate.middleware';
-import {
-  createArticle,
-  getArticle,
-  listArticles,
-  listCategories,
-} from './articles.controller';
+import { createArticle, getArticle, listArticles, listCategories } from './articles.controller';
 import { articleQuerySchema, createArticleSchema } from './articles.validation';
 
 export const articlesRouter = Router();

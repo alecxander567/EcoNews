@@ -1,17 +1,21 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router } from "expo-router";
+import { useState } from "react";
+import { FlatList, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { Screen } from '../../../components/ui/Screen';
-import { EmptyState, ErrorState, LoadingState } from '../../../components/ui/StateViews';
-import { useDebounce } from '../../../hooks/useDebounce';
-import { useBookmarksStore } from '../../../stores/bookmarks.store';
-import { colors, radius, spacing } from '../../../theme';
-import { ArticleCard } from '../components/ArticleCard';
-import { articleErrorMessage, useArticles } from '../hooks/useArticles';
+import { Screen } from "../../../components/ui/Screen";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "../../../components/ui/StateViews";
+import { useDebounce } from "../../../hooks/useDebounce";
+import { useBookmarksStore } from "../../../stores/bookmarks.store";
+import { colors, radius, spacing } from "../../../theme";
+import { ArticleCard } from "../components/ArticleCard";
+import { articleErrorMessage, useArticles } from "../hooks/useArticles";
 
 export function SearchScreen() {
-  const [text, setText] = useState('');
+  const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 350);
   const savedIds = useBookmarksStore((state) => state.ids);
   const toggleSaved = useBookmarksStore((state) => state.toggle);
@@ -43,7 +47,10 @@ export function SearchScreen() {
       ) : isPending ? (
         <LoadingState label="Searching…" />
       ) : isError ? (
-        <ErrorState message={articleErrorMessage(error)} onRetry={() => void refetch()} />
+        <ErrorState
+          message={articleErrorMessage(error)}
+          onRetry={() => void refetch()}
+        />
       ) : (
         <FlatList
           data={data?.items ?? []}
@@ -52,13 +59,22 @@ export function SearchScreen() {
             <ArticleCard
               article={item}
               saved={savedIds.includes(item.id)}
-              onPress={() => router.push({ pathname: '/article/[id]', params: { id: item.id } })}
+              onPress={() =>
+                router.push({
+                  pathname: "/article/[id]",
+                  params: { id: item.id },
+                })
+              }
               onToggleSaved={() => toggleSaved(item.id)}
             />
           )}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
-            <EmptyState icon="🍃" title="No matches" message="Try a different keyword." />
+            <EmptyState
+              icon="🍃"
+              title="No matches"
+              message="Try a different keyword."
+            />
           }
         />
       )}
@@ -74,7 +90,7 @@ const styles = StyleSheet.create({
   },
   headline: {
     fontSize: 28,
-    fontWeight: '800',
+    fontWeight: "800",
     color: colors.text,
   },
   input: {

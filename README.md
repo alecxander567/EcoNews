@@ -21,21 +21,21 @@ Bring environmental information and environmental action together in one communi
 
 ## Technology stack
 
-| Layer | Technology |
-|---|---|
-| Mobile | React Native, Expo, TypeScript |
-| Navigation | Expo Router |
-| Server-state management | TanStack Query |
-| Client-state management | Zustand (where needed) |
-| Backend | Node.js, Express.js, TypeScript |
-| Database | PostgreSQL on Neon (target); local MySQL for development |
-| ORM/migrations | Prisma |
-| Real-time | Socket.IO |
-| Media | Cloudinary or compatible object storage |
-| Push notifications | Firebase Cloud Messaging |
-| Email | Resend or replaceable email provider |
-| Backend hosting | Render |
-| Android builds | Expo EAS Build |
+| Layer                   | Technology                                               |
+| ----------------------- | -------------------------------------------------------- |
+| Mobile                  | React Native, Expo, TypeScript                           |
+| Navigation              | Expo Router                                              |
+| Server-state management | TanStack Query                                           |
+| Client-state management | Zustand (where needed)                                   |
+| Backend                 | Node.js, Express.js, TypeScript                          |
+| Database                | PostgreSQL on Neon (target); local MySQL for development |
+| ORM/migrations          | Prisma                                                   |
+| Real-time               | Socket.IO                                                |
+| Media                   | Cloudinary or compatible object storage                  |
+| Push notifications      | Firebase Cloud Messaging                                 |
+| Email                   | Resend or replaceable email provider                     |
+| Backend hosting         | Render                                                   |
+| Android builds          | Expo EAS Build                                           |
 
 The backend starts as a modular monolith. Do not introduce microservices without a demonstrated need and an approved architecture change.
 
@@ -77,9 +77,11 @@ Expected backend configuration will include values similar to:
 NODE_ENV=development
 PORT=3000
 DATABASE_URL=
-DIRECT_URL=
 ACCESS_TOKEN_SECRET=
-REFRESH_TOKEN_SECRET=
+ACCESS_TOKEN_TTL_SECONDS=900
+REFRESH_TOKEN_TTL_DAYS=30
+AUTH_RATE_LIMIT_WINDOW_MS=900000
+AUTH_RATE_LIMIT_MAX=30
 CORS_ORIGIN=
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
@@ -90,7 +92,7 @@ FIREBASE_PRIVATE_KEY=
 RESEND_API_KEY=
 ```
 
-Use the actual variable names defined by the implementation. The backend currently requires `DATABASE_URL`; for local development it is a MySQL connection string such as `mysql://user:password@localhost:3306/econews`. `DIRECT_URL` is reserved for the hosted PostgreSQL/Prisma setup and is not used yet. Do not copy production credentials into local development.
+Use the actual variable names defined by the implementation. The backend currently requires `DATABASE_URL` and `ACCESS_TOKEN_SECRET`; for local development the database URL is a MySQL connection string such as `mysql://user:password@localhost:3306/econews`. `DIRECT_URL` is reserved for the hosted PostgreSQL/Prisma setup and is not used yet. Local admin seed variables (`SEED_ADMIN_*`) are optional and documented in [`backend/README.md`](./backend/README.md). Do not copy production credentials into local development.
 
 Expected mobile configuration may include:
 
@@ -98,7 +100,7 @@ Expected mobile configuration may include:
 EXPO_PUBLIC_API_URL=http://localhost:3000/api/v1
 ```
 
-For a physical Android device, `localhost` refers to the device itself. Use the development machine's LAN address or a reachable development backend. Do not expose private secrets through `EXPO_PUBLIC_*` variables.
+In development, the mobile app replaces a `localhost` API URL with the Expo dev-server host so physical devices can reach port `3000`. Restart Expo with `npx expo start -c` after changing `.env`. If auto-detection cannot work (for example, with a tunnel or a remote backend), set `EXPO_PUBLIC_API_URL` to a reachable URL explicitly. Do not expose private secrets through `EXPO_PUBLIC_*` variables.
 
 ### Development commands
 
@@ -106,6 +108,8 @@ For a physical Android device, `localhost` refers to the device itself. Use the 
 # Backend
 cd backend
 npm install
+npm run db:migrate
+npm run db:seed      # optional local admin/test identity
 npm run dev
 
 # Mobile
@@ -114,11 +118,19 @@ npm install
 npm start
 ```
 
+Backend tests use a separate `econews_test` database derived from `DATABASE_URL` (override with `TEST_DATABASE_URL`):
+
+```bash
+cd backend
+npm test
+```
+
 Do not run database reset or destructive migration commands against shared or production environments.
 
 ## Architecture and database
 
 Read [`architecture.md`](./architecture.md) for:
+
 - Product decisions and high-level architecture.
 - Mobile and backend module boundaries.
 - The initial 45-entity PostgreSQL schema.
@@ -126,13 +138,14 @@ Read [`architecture.md`](./architecture.md) for:
 - A phase-by-phase implementation roadmap for building features incrementally.
 - API and deployment principles.
 
-`backend/prisma/schema.prisma` currently contains only the local MySQL datasource. Models and versioned migrations will be added phase by phase and will become the implementation source of truth at that point.
+`backend/prisma/schema.prisma` is the implementation source of truth. It currently contains the Phase 1 identity models and is applied against local MySQL through versioned migrations. The schema avoids MySQL-only column types and enum behavior that would block the planned PostgreSQL move, but the provider still has to be switched and a fresh production migration created before deployment to Neon PostgreSQL. Do not maintain a second drifting schema.
 
 ## AI coding-agent instructions
 
 All coding agents must follow [`AGENTS.md`](./AGENTS.md).
 
 Key requirements:
+
 - UI components and screens are presentation-only.
 - Business logic belongs in hooks/use cases/services, not visual components.
 - Controllers handle HTTP translation only.
@@ -169,9 +182,9 @@ Production deployment requires configured environment variables, secure database
 
 ## Project status
 
-**Current stage:** Initial frontend and backend scaffolding, with the backend connected to local MySQL.
+**Current stage:** Phase 1 — identity and authentication — complete against local MySQL.
 
-The Expo app and Express API have base configuration, separation of concerns, environment configuration, and a placeholder article feed. The backend has a validated `DATABASE_URL`, Prisma Client, and a health endpoint that reports database status. Prisma models/migrations, authentication, real-time features, jobs and provider integrations are intentionally deferred. See [`architecture.md`](./architecture.md) for the full planned scope.
+Phase 1 adds the first Prisma migration and six identity tables, signup/login/logout/refresh-token rotation, an authenticated current-user endpoint, password and refresh-token hashing, protected mobile routes, secure refresh-token storage, and form validation. The placeholder article feed remains in-memory. The Phase 1 API is covered by integration tests for duplicate email/username, invalid credentials, refresh rotation/revocation, suspended accounts, and secret-field leakage. Real-time features, jobs, and provider integrations remain deferred. See [`architecture.md`](./architecture.md) for the full planned scope.
 
 ## License
 

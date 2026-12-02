@@ -1,4 +1,4 @@
-import { ArticleScreen } from '../../src/features/news/screens/ArticleScreen';
+import { ArticleScreen } from "../../src/features/news/screens/ArticleScreen";
 
 export default function ArticleRoute() {
   return <ArticleScreen />;

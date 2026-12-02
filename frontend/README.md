@@ -6,11 +6,14 @@ Initial setup for the React Native app. Frontend only: data comes from the `back
 
 ```
 app/                         # Expo Router routes (thin composition only)
-  (tabs)/                    # Feed, search, bookmarks, profile tabs
-  article/[id].tsx           # Article detail route
+  sign-in.tsx                # Unauthenticated sign-in route
+  sign-up.tsx                # Unauthenticated sign-up route
+  (tabs)/                    # Protected feed, search, bookmarks, profile tabs
+  article/[id].tsx           # Protected article detail route
 src/
   components/ui/             # Reusable presentational components
   config/                    # EXPO_PUBLIC_* environment access
+  features/auth/             # Auth screens, schemas, hooks, services, types
   features/news/             # News feature slice
     components/              # Feature-specific presentational UI
     hooks/                   # TanStack Query orchestration
@@ -18,15 +21,17 @@ src/
     services/                # API calls
     types/                   # Feature DTOs
     utils/                   # Pure formatting helpers
-  features/profile/          # Profile screen
+  features/profile/          # Authenticated profile screen
   hooks/                     # Shared hooks
-  lib/api/                   # Centralized HTTP client
+  lib/api/                   # Centralized HTTP client + auth header/refresh bridge
   lib/query/                 # QueryClient factory
   stores/                    # Small client-only state (Zustand)
   theme/                     # Visual tokens
 ```
 
-UI files render props and hook results; they never call `fetch`, storage APIs, or implement business rules.
+UI files render props and hook results; they never call `fetch`, storage APIs, or implement business rules. The root layout uses `Stack.Protected` to keep authenticated tabs and unauthenticated auth routes separate.
+
+The access token is kept in memory only. The refresh token is stored with Expo SecureStore and rotated on app launch and after an unauthorized response. The API client owns header injection and one refresh-and-retry attempt; it does not import auth feature code.
 
 ## Setup
 
@@ -37,15 +42,19 @@ cp .env.example .env
 npm start
 ```
 
-| Variable | Description |
-| --- | --- |
+| Variable              | Description                        |
+| --------------------- | ---------------------------------- |
 | `EXPO_PUBLIC_API_URL` | API base URL, including `/api/v1`. |
 
-On a physical device, use your machine's LAN IP instead of `localhost`:
+In development, a `localhost` URL is automatically replaced with the Expo dev-server host, so a physical device on the same network can reach the API on port `3000`.
+
+If auto-detection cannot work in your setup, set the machine's LAN IP explicitly:
 
 ```env
 EXPO_PUBLIC_API_URL=http://192.168.1.20:3000/api/v1
 ```
+
+Restart Expo with `npx expo start -c` after changing `.env`, because public variables are inlined at bundle time.
 
 Never put secrets in `EXPO_PUBLIC_*` variables. `.env` is gitignored; only `.env.example` is tracked.
 
@@ -57,4 +66,4 @@ Never put secrets in `EXPO_PUBLIC_*` variables. `.env` is gitignored; only `.env
 
 ## Status
 
-Placeholder article data is served by the backend so the app works before the database is added. Auth, communities, messaging, challenges and push notifications are not implemented yet.
+Phase 1 authentication is implemented: sign-in/sign-up forms, Zod schemas, secure refresh-token storage, session bootstrap, protected route groups, and the authenticated profile shell. Placeholder article data is still served by the backend until the persistent article read model lands. Communities, messaging, challenges, and push notifications are not implemented yet.

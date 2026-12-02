@@ -1,13 +1,102 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { ComponentProps } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import { Screen } from '../../../components/ui/Screen';
-import { useBookmarksStore } from '../../../stores/bookmarks.store';
-import { colors, radius, spacing } from '../../../theme';
+import { Screen } from "../../../components/ui/Screen";
+import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
+import { useSignOut } from "../../auth/hooks/useSignOut";
+import { authErrorMessage } from "../../auth/utils/errors";
+import type { AccountStatus, AuthUserSettings } from "../../auth/types/auth";
+import { useBookmarksStore } from "../../../stores/bookmarks.store";
+import { colors, radius, spacing } from "../../../theme";
+
+const accountStatusLabels: Record<AccountStatus, string> = {
+  ACTIVE: "Active",
+  SUSPENDED: "Suspended",
+  DEACTIVATED: "Deactivated",
+};
+
+const themeLabels: Record<AuthUserSettings["theme"], string> = {
+  LIGHT: "Light",
+  DARK: "Dark",
+  SYSTEM: "Match device",
+};
+
+function formatMemberSince(createdAt: string | undefined): string {
+  if (!createdAt) {
+    return "—";
+  }
+
+  const date = new Date(createdAt);
+
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+
+  return date.toLocaleDateString(undefined, {
+    month: "long",
+    year: "numeric",
+  });
+}
 
 export function ProfileScreen() {
   const bookmarkCount = useBookmarksStore((state) => state.ids.length);
+  const { signOut, isSigningOut } = useSignOut();
+  const { data: user, error, isError, isLoading, refetch } = useCurrentUser();
+
+  const displayName = user?.profile?.displayName ?? "EcoNews member";
+  const username = user?.profile?.username;
+  const initial = displayName.trim().charAt(0).toUpperCase() || "E";
+
+  if (isLoading && !user) {
+    return (
+      <Screen>
+        <View style={styles.state}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={styles.stateText}>Loading your profile…</Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (isError && !user) {
+    return (
+      <Screen>
+        <View style={styles.state}>
+          <Ionicons
+            name="cloud-offline-outline"
+            size={36}
+            color={colors.textMuted}
+          />
+          <Text style={styles.stateTitle}>Profile unavailable</Text>
+          <Text style={styles.stateText}>
+            {authErrorMessage(
+              error,
+              "We could not load your profile. Check your connection and try again.",
+            )}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Try loading your profile again"
+            onPress={() => void refetch()}
+            style={({ pressed }) => [
+              styles.retryButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.retryLabel}>Try again</Text>
+          </Pressable>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
@@ -15,13 +104,24 @@ export function ProfileScreen() {
         <Text style={styles.headline}>Profile</Text>
 
         <View style={styles.card}>
-          <View style={styles.avatar}>
-            <Ionicons name="leaf" size={30} color={colors.primary} />
+          <View style={styles.identityRow}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarLetter}>{initial}</Text>
+            </View>
+            <View style={styles.identity}>
+              <Text style={styles.name}>{displayName}</Text>
+              {username ? (
+                <Text style={styles.subtitle}>@{username}</Text>
+              ) : null}
+              {user?.email ? (
+                <Text style={styles.subtitle}>{user.email}</Text>
+              ) : null}
+            </View>
           </View>
-          <View style={styles.identity}>
-            <Text style={styles.name}>EcoNews Reader</Text>
-            <Text style={styles.subtitle}>Green citizen since 2026</Text>
-          </View>
+
+          {user?.profile?.bio ? (
+            <Text style={styles.bio}>{user.profile.bio}</Text>
+          ) : null}
         </View>
 
         <View style={styles.statsRow}>
@@ -30,43 +130,110 @@ export function ProfileScreen() {
             <Text style={styles.statLabel}>Bookmarks</Text>
           </View>
           <View style={styles.stat}>
-            <Text style={styles.statValue}>∞</Text>
-            <Text style={styles.statLabel}>Curiosity</Text>
+            <Text style={styles.statValue}>
+              {user?.emailVerified ? "Yes" : "No"}
+            </Text>
+            <Text style={styles.statLabel}>Email verified</Text>
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>About</Text>
+        <Text style={styles.sectionTitle}>Account</Text>
         <View style={styles.card}>
-          <Text style={styles.bodyText}>
-            EcoNews delivers environmental stories, practical sustainability tips and climate
-            updates in one calm place.
-          </Text>
+          <DetailRow
+            icon="shield-checkmark-outline"
+            label="Status"
+            value={
+              user ? accountStatusLabels[user.accountStatus] : "Unavailable"
+            }
+          />
+          <DetailRow
+            icon="calendar-outline"
+            label="Member since"
+            value={formatMemberSince(user?.createdAt)}
+          />
+          <DetailRow
+            icon="ribbon-outline"
+            label="Roles"
+            value={user?.roles.length ? user.roles.join(", ") : "Member"}
+          />
         </View>
 
-        <Text style={styles.sectionTitle}>Coming next</Text>
+        <Text style={styles.sectionTitle}>Preferences</Text>
         <View style={styles.card}>
-          <SettingRow icon="person-outline" label="Accounts & sign-in" />
-          <SettingRow icon="notifications-outline" label="Notification preferences" />
-          <SettingRow icon="color-palette-outline" label="Appearance & theme" />
+          <DetailRow
+            icon="color-palette-outline"
+            label="Appearance"
+            value={
+              user?.settings ? themeLabels[user.settings.theme] : "Match device"
+            }
+          />
+          <DetailRow
+            icon="notifications-outline"
+            label="Push notifications"
+            value={
+              user?.settings
+                ? user.settings.pushEnabled
+                  ? "On"
+                  : "Off"
+                : "Unavailable"
+            }
+          />
+          <DetailRow
+            icon="language-outline"
+            label="Language"
+            value={user?.settings?.language.toUpperCase() ?? "EN"}
+          />
         </View>
 
-        <Text style={styles.version}>EcoNews v1.0.0 · frontend only</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+          accessibilityState={{ disabled: isSigningOut, busy: isSigningOut }}
+          disabled={isSigningOut}
+          onPress={signOut}
+          style={({ pressed }) => [
+            styles.signOutButton,
+            isSigningOut && styles.disabled,
+            pressed && !isSigningOut && styles.pressed,
+          ]}
+        >
+          {isSigningOut ? (
+            <ActivityIndicator color={colors.danger} />
+          ) : (
+            <>
+              <Ionicons
+                name="log-out-outline"
+                size={20}
+                color={colors.danger}
+              />
+              <Text style={styles.signOutLabel}>Sign out</Text>
+            </>
+          )}
+        </Pressable>
+
+        <Text style={styles.version}>EcoNews v1.0.0</Text>
       </ScrollView>
     </Screen>
   );
 }
 
-function SettingRow({ icon, label }: { icon: ComponentProps<typeof Ionicons>['name']; label: string }) {
+function DetailRow({
+  icon,
+  label,
+  value,
+}: {
+  icon: ComponentProps<typeof Ionicons>["name"];
+  label: string;
+  value: string;
+}) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <Ionicons name={icon} size={20} color={colors.textMuted} />
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-    </Pressable>
+    <View style={styles.detailRow}>
+      <Ionicons name={icon} size={18} color={colors.textMuted} />
+      <Text style={styles.detailLabel}>{label}</Text>
+      <Text style={styles.detailValue} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
   );
 }
 
@@ -76,9 +243,42 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
     gap: spacing.md,
   },
+  state: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    padding: spacing.xl,
+  },
+  stateTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  stateText: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.textMuted,
+    textAlign: "center",
+  },
+  retryButton: {
+    marginTop: spacing.sm,
+    minHeight: 44,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  retryLabel: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.primary,
+  },
   headline: {
     fontSize: 28,
-    fontWeight: '800',
+    fontWeight: "800",
     color: colors.text,
   },
   card: {
@@ -89,28 +289,46 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
   },
+  identityRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
   avatar: {
     width: 56,
     height: 56,
     borderRadius: 28,
     backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.secondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarLetter: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: colors.primary,
   },
   identity: {
+    flex: 1,
     gap: spacing.xs,
   },
   name: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: "700",
     color: colors.text,
   },
   subtitle: {
     fontSize: 13,
     color: colors.textMuted,
   },
+  bio: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.text,
+  },
   statsRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: spacing.md,
   },
   stat: {
@@ -120,12 +338,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.lg,
-    alignItems: 'center',
+    alignItems: "center",
     gap: spacing.xs,
   },
   statValue: {
-    fontSize: 24,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: "800",
     color: colors.primary,
   },
   statLabel: {
@@ -134,36 +352,57 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 13,
-    fontWeight: '800',
-    textTransform: 'uppercase',
+    fontWeight: "800",
+    textTransform: "uppercase",
     letterSpacing: 0.6,
     color: colors.textMuted,
     marginTop: spacing.sm,
   },
-  bodyText: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.text,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  detailRow: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing.md,
-    paddingVertical: spacing.sm,
-    minHeight: 44,
+    minHeight: 36,
   },
-  rowLabel: {
+  detailLabel: {
     flex: 1,
     fontSize: 14,
     color: colors.text,
   },
-  pressed: {
+  detailValue: {
+    maxWidth: "50%",
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.textMuted,
+    textAlign: "right",
+  },
+  signOutButton: {
+    minHeight: 50,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: colors.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  signOutLabel: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.danger,
+  },
+  disabled: {
     opacity: 0.6,
   },
+  pressed: {
+    opacity: 0.7,
+  },
   version: {
-    textAlign: 'center',
+    textAlign: "center",
     fontSize: 11,
     color: colors.textMuted,
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
   },
 });

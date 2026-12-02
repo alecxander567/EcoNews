@@ -4,6 +4,8 @@ import express from 'express';
 import { corsOrigins, env } from './config/env';
 import { healthRouter } from './modules/health/health.routes';
 import { articlesRouter } from './modules/articles/articles.routes';
+import { authRouter } from './modules/auth/auth.routes';
+import { usersRouter } from './modules/users/users.routes';
 import { errorMiddleware } from './shared/middleware/error.middleware';
 import { notFoundMiddleware } from './shared/middleware/not-found.middleware';
 
@@ -17,6 +19,8 @@ export function createApp() {
   app.use('/health', healthRouter);
   app.use(`${env.API_PREFIX}/health`, healthRouter);
   app.use(`${env.API_PREFIX}/articles`, articlesRouter);
+  app.use(`${env.API_PREFIX}/auth`, authRouter);
+  app.use(`${env.API_PREFIX}/users`, usersRouter);
 
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);

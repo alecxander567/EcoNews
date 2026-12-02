@@ -1,13 +1,13 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
-import { HttpError } from '../../../lib/api/client';
-import { articlesService } from '../services/articles.service';
-import type { Article } from '../types/article';
+import { HttpError } from "../../../lib/api/client";
+import { articlesService } from "../services/articles.service";
+import type { Article } from "../types/article";
 
 /** Owns server state for a single article. */
 export function useArticle(id: string): UseQueryResult<Article, Error> {
   return useQuery({
-    queryKey: ['article', id] as const,
+    queryKey: ["article", id] as const,
     queryFn: ({ signal }) => articlesService.getById(id, signal),
     enabled: Boolean(id),
   });
@@ -15,7 +15,9 @@ export function useArticle(id: string): UseQueryResult<Article, Error> {
 
 export function singleArticleErrorMessage(error: Error | null): string {
   if (!error) {
-    return '';
+    return "";
   }
-  return error instanceof HttpError ? error.message : 'Unable to load this article.';
+  return error instanceof HttpError
+    ? error.message
+    : "Unable to load this article.";
 }

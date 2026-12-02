@@ -1,13 +1,25 @@
+/**
+ * Brand palette. These four colors are the design baseline documented in
+ * architecture.md. Do not add one-off colors in feature components; extend
+ * this file instead.
+ */
+export const palette = {
+  forest: "#135E4B",
+  leaf: "#4CB572",
+  mint: "#A1D8B5",
+  mist: "#CCDCDB",
+} as const;
+
 export const colors = {
-  primary: '#1B7F4B',
-  primaryDark: '#14633B',
-  accent: '#E8F4EC',
-  background: '#F6F8F7',
-  surface: '#FFFFFF',
-  text: '#14231C',
-  textMuted: '#5F7068',
-  border: '#E2E9E5',
-  danger: '#C0392B',
+  primary: palette.forest,
+  secondary: palette.leaf,
+  accent: palette.mint,
+  background: palette.mist,
+  surface: "#FFFFFF",
+  text: "#14231C",
+  textMuted: "#3F5A4F",
+  border: palette.mint,
+  danger: "#A93226",
 };
 
 export const spacing = {

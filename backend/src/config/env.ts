@@ -13,13 +13,20 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   DATABASE_URL: z.string().min(1),
   // DIRECT_URL: z.string().url().optional(),
+  ACCESS_TOKEN_SECRET: z.string().min(32),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
   // The logger cannot be initialized before env validation; this is the single bootstrap exception.
-  process.stderr.write(`Invalid environment variables: ${JSON.stringify(z.flattenError(parsed.error))}\n`);
+  process.stderr.write(
+    `Invalid environment variables: ${JSON.stringify(z.flattenError(parsed.error))}\n`,
+  );
   process.exit(1);
 }
 

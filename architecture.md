@@ -943,20 +943,20 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 ### 14.2 Current status
 
-| Phase | Area                                              | Status                        |
-| ----- | ------------------------------------------------- | ----------------------------- |
-| 0     | Initial scaffold                                  | Complete                      |
-| 1     | Database foundation, identity, and authentication | Complete                      |
-| 2     | Persistent article read model                     | Complete                      |
-| 3     | Article interactions and submissions              | Complete                      |
-| 4     | Profiles and mutual friendships                   | Complete; backend gaps remain |
-| 5     | Communities and community posts                   | Planned                       |
-| 6     | Messaging and real-time delivery                  | Planned                       |
-| 7     | Daily challenges and gamification                 | Planned                       |
-| 8     | In-app and push notifications                     | Planned                       |
-| 9     | News ingestion and URL previews                   | Planned                       |
-| 10    | Reporting, moderation, and administration         | Planned                       |
-| 11    | Release hardening                                 | Planned                       |
+| Phase | Area                                              | Status   |
+| ----- | ------------------------------------------------- | -------- |
+| 0     | Initial scaffold                                  | Complete |
+| 1     | Database foundation, identity, and authentication | Complete |
+| 2     | Persistent article read model                     | Complete |
+| 3     | Article interactions and submissions              | Complete |
+| 4     | Profiles and mutual friendships                   | Complete |
+| 5     | Communities and community posts                   | Planned  |
+| 6     | Messaging and real-time delivery                  | Planned  |
+| 7     | Daily challenges and gamification                 | Planned  |
+| 8     | In-app and push notifications                     | Planned  |
+| 9     | News ingestion and URL previews                   | Planned  |
+| 10    | Reporting, moderation, and administration         | Planned  |
+| 11    | Release hardening                                 | Planned  |
 
 ### Phase 0 — Initial scaffold (complete)
 

@@ -1,6 +1,6 @@
 # EcoNews — Express backend
 
-REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is still an in-memory placeholder until Phase 2.
+REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model.
 
 ## Structure
 
@@ -18,7 +18,7 @@ src/
     types/                   # Shared API response contracts
     utils/                   # Async handler and response helpers
   modules/
-    articles/                # routes -> controller -> service -> repository
+    articles/                # persisted article read model (Phase 2)
     auth/                    # signup, login, refresh rotation, logout
     health/                  # Health check, including database status
     users/                   # Authenticated user contract
@@ -29,9 +29,10 @@ prisma/
 tests/
   helpers/                   # Test database, HTTP helpers, cleanup
   auth.test.ts               # Phase 1 API integration tests
+  articles.test.ts           # Phase 2 article read-model tests
 ```
 
-Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. The in-memory articles module is intentionally unchanged by Phase 1.
+Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Articles are persisted; other domains remain deferred to later phases.
 
 ## Setup
 
@@ -64,6 +65,7 @@ npm run dev
 | `SEED_ADMIN_PASSWORD`       | unset         | Local-only seed password, minimum 8 characters.                                     |
 | `SEED_ADMIN_USERNAME`       | unset         | Local seed profile username.                                                        |
 | `SEED_ADMIN_DISPLAY_NAME`   | unset         | Local seed profile display name.                                                    |
+| `SEED_DEMO_ARTICLES`        | `false`       | Set `true` to seed local demo articles for the persistent feed.                     |
 
 `.env` is gitignored; never commit real credentials. The seed is idempotent: rerunning it keeps the existing identity and ensures the configured roles exist. It does not overwrite the existing password or profile.
 
@@ -84,21 +86,26 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 
 ## Endpoints
 
-| Method | Path                          | Description                                                      |
-| ------ | ----------------------------- | ---------------------------------------------------------------- |
-| GET    | `/health`                     | Health check with database status.                               |
-| GET    | `/api/v1/health`              | Versioned health check with database status.                     |
-| POST   | `/api/v1/auth/signup`         | Create an identity and issue a session.                          |
-| POST   | `/api/v1/auth/login`          | Authenticate and issue a session.                                |
-| POST   | `/api/v1/auth/refresh`        | Rotate a refresh token and issue new tokens.                     |
-| POST   | `/api/v1/auth/logout`         | Revoke the presented refresh session.                            |
-| GET    | `/api/v1/users/me`            | Current authenticated user; requires a bearer access token.      |
-| GET    | `/api/v1/articles`            | Paginated in-memory list; `category`, `search`, `page`, `limit`. |
-| GET    | `/api/v1/articles/categories` | In-memory category list.                                         |
-| GET    | `/api/v1/articles/:id`        | Single in-memory article.                                        |
-| POST   | `/api/v1/articles`            | Create an in-memory article (validated body).                    |
+| Method | Path                          | Description                                                             |
+| ------ | ----------------------------- | ----------------------------------------------------------------------- |
+| GET    | `/health`                     | Health check with database status.                                      |
+| GET    | `/api/v1/health`              | Versioned health check with database status.                            |
+| POST   | `/api/v1/auth/signup`         | Create an identity and issue a session.                                 |
+| POST   | `/api/v1/auth/login`          | Authenticate and issue a session.                                       |
+| POST   | `/api/v1/auth/refresh`        | Rotate a refresh token and issue new tokens.                            |
+| POST   | `/api/v1/auth/logout`         | Revoke the presented refresh session.                                   |
+| GET    | `/api/v1/users/me`            | Current authenticated user; requires a bearer access token.             |
+| GET    | `/api/v1/articles`            | Paginated persisted feed; `category` (slug), `search`, `page`, `limit`. |
+| GET    | `/api/v1/articles/categories` | Article categories ordered by name.                                     |
+| GET    | `/api/v1/articles/:id`        | Published article detail with categories, tags, and source.             |
 
 Responses: `{ "success": true, "data": ... }` and `{ "success": false, "error": { "code", "message", "details" } }`.
+
+## Article read model
+
+Phase 2 persists the news domain: sources, articles, categories, tags, category/tag assignments, and article views. The API always filters to `PUBLISHED` articles, sorts newest-first by publication date (then creation date and id for stable pagination), and maps every response through explicit DTOs. `category` accepts a lowercase category slug; invalid slugs, page numbers, limits, and empty search values return `VALIDATION_ERROR`.
+
+`npm run db:seed` always upserts the six reference categories. Set `SEED_DEMO_ARTICLES=true` to also upsert the six local demo articles by canonical URL. Article creation by users is intentionally not exposed; submissions arrive with Phase 3. Canonical URLs are unique at the database level. `article_views` is migrated but not yet written to.
 
 ## Scripts
 
@@ -115,10 +122,10 @@ Responses: `{ "success": true, "data": ... }` and `{ "success": false, "error": 
 
 ## Tests
 
-Tests run against a separate database named `econews_test`, derived from `DATABASE_URL`. Set `TEST_DATABASE_URL` to override it. The global setup creates the database if needed and applies all migrations with `prisma migrate deploy`; each test clears Phase 1 tables in foreign-key-safe order.
+Tests run against a separate database named `econews_test`, derived from `DATABASE_URL`. Set `TEST_DATABASE_URL` to override it. The global setup creates the database if needed and applies all migrations with `prisma migrate deploy`; each test clears Phase 1 and Phase 2 tables in foreign-key-safe order.
 
-Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, and absence of password/refresh hashes from responses.
+Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, and canonical-URL uniqueness.
 
 ## Status
 
-Phase 1 (identity and authentication) is implemented. The six identity tables are migrated, auth and users endpoints are tested, and the local admin seed is idempotent. The article module remains an in-memory placeholder that can be replaced at the repository boundary in Phase 2. PostgreSQL migration, shared rate limiting, email verification, password reset, and push/email providers are deferred.
+Phase 1 (identity and authentication) and Phase 2 (persistent article read model) are implemented. The six identity tables and seven news read-model tables are migrated, auth/users and article endpoints are tested, category seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. PostgreSQL migration, shared rate limiting, email verification, password reset, article interactions/submissions, ingestion, article-view recording, and push/email providers are deferred to later phases.

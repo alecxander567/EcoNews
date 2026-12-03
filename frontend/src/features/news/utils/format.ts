@@ -1,4 +1,7 @@
-export function formatDate(isoDate: string): string {
+export function formatDate(isoDate: string | null | undefined): string {
+  if (!isoDate) {
+    return "";
+  }
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) {
     return "";

@@ -44,6 +44,13 @@ export function HomeScreen() {
   }
 
   const articles = data?.items ?? [];
+  const categoryFilters = [
+    { slug: null, name: "All" },
+    ...categories.map((category) => ({
+      slug: category.slug,
+      name: category.name,
+    })),
+  ];
 
   return (
     <Screen>
@@ -78,35 +85,31 @@ export function HomeScreen() {
             <Text style={styles.subtitle}>Stories for a greener tomorrow.</Text>
 
             <View style={styles.chipRow}>
-              {["All", ...categories.map((category) => category.name)].map(
-                (name) => {
-                  const active = (selectedCategory ?? "All") === name;
-                  return (
-                    <Pressable
-                      key={name}
-                      onPress={() =>
-                        setSelectedCategory(name === "All" ? null : name)
-                      }
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      style={({ pressed }) => [
-                        styles.chip,
-                        active && styles.chipActive,
-                        pressed && styles.pressed,
+              {categoryFilters.map(({ slug, name }) => {
+                const active = selectedCategory === slug;
+                return (
+                  <Pressable
+                    key={slug ?? "all"}
+                    onPress={() => setSelectedCategory(slug)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      active && styles.chipActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.chipLabel,
+                        active && styles.chipLabelActive,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.chipLabel,
-                          active && styles.chipLabelActive,
-                        ]}
-                      >
-                        {name}
-                      </Text>
-                    </Pressable>
-                  );
-                },
-              )}
+                      {name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
         }

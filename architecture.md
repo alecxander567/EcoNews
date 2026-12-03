@@ -947,7 +947,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 | ----- | ------------------------------------------------- | -------- |
 | 0     | Initial scaffold                                  | Complete |
 | 1     | Database foundation, identity, and authentication | Complete |
-| 2     | Persistent article read model                     | Planned  |
+| 2     | Persistent article read model                     | Complete |
 | 3     | Article interactions and submissions              | Planned  |
 | 4     | Profiles and mutual friendships                   | Planned  |
 | 5     | Communities and community posts                   | Planned  |
@@ -1018,6 +1018,17 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Keep `articles` module boundaries unchanged; replace only the repository implementation.
 - Implement paginated list, detail, category list, category filtering, and search.
 - Return explicit API DTOs; do not expose Prisma models directly.
+
+**Delivered:**
+
+- Migration for `article_sources`, `articles`, `article_categories`, `article_tags`, `article_category_assignments`, `article_tag_assignments`, and `article_views`.
+- Prisma-backed article repository with page/limit pagination, slug category filtering, title/summary/excerpt search, published-only detail lookup, and category listing.
+- Explicit article list/detail DTO mappers that compute read time and never expose Prisma relationship fields.
+- The in-memory data source and the unauthenticated placeholder article-create endpoint are removed; user submissions belong to Phase 3.
+- Idempotent category seed data plus optional local demo articles behind `SEED_DEMO_ARTICLES=true`.
+- Mobile feed, search, and article detail screens wired to the persisted DTOs, with local bookmarks unchanged and an external "Read full story" action.
+- Integration tests for pagination, category filtering, search, malformed queries, missing/archived detail, category ordering, DTO shape, and canonical-URL uniqueness.
+- `article_views` is migrated but view recording is deferred until analytics/deduplication rules are defined.
 
 **Mobile:**
 

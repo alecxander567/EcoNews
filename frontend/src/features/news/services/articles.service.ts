@@ -2,6 +2,7 @@ import { request } from "../../../lib/api/client";
 import type {
   Article,
   ArticleCategory,
+  ArticleDetail,
   ArticleQuery,
   Paginated,
 } from "../types/article";
@@ -18,11 +19,13 @@ export const articlesService = {
     });
   },
 
-  getById(id: string, signal?: AbortSignal): Promise<Article> {
-    return request<Article>(`/articles/${encodeURIComponent(id)}`, { signal });
+  getById(id: string, signal?: AbortSignal): Promise<ArticleDetail> {
+    return request<ArticleDetail>(`/articles/${encodeURIComponent(id)}`, {
+      signal,
+    });
   },
 
   listCategories(signal?: AbortSignal): Promise<ArticleCategory[]> {
-    return request<ArticleCategory[]>("/categories", { signal });
+    return request<ArticleCategory[]>("/articles/categories", { signal });
   },
 };

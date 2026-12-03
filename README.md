@@ -92,7 +92,7 @@ FIREBASE_PRIVATE_KEY=
 RESEND_API_KEY=
 ```
 
-Use the actual variable names defined by the implementation. The backend currently requires `DATABASE_URL` and `ACCESS_TOKEN_SECRET`; for local development the database URL is a MySQL connection string such as `mysql://user:password@localhost:3306/econews`. `DIRECT_URL` is reserved for the hosted PostgreSQL/Prisma setup and is not used yet. Local admin seed variables (`SEED_ADMIN_*`) are optional and documented in [`backend/README.md`](./backend/README.md). Do not copy production credentials into local development.
+Use the actual variable names defined by the implementation. The backend currently requires `DATABASE_URL` and `ACCESS_TOKEN_SECRET`; for local development the database URL is a MySQL connection string such as `mysql://user:password@localhost:3306/econews`. `DIRECT_URL` is reserved for the hosted PostgreSQL/Prisma setup and is not used yet. Local admin seed variables (`SEED_ADMIN_*`) are optional and documented in [`backend/README.md`](./backend/README.md). Set `SEED_DEMO_ARTICLES=true` to seed local demo articles for the persistent feed; never enable it in production. Do not copy production credentials into local development.
 
 Expected mobile configuration may include:
 
@@ -109,7 +109,7 @@ In development, the mobile app replaces a `localhost` API URL with the Expo dev-
 cd backend
 npm install
 npm run db:migrate
-npm run db:seed      # optional local admin/test identity
+npm run db:seed      # reference categories; demo articles with SEED_DEMO_ARTICLES=true
 npm run dev
 
 # Mobile
@@ -138,7 +138,7 @@ Read [`architecture.md`](./architecture.md) for:
 - A phase-by-phase implementation roadmap for building features incrementally.
 - API and deployment principles.
 
-`backend/prisma/schema.prisma` is the implementation source of truth. It currently contains the Phase 1 identity models and is applied against local MySQL through versioned migrations. The schema avoids MySQL-only column types and enum behavior that would block the planned PostgreSQL move, but the provider still has to be switched and a fresh production migration created before deployment to Neon PostgreSQL. Do not maintain a second drifting schema.
+`backend/prisma/schema.prisma` is the implementation source of truth. It currently contains the Phase 1 identity models plus the Phase 2 article read model (sources, articles, categories, tags, assignments, and views), applied against local MySQL through versioned migrations. The schema avoids MySQL-only column types and enum behavior that would block the planned PostgreSQL move, but the provider still has to be switched and a fresh production migration created before deployment to Neon PostgreSQL. Do not maintain a second drifting schema.
 
 ## AI coding-agent instructions
 
@@ -182,9 +182,9 @@ Production deployment requires configured environment variables, secure database
 
 ## Project status
 
-**Current stage:** Phase 1 — identity and authentication — complete against local MySQL.
+**Current stage:** Phase 2 — persistent article read model — complete against local MySQL.
 
-Phase 1 adds the first Prisma migration and six identity tables, signup/login/logout/refresh-token rotation, an authenticated current-user endpoint, password and refresh-token hashing, protected mobile routes, secure refresh-token storage, and form validation. The placeholder article feed remains in-memory. The Phase 1 API is covered by integration tests for duplicate email/username, invalid credentials, refresh rotation/revocation, suspended accounts, and secret-field leakage. Real-time features, jobs, and provider integrations remain deferred. See [`architecture.md`](./architecture.md) for the full planned scope.
+Phase 2 replaces the in-memory article data source with persisted sources, articles, categories, tags, and assignments. The API now serves paginated feeds, slug category filtering, title/summary/excerpt search, published-only detail, and category listing through explicit DTOs. The unauthenticated placeholder article-create endpoint was removed; user submissions belong to Phase 3. `npm run db:seed` upserts reference categories and, when `SEED_DEMO_ARTICLES=true`, local demo articles. Mobile feed, search, and detail screens consume the persisted API, while bookmarks remain local for Phase 3. Real-time features, ingestion, and other provider integrations remain deferred. See [`architecture.md`](./architecture.md) for the full planned scope.
 
 ## License
 

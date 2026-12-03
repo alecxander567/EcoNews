@@ -1,25 +1,29 @@
 import { HttpError } from '../../shared/errors/http-error';
+import { toArticleCategoryDto, toArticleDetailDto, toArticleListItemDto } from './articles.mapper';
 import { articlesRepository } from './articles.repository';
-import type { ArticleQueryInput, CreateArticleInput } from './articles.validation';
+import type { ArticleQueryInput } from './articles.validation';
 
 export const articlesService = {
-  listArticles(query: ArticleQueryInput) {
-    return articlesRepository.findAll(query);
+  async listArticles(query: ArticleQueryInput) {
+    const page = await articlesRepository.findPage(query);
+
+    return {
+      ...page,
+      items: page.items.map(toArticleListItemDto),
+    };
   },
 
   async getArticle(id: string) {
-    const article = await articlesRepository.findById(id);
+    const article = await articlesRepository.findPublishedById(id);
     if (!article) {
       throw new HttpError(404, 'Article not found.', 'ARTICLE_NOT_FOUND');
     }
-    return article;
+    return toArticleDetailDto(article);
   },
 
-  createArticle(input: CreateArticleInput) {
-    return articlesRepository.create(input);
-  },
+  async listCategories() {
+    const categories = await articlesRepository.findCategories();
 
-  listCategories() {
-    return articlesRepository.findCategories();
+    return categories.map(toArticleCategoryDto);
   },
 };

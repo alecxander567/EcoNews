@@ -2,10 +2,10 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { HttpError } from "../../../lib/api/client";
 import { articlesService } from "../services/articles.service";
-import type { Article } from "../types/article";
+import type { ArticleDetail } from "../types/article";
 
 /** Owns server state for a single article. */
-export function useArticle(id: string): UseQueryResult<Article, Error> {
+export function useArticle(id: string): UseQueryResult<ArticleDetail, Error> {
   return useQuery({
     queryKey: ["article", id] as const,
     queryFn: ({ signal }) => articlesService.getById(id, signal),

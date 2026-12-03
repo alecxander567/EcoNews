@@ -18,6 +18,17 @@ export function ArticleCard({
   onPress,
   onToggleSaved,
 }: ArticleCardProps) {
+  const category = article.categories[0]?.name ?? "News";
+  const summary = article.summary ?? article.excerpt ?? "";
+  const source = article.publisherName ?? article.source?.name ?? "EcoNews";
+  const meta = [
+    source,
+    formatDate(article.publishedAt),
+    `${article.readMinutes} min read`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <View style={styles.card}>
       <Pressable
@@ -39,16 +50,16 @@ export function ArticleCard({
         </View>
 
         <View style={styles.body}>
-          <Text style={styles.category}>{article.category.toUpperCase()}</Text>
+          <Text style={styles.category}>{category.toUpperCase()}</Text>
           <Text style={styles.title} numberOfLines={2}>
             {article.title}
           </Text>
-          <Text style={styles.summary} numberOfLines={2}>
-            {truncate(article.summary, 110)}
-          </Text>
-          <Text style={styles.meta}>
-            {formatDate(article.publishedAt)} · {article.readMinutes} min read
-          </Text>
+          {summary ? (
+            <Text style={styles.summary} numberOfLines={2}>
+              {truncate(summary, 110)}
+            </Text>
+          ) : null}
+          <Text style={styles.meta}>{meta}</Text>
         </View>
       </Pressable>
 

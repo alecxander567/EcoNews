@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import {
   Image,
   Pressable,
@@ -49,6 +50,15 @@ export function ArticleScreen() {
   }
 
   const saved = savedIds.includes(article.id);
+  const category = article.categories[0]?.name ?? "News";
+  const body = article.excerpt ?? article.summary ?? "";
+  const source = article.publisherName ?? article.source?.name ?? "EcoNews";
+  const meta = [
+    formatDate(article.publishedAt),
+    `${article.readMinutes} min read`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <Screen>
@@ -66,7 +76,7 @@ export function ArticleScreen() {
         </View>
 
         <View style={styles.kickerRow}>
-          <Text style={styles.kicker}>{article.category.toUpperCase()}</Text>
+          <Text style={styles.kicker}>{category.toUpperCase()}</Text>
           <Pressable
             onPress={() => toggleSaved(article.id)}
             accessibilityRole="button"
@@ -82,19 +92,38 @@ export function ArticleScreen() {
         </View>
 
         <Text style={styles.title}>{article.title}</Text>
-        <Text style={styles.summary}>{article.summary}</Text>
+        {article.summary ? (
+          <Text style={styles.summary}>{article.summary}</Text>
+        ) : null}
         <Text style={styles.meta}>
-          By {article.author} · {formatDate(article.publishedAt)} ·{" "}
-          {article.readMinutes} min read
+          By {source}
+          {meta ? ` · ${meta}` : ""}
         </Text>
 
-        <View style={styles.divider} />
+        {body ? (
+          <>
+            <View style={styles.divider} />
 
-        {splitParagraphs(article.content).map((paragraph, index) => (
-          <Text key={index} style={styles.paragraph}>
-            {paragraph}
-          </Text>
-        ))}
+            {splitParagraphs(body).map((paragraph, index) => (
+              <Text key={index} style={styles.paragraph}>
+                {paragraph}
+              </Text>
+            ))}
+          </>
+        ) : null}
+
+        <Pressable
+          onPress={() => void WebBrowser.openBrowserAsync(article.canonicalUrl)}
+          accessibilityRole="link"
+          accessibilityLabel="Read the full story on the publisher site"
+          style={({ pressed }) => [
+            styles.linkButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.linkLabel}>Read full story</Text>
+          <Ionicons name="open-outline" size={18} color={colors.primary} />
+        </Pressable>
       </ScrollView>
     </Screen>
   );
@@ -164,5 +193,25 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: colors.text,
     marginBottom: spacing.md,
+  },
+  linkButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    minHeight: 48,
+  },
+  linkLabel: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });

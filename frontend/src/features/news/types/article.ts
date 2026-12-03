@@ -1,19 +1,40 @@
-export interface Article {
+export interface ArticleSource {
   id: string;
-  title: string;
-  summary: string;
-  content: string;
-  category: string;
-  author: string;
-  imageUrl?: string;
-  publishedAt: string;
-  readMinutes: number;
+  name: string;
+  websiteUrl: string | null;
 }
 
 export interface ArticleCategory {
   id: string;
   name: string;
-  description?: string;
+  slug: string;
+  description: string | null;
+}
+
+export interface ArticleTag {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface Article {
+  id: string;
+  title: string;
+  summary: string | null;
+  excerpt: string | null;
+  canonicalUrl: string;
+  imageUrl: string | null;
+  publisherName: string | null;
+  source: ArticleSource | null;
+  publishedAt: string | null;
+  readMinutes: number;
+  categories: ArticleCategory[];
+}
+
+export interface ArticleDetail extends Article {
+  origin: "API" | "RSS" | "USER_SUBMITTED" | "EDITORIAL";
+  status: "PUBLISHED" | "ARCHIVED" | "REMOVED";
+  tags: ArticleTag[];
 }
 
 export interface ArticleQuery {

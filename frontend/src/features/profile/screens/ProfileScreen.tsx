@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import {
   ActivityIndicator,
@@ -123,7 +124,44 @@ export function ProfileScreen() {
           {user?.profile?.bio ? (
             <Text style={styles.bio}>{user.profile.bio}</Text>
           ) : null}
+
+          {user?.profile?.location ? (
+            <View style={styles.metaRow}>
+              <Ionicons
+                name="location-outline"
+                size={16}
+                color={colors.textMuted}
+              />
+              <Text style={styles.metaText}>{user.profile.location}</Text>
+            </View>
+          ) : null}
+
+          {user?.profile?.websiteUrl ? (
+            <View style={styles.metaRow}>
+              <Ionicons
+                name="link-outline"
+                size={16}
+                color={colors.textMuted}
+              />
+              <Text style={styles.metaText} numberOfLines={1}>
+                {user.profile.websiteUrl}
+              </Text>
+            </View>
+          ) : null}
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Edit your profile"
+          onPress={() => router.push("/profile/edit")}
+          style={({ pressed }) => [
+            styles.editButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Ionicons name="create-outline" size={20} color={colors.surface} />
+          <Text style={styles.editLabel}>Edit profile</Text>
+        </Pressable>
 
         <View style={styles.statsRow}>
           <View style={styles.stat}>
@@ -136,6 +174,47 @@ export function ProfileScreen() {
             </Text>
             <Text style={styles.statLabel}>Email verified</Text>
           </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>Social</Text>
+        <View style={styles.card}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open your friends"
+            onPress={() => router.push("/friends")}
+            style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+          >
+            <Ionicons
+              name="people-outline"
+              size={18}
+              color={colors.textMuted}
+            />
+            <Text style={styles.navLabel}>Friends</Text>
+            <Ionicons
+              name="chevron-forward-outline"
+              size={16}
+              color={colors.textMuted}
+            />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open your friend requests"
+            onPress={() => router.push("/friend-requests")}
+            style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+          >
+            <Ionicons
+              name="person-add-outline"
+              size={18}
+              color={colors.textMuted}
+            />
+            <Text style={styles.navLabel}>Friend requests</Text>
+            <Ionicons
+              name="chevron-forward-outline"
+              size={16}
+              color={colors.textMuted}
+            />
+          </Pressable>
         </View>
 
         <Text style={styles.sectionTitle}>Account</Text>
@@ -328,6 +407,16 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: colors.text,
   },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  metaText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.textMuted,
+  },
   statsRow: {
     flexDirection: "row",
     gap: spacing.md,
@@ -358,6 +447,31 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     color: colors.textMuted,
     marginTop: spacing.sm,
+  },
+  editButton: {
+    minHeight: 50,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+  },
+  editLabel: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.surface,
+  },
+  navRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: 44,
+  },
+  navLabel: {
+    flex: 1,
+    fontSize: 14,
+    color: colors.text,
   },
   detailRow: {
     flexDirection: "row",

@@ -2,7 +2,7 @@
 
 > **Document status:** Initial architecture baseline (v1.0)
 >
-> **Last updated:** 2026-12-01
+> **Last updated:** 2026-12-03
 >
 > **Status:** Proposed; subject to implementation validation and product decisions.
 >
@@ -943,20 +943,20 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 ### 14.2 Current status
 
-| Phase | Area                                              | Status   |
-| ----- | ------------------------------------------------- | -------- |
-| 0     | Initial scaffold                                  | Complete |
-| 1     | Database foundation, identity, and authentication | Complete |
-| 2     | Persistent article read model                     | Complete |
-| 3     | Article interactions and submissions              | Complete |
-| 4     | Profiles and mutual friendships                   | Planned  |
-| 5     | Communities and community posts                   | Planned  |
-| 6     | Messaging and real-time delivery                  | Planned  |
-| 7     | Daily challenges and gamification                 | Planned  |
-| 8     | In-app and push notifications                     | Planned  |
-| 9     | News ingestion and URL previews                   | Planned  |
-| 10    | Reporting, moderation, and administration         | Planned  |
-| 11    | Release hardening                                 | Planned  |
+| Phase | Area                                              | Status                        |
+| ----- | ------------------------------------------------- | ----------------------------- |
+| 0     | Initial scaffold                                  | Complete                      |
+| 1     | Database foundation, identity, and authentication | Complete                      |
+| 2     | Persistent article read model                     | Complete                      |
+| 3     | Article interactions and submissions              | Complete                      |
+| 4     | Profiles and mutual friendships                   | Complete; backend gaps remain |
+| 5     | Communities and community posts                   | Planned                       |
+| 6     | Messaging and real-time delivery                  | Planned                       |
+| 7     | Daily challenges and gamification                 | Planned                       |
+| 8     | In-app and push notifications                     | Planned                       |
+| 9     | News ingestion and URL previews                   | Planned                       |
+| 10    | Reporting, moderation, and administration         | Planned                       |
+| 11    | Release hardening                                 | Planned                       |
 
 ### Phase 0 — Initial scaffold (complete)
 
@@ -1093,9 +1093,33 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Add profile editing, friend list, and friend request screens.
 - Use the authenticated user from Phase 1; never trust a client-supplied user ID.
 
+**Delivered (backend):**
+
+- Migration `20261203084009_phase_4_profiles_and_friendships` for `friend_requests` and `user_friends`, followed by `20261203085304_phase_4_remove_unique_friend_request_constraint`.
+- `users` module additions: `GET /users/:userId` returns an explicit public profile DTO and hides it with `PROFILE_NOT_FOUND` when either user has blocked the other; `PATCH /users/me/profile` updates display name, bio, location, and website URL for the authenticated `ACTIVE` account and rejects an empty or non-strict payload.
+- `friends` module with send, accept, decline, cancel, received list, sent list, friend list, remove friend, and friendship-status endpoints. All are authenticated from server-side context and paginated with `page`/`limit`.
+- `GET /users?search=` discovers people: it matches `ACTIVE` public profiles by username or display name, excludes the viewer and both directions of a block, paginates, and adds a `relationship` field (`NONE`, `FRIEND`, `PENDING_SENT`, `PENDING_RECEIVED`) from two batched lookups so the client can disable or redirect the add action.
+- Service-enforced invariants: no self-requests, one pending request per unordered pair in either direction, no request between blocked users, no duplicate friendship, and only the receiver responds or the sender cancels. Friendships store a sorted `(user_id_low, user_id_high)` pair.
+- Acceptance is a single Prisma transaction: a conditional update claims the pending request and the sorted friendship row is upserted in the same transaction, so a failure cannot leave an accepted request without its friendship and concurrent accepts are idempotent.
+- Friend-request and friendship writes (send, accept, decline, cancel, remove) are rate-limited with the in-process `FRIEND_WRITE_RATE_LIMIT_*` bucket.
+- Integration tests in `backend/tests/friends.test.ts` cover public-profile shape and field privacy, block-hidden profiles, profile updates and empty payloads, user search and its relationship states, self-requests, duplicate and reverse-direction requests, decline/cancel reopening the pair, receiver/sender ownership, friendship creation and listing from both sides, removal, and friendship status.
+
+**Delivered (mobile):**
+
+- Profile editing: `EditProfileScreen` prefills the current profile, validates with `editProfileSchema`, invalidates `["auth", "me"]` after saving, and returns to the profile.
+- Friends feature slice: `friends.service.ts`, `types/friends.ts`, and `hooks/useFriends.ts` (friends, received/sent requests, send/accept/decline/cancel/remove, friendship status, profile update) with typed mutations.
+- `FriendsScreen` lists friends with loading, empty, and error states plus a confirmed remove action; `FriendRequestsScreen` shows received and sent requests with counterpart names, per-row busy states, accept/decline/cancel, and inline retry states.
+- `FindFriendsScreen` searches members by username or display name with a debounced input, shows each result's handle, location, and relationship state, and sends a friend request from the row (`Add`, `Request sent`, `Respond`, or `Friends`).
+- The `friends`, `friend-requests`, `find-friends`, and `profile/edit` routes are registered in the protected root stack, the profile screen links to friends, requests, and editing, and the friends screen links to discovery and requests.
+
+**Known Phase 4 gaps:**
+
+- The friend and profile screens typecheck but have not been exercised on a device or emulator.
+- The single-pending-request invariant is service-enforced; it has no database unique constraint of its own because the constraint on `(sender_id, receiver_id)` cannot express both directions of an unordered pair.
+
 **Exit criteria:**
 
-- Self-requests, duplicate pending requests, reverse-direction requests, acceptance atomicity, and block behavior are tested.
+- Self-requests, duplicate pending requests, reverse-direction requests, acceptance atomicity, and block behavior are tested. Backend coverage in `backend/tests/friends.test.ts` passes (27 tests) and acceptance uses one transaction, including a concurrent-accept test; the mobile screens are verified by typecheck only because they have not been run on a device.
 
 ### Phase 5 — Communities and community posts
 

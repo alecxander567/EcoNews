@@ -22,6 +22,8 @@ const envSchema = z.object({
   ARTICLE_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(3_600_000),
   ARTICLE_SUBMISSION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  FRIEND_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
+  FRIEND_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
 });
 
 const parsed = envSchema.safeParse(process.env);

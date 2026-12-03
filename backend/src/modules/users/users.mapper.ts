@@ -1,4 +1,9 @@
-import type { UserIdentityRecord, UserResponse } from './users.types';
+import type {
+  PublicProfileRecord,
+  PublicProfileResponse,
+  UserIdentityRecord,
+  UserResponse,
+} from './users.types';
 
 /** Maps a persistence record to the only user shape allowed to leave the API. */
 export function toUserResponse(user: UserIdentityRecord): UserResponse {
@@ -27,5 +32,19 @@ export function toUserResponse(user: UserIdentityRecord): UserResponse {
         }
       : null,
     roles: user.roles.map((role) => role.role),
+  };
+}
+
+/** Maps a public profile record to the public-facing DTO. */
+export function toPublicProfileResponse(profile: PublicProfileRecord): PublicProfileResponse {
+  return {
+    id: profile.id,
+    username: profile.username,
+    displayName: profile.displayName,
+    bio: profile.bio,
+    avatarUrl: profile.avatarUrl,
+    location: profile.location,
+    websiteUrl: profile.websiteUrl,
+    createdAt: profile.createdAt.toISOString(),
   };
 }

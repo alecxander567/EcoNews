@@ -14,7 +14,9 @@ export function useSignOut() {
       // Clear local state first so sign-out cannot be blocked by the network.
       await sessionStorage.clearRefreshToken();
       useAuthStore.getState().clearSession();
-      queryClient.removeQueries({ queryKey: ["auth"] });
+      // Every cached query may hold account-scoped data (friends, requests,
+      // search results, bookmark state), so none of it may survive sign-out.
+      queryClient.removeQueries();
 
       if (!refreshToken) {
         return;

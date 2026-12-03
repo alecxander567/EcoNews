@@ -29,6 +29,7 @@ export function useSignUpForm() {
       }),
     onSuccess: async (result) => {
       await sessionStorage.setRefreshToken(result.tokens.refreshToken);
+      queryClient.removeQueries();
       useAuthStore.getState().setAuthenticated(result.tokens.accessToken);
       queryClient.setQueryData(["auth", "me"], result.user);
     },

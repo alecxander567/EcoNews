@@ -1,6 +1,6 @@
 # EcoNews — Express backend
 
-REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model, and Phase 3 adds votes, comments, bookmarks, and user submissions.
+REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model, Phase 3 adds votes, comments, bookmarks, and user submissions, and Phase 4 adds public profiles, profile updates, and mutual friendships.
 
 ## Structure
 
@@ -20,8 +20,9 @@ src/
   modules/
     articles/                # read model plus votes, comments, bookmarks, submissions
     auth/                    # signup, login, refresh rotation, logout
+    friends/                 # friend requests, friendships, block-aware lookups
     health/                  # Health check, including database status
-    users/                   # Authenticated user contract
+    users/                   # current user, public profiles, profile updates
 prisma/
   schema.prisma              # Implementation source of truth
   migrations/                # Versioned migrations
@@ -31,6 +32,7 @@ tests/
   auth.test.ts               # Phase 1 API integration tests
   articles.test.ts           # Phase 2 article read-model tests
   article-interactions.test.ts # Phase 3 interaction and submission tests
+  friends.test.ts            # Phase 4 profile and friendship tests
 ```
 
 Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Articles are persisted; other domains remain deferred to later phases.
@@ -66,6 +68,8 @@ npm run dev
 | `ARTICLE_WRITE_RATE_LIMIT_MAX`            | `120`         | Maximum article interaction writes per window and client.                           |
 | `ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS` | `3600000`     | Fixed-window size for article submissions.                                          |
 | `ARTICLE_SUBMISSION_RATE_LIMIT_MAX`       | `10`          | Maximum article submissions per window and client.                                  |
+| `FRIEND_WRITE_RATE_LIMIT_WINDOW_MS`       | `600000`      | Fixed-window size for friend-request and friendship writes.                         |
+| `FRIEND_WRITE_RATE_LIMIT_MAX`             | `60`          | Maximum friend writes per window and client.                                        |
 | `SEED_ADMIN_EMAIL`                        | unset         | Optional local seed email. Seed is skipped when any seed value is missing.          |
 | `SEED_ADMIN_PASSWORD`                     | unset         | Local-only seed password, minimum 8 characters.                                     |
 | `SEED_ADMIN_USERNAME`                     | unset         | Local seed profile username.                                                        |
@@ -91,29 +95,40 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 
 ## Endpoints
 
-| Method | Path                                       | Description                                                               |
-| ------ | ------------------------------------------ | ------------------------------------------------------------------------- |
-| GET    | `/health`                                  | Health check with database status.                                        |
-| GET    | `/api/v1/health`                           | Versioned health check with database status.                              |
-| POST   | `/api/v1/auth/signup`                      | Create an identity and issue a session.                                   |
-| POST   | `/api/v1/auth/login`                       | Authenticate and issue a session.                                         |
-| POST   | `/api/v1/auth/refresh`                     | Rotate a refresh token and issue new tokens.                              |
-| POST   | `/api/v1/auth/logout`                      | Revoke the presented refresh session.                                     |
-| GET    | `/api/v1/users/me`                         | Current authenticated user; requires a bearer access token.               |
-| GET    | `/api/v1/articles`                         | Paginated persisted feed; `category` (slug), `search`, `page`, `limit`.   |
-| GET    | `/api/v1/articles/categories`              | Article categories ordered by name.                                       |
-| GET    | `/api/v1/articles/bookmarks`               | The caller's server-backed bookmarks; requires authentication.            |
-| GET    | `/api/v1/articles/:id`                     | Published article detail with categories, tags, source, and viewer state. |
-| GET    | `/api/v1/articles/:id/comments`            | Paginated comments for a published article.                               |
-| POST   | `/api/v1/articles/:id/comments`            | Create a comment or reply; requires authentication.                       |
-| PATCH  | `/api/v1/articles/:id/comments/:commentId` | Edit an owned comment.                                                    |
-| DELETE | `/api/v1/articles/:id/comments/:commentId` | Soft-delete an owned comment.                                             |
-| PUT    | `/api/v1/articles/:id/vote`                | Create or replace the caller's vote (`UPVOTE`/`DOWNVOTE`).                |
-| DELETE | `/api/v1/articles/:id/vote`                | Remove the caller's vote.                                                 |
-| PUT    | `/api/v1/articles/:id/bookmark`            | Add a bookmark idempotently.                                              |
-| DELETE | `/api/v1/articles/:id/bookmark`            | Remove a bookmark idempotently.                                           |
-| POST   | `/api/v1/articles/submissions`             | Submit an external article URL for review.                                |
-| GET    | `/api/v1/articles/submissions/mine`        | Paginated submissions created by the caller.                              |
+| Method | Path                                          | Description                                                               |
+| ------ | --------------------------------------------- | ------------------------------------------------------------------------- |
+| GET    | `/health`                                     | Health check with database status.                                        |
+| GET    | `/api/v1/health`                              | Versioned health check with database status.                              |
+| POST   | `/api/v1/auth/signup`                         | Create an identity and issue a session.                                   |
+| POST   | `/api/v1/auth/login`                          | Authenticate and issue a session.                                         |
+| POST   | `/api/v1/auth/refresh`                        | Rotate a refresh token and issue new tokens.                              |
+| POST   | `/api/v1/auth/logout`                         | Revoke the presented refresh session.                                     |
+| GET    | `/api/v1/users/me`                            | Current authenticated user; requires a bearer access token.               |
+| GET    | `/api/v1/users/:userId`                       | Public profile; requires authentication and hides blocked users.          |
+| PATCH  | `/api/v1/users/me/profile`                    | Update the caller's display name, bio, location, and website URL.         |
+| POST   | `/api/v1/friends/requests`                    | Send a friend request.                                                    |
+| GET    | `/api/v1/friends/requests/received`           | Paginated pending requests received by the caller.                        |
+| GET    | `/api/v1/friends/requests/sent`               | Paginated pending requests sent by the caller.                            |
+| POST   | `/api/v1/friends/requests/:requestId/accept`  | Accept a pending request as its recipient.                                |
+| POST   | `/api/v1/friends/requests/:requestId/decline` | Decline a pending request as its recipient.                               |
+| DELETE | `/api/v1/friends/requests/:requestId/cancel`  | Cancel the caller's own pending request (204).                            |
+| GET    | `/api/v1/friends`                             | Paginated friend list for the caller.                                     |
+| DELETE | `/api/v1/friends/:userId`                     | Remove a friendship.                                                      |
+| GET    | `/api/v1/friends/:userId/status`              | Friendship and pending-request state with another user.                   |
+| GET    | `/api/v1/articles`                            | Paginated persisted feed; `category` (slug), `search`, `page`, `limit`.   |
+| GET    | `/api/v1/articles/categories`                 | Article categories ordered by name.                                       |
+| GET    | `/api/v1/articles/bookmarks`                  | The caller's server-backed bookmarks; requires authentication.            |
+| GET    | `/api/v1/articles/:id`                        | Published article detail with categories, tags, source, and viewer state. |
+| GET    | `/api/v1/articles/:id/comments`               | Paginated comments for a published article.                               |
+| POST   | `/api/v1/articles/:id/comments`               | Create a comment or reply; requires authentication.                       |
+| PATCH  | `/api/v1/articles/:id/comments/:commentId`    | Edit an owned comment.                                                    |
+| DELETE | `/api/v1/articles/:id/comments/:commentId`    | Soft-delete an owned comment.                                             |
+| PUT    | `/api/v1/articles/:id/vote`                   | Create or replace the caller's vote (`UPVOTE`/`DOWNVOTE`).                |
+| DELETE | `/api/v1/articles/:id/vote`                   | Remove the caller's vote.                                                 |
+| PUT    | `/api/v1/articles/:id/bookmark`               | Add a bookmark idempotently.                                              |
+| DELETE | `/api/v1/articles/:id/bookmark`               | Remove a bookmark idempotently.                                           |
+| POST   | `/api/v1/articles/submissions`                | Submit an external article URL for review.                                |
+| GET    | `/api/v1/articles/submissions/mine`           | Paginated submissions created by the caller.                              |
 
 Responses: `{ "success": true, "data": ... }` and `{ "success": false, "error": { "code", "message", "details" } }`.
 
@@ -134,6 +149,21 @@ Phase 3 adds `article_votes`, `article_comments`, `article_bookmarks`, and `arti
 - Vote, bookmark, comment, and submission writes are rate-limited in-process. Submissions use a stricter bucket than other interaction writes.
 - Public article list/detail endpoints accept an optional bearer token so viewer-specific state is available without making the endpoints private.
 
+## Profiles and friendships
+
+Phase 4 adds the social identity layer.
+
+- `GET /users?search=` lists active public profiles matching a username or display name (two-character minimum, `page`/`limit`). The viewer and both block directions are excluded, and each result carries a `relationship` of `NONE`, `FRIEND`, `PENDING_SENT`, or `PENDING_RECEIVED` so clients can drive the add-friend action.
+- `GET /users/:userId` returns an explicit public profile DTO with no email, tokens, or session metadata. It requires authentication and returns `PROFILE_NOT_FOUND` when either side has blocked the other; `GET /users/me` stays the authenticated contract.
+- `PATCH /users/me/profile` updates `displayName`, `bio`, `location`, and `websiteUrl` for the authenticated `ACTIVE` account. The body is strict and an empty payload is rejected.
+- Friend requests are sent with `receiverId`, listed for sender and receiver, accepted or declined only by the receiver, and cancelled or deleted only by the sender. Self-requests, duplicate pending requests in either direction, requests involving a block, and requests between existing friends are rejected.
+- `user_friends` stores one sorted `(user_id_low, user_id_high)` row per friendship, so both participants read the same record; removal deletes that row.
+- Friend-request DTOs embed the sender and receiver public summaries (`userId`, `username`, `displayName`, `avatarUrl`), so clients do not need extra profile lookups.
+- The single-pending-request-per-pair invariant is enforced in the service because the database unique constraint on `(sender_id, receiver_id)` was dropped in `20261203085304_phase_4_remove_unique_friend_request_constraint`.
+- Lists paginate with `page`/`limit` (limit 100 maximum), ordered newest-first with a stable id tiebreaker.
+
+Accepting a request updates the request status and inserts the friendship in one Prisma transaction, and send, accept, decline, cancel, and remove share the `FRIEND_WRITE_RATE_LIMIT_*` in-process limiter. Remaining gap: the single-pending-request invariant is service-enforced and has no database unique constraint of its own, because a constraint on `(sender_id, receiver_id)` cannot cover both directions of an unordered pair.
+
 ## Scripts
 
 - `npm run dev` — tsx watch mode
@@ -149,10 +179,10 @@ Phase 3 adds `article_votes`, `article_comments`, `article_bookmarks`, and `arti
 
 ## Tests
 
-Tests run against a separate database named `econews_test`, derived from `DATABASE_URL`. Set `TEST_DATABASE_URL` to override it. The global setup creates the database if needed and applies all migrations with `prisma migrate deploy`; each test clears Phase 1 and Phase 2 tables in foreign-key-safe order.
+Tests run against a separate database named `econews_test`, derived from `DATABASE_URL`. Set `TEST_DATABASE_URL` to override it. The global setup creates the database if needed and applies all migrations with `prisma migrate deploy`; each test clears every migrated table in foreign-key-safe order.
 
-Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, canonical-URL uniqueness, vote uniqueness and replacement, bookmark idempotency and ownership isolation, comment pagination/replies/ownership, and submission URL normalization, duplication, and invalid-URL rejection.
+Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, canonical-URL uniqueness, vote uniqueness and replacement, bookmark idempotency and ownership isolation, comment pagination/replies/ownership, submission URL normalization, duplication, and invalid-URL rejection, and profile/friendship behavior: public-profile field privacy, block-hidden profiles, profile updates and empty payloads, self/duplicate/reverse-direction requests, decline and cancel reopening a pair, receiver/sender ownership, friendship creation and listing from both sides, removal, and friendship status.
 
 ## Status
 
-Phases 1-3 are implemented: identity/authentication, the persistent article read model, and article interactions/submissions. The six identity tables, seven news read-model tables, and four interaction tables are migrated. Auth/users, article, and interaction endpoints are tested, category seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. PostgreSQL migration, shared rate limiting, email verification, password reset, submission approval tooling, ingestion, article-view recording, and push/email providers are deferred to later phases.
+Phases 1-4 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, and profiles/mutual friendships. The six identity tables, seven news read-model tables, four interaction tables, and two social tables are migrated. Auth/users, article, interaction, and friend endpoints are tested, category seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile and friend flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance is transactional, friendship writes are rate-limited, and the mobile screens have not been run on a device. PostgreSQL migration, shared rate limiting, email verification, password reset, submission approval tooling, ingestion, article-view recording, and push/email providers are deferred to later phases.

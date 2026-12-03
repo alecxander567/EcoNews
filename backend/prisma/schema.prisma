@@ -46,19 +46,23 @@ model User {
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
-  profile             UserProfile?
-  settings            UserSettings?
-  sessions            UserSession[]
-  roles               UserRole[]
-  blockedUsers        UserBlock[]         @relation("UserBlocksInitiated")
-  blockedByUsers      UserBlock[]         @relation("UserBlocksReceived")
-  submittedArticles   Article[]           @relation("ArticleSubmittedBy")
-  articleViews        ArticleView[]
-  articleVotes        ArticleVote[]
-  articleComments     ArticleComment[]
-  articleBookmarks    ArticleBookmark[]
-  articleSubmissions  ArticleSubmission[] @relation("ArticleSubmissionsSubmittedBy")
-  reviewedSubmissions ArticleSubmission[] @relation("ArticleSubmissionsReviewedBy")
+  profile                UserProfile?
+  settings               UserSettings?
+  sessions               UserSession[]
+  roles                  UserRole[]
+  blockedUsers           UserBlock[]         @relation("UserBlocksInitiated")
+  blockedByUsers         UserBlock[]         @relation("UserBlocksReceived")
+  submittedArticles      Article[]           @relation("ArticleSubmittedBy")
+  articleViews           ArticleView[]
+  articleVotes           ArticleVote[]
+  articleComments        ArticleComment[]
+  articleBookmarks       ArticleBookmark[]
+  articleSubmissions     ArticleSubmission[] @relation("ArticleSubmissionsSubmittedBy")
+  reviewedSubmissions    ArticleSubmission[] @relation("ArticleSubmissionsReviewedBy")
+  friendRequestsSent     FriendRequest[]     @relation("FriendRequestsSent")
+  friendRequestsReceived FriendRequest[]     @relation("FriendRequestsReceived")
+  friendshipsAsLow       UserFriend[]        @relation("FriendshipsAsLow")
+  friendshipsAsHigh      UserFriend[]        @relation("FriendshipsAsHigh")
 
   @@map("users")
 }
@@ -357,4 +361,44 @@ model ArticleSubmission {
   @@index([status, createdAt])
   @@index([reviewedById])
   @@map("article_submissions")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4 — Profiles and mutual friendships
+// ---------------------------------------------------------------------------
+
+enum FriendRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+model FriendRequest {
+  id          String              @id @default(uuid()) @db.VarChar(36)
+  senderId    String              @map("sender_id") @db.VarChar(36)
+  receiverId  String              @map("receiver_id") @db.VarChar(36)
+  status      FriendRequestStatus @default(PENDING) @map("status")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  respondedAt DateTime?           @map("responded_at")
+
+  sender   User @relation("FriendRequestsSent", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("FriendRequestsReceived", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([receiverId, status])
+  @@index([senderId, status])
+  @@map("friend_requests")
+}
+
+model UserFriend {
+  userIdLow  String   @map("user_id_low") @db.VarChar(36)
+  userIdHigh String   @map("user_id_high") @db.VarChar(36)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  userLow  User @relation("FriendshipsAsLow", fields: [userIdLow], references: [id], onDelete: Cascade)
+  userHigh User @relation("FriendshipsAsHigh", fields: [userIdHigh], references: [id], onDelete: Cascade)
+
+  @@id([userIdLow, userIdHigh])
+  @@index([userIdHigh])
+  @@map("user_friends")
 }

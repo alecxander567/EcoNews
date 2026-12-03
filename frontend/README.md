@@ -12,6 +12,9 @@ app/                         # Expo Router routes (thin composition only)
   article/[id].tsx           # Protected article detail route
   search.tsx                 # Protected search route, opened from the feed header
   submit-article.tsx         # Protected article submission route
+  friends.tsx                # Protected friend list route
+  friend-requests.tsx        # Protected received friend-request route
+  profile/edit.tsx           # Protected profile editing route
 src/
   components/ui/             # Reusable presentational components
   config/                    # EXPO_PUBLIC_* environment access
@@ -25,7 +28,12 @@ src/
     services/                # API calls
     types/                   # Feature DTOs
     utils/                   # Pure formatting helpers
-  features/profile/          # Authenticated profile screen
+  features/profile/          # Authenticated profile screen and profile editing
+  features/friends/          # Friend list, friend requests, profile mutations
+    screens/
+    hooks/
+    services/
+    types/
   hooks/                     # Shared hooks
   lib/api/                   # Centralized HTTP client + auth header/refresh bridge
   lib/query/                 # QueryClient factory
@@ -70,4 +78,8 @@ Never put secrets in `EXPO_PUBLIC_*` variables. `.env` is gitignored; only `.env
 
 ## Status
 
-Phases 1-3 are implemented on the client: authentication with secure refresh-token storage and protected routes; persisted feed, search, categories, and article detail; authenticated voting, comments, and server-backed bookmarks with optimistic bookmark updates; and an article submission form with recent-submission statuses. Communities, messaging, challenges, and push notifications are not implemented yet.
+Phases 1-4 are implemented on the client: authentication with secure refresh-token storage and protected routes; persisted feed, search, categories, and article detail; authenticated voting, comments, and server-backed bookmarks with optimistic bookmark updates; an article submission form with recent-submission statuses; and the social layer.
+
+Phase 4 adds profile editing that prefills the current values, validates with `editProfileSchema`, invalidates `["auth", "me"]` after saving, and returns to the profile. The friends feature includes the API service, types, and TanStack Query hooks, a friend list with confirmed removal and loading/empty/error states, received/sent friend-request screens with counterpart names, per-row busy states, and accept/decline/cancel actions, and a find-people screen that searches members by username or display name and sends requests from each row. The profile screen links to friends, friend requests, and profile editing, the friends screen links to discovery, and all five routes are registered in the protected root stack.
+
+Signing out and signing in both drop every cached query, so switching accounts cannot render the previous account's friends, requests, search results, or bookmark state. The screens typecheck but have not been exercised on a device or emulator. Friend-request acceptance is transactional and friend writes are rate limited on the backend. Communities, messaging, challenges, and push notifications are not implemented yet.

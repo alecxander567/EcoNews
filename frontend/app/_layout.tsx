@@ -57,6 +57,42 @@ function RootNavigator() {
             headerStyle: { backgroundColor: colors.primary },
           }}
         />
+        <Stack.Screen
+          name="friends"
+          options={{
+            headerShown: true,
+            title: "Friends",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="find-friends"
+          options={{
+            headerShown: true,
+            title: "Find people",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="friend-requests"
+          options={{
+            headerShown: true,
+            title: "Friend requests",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="profile/edit"
+          options={{
+            headerShown: true,
+            title: "Edit profile",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
       </Stack.Protected>
 
       <Stack.Protected guard={status === "unauthenticated"}>

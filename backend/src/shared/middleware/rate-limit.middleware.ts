@@ -73,3 +73,9 @@ export const articleSubmissionRateLimiter = createRateLimiter({
   windowMs: env.ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS,
   max: env.ARTICLE_SUBMISSION_RATE_LIMIT_MAX,
 });
+
+/** Covers friend-request and friendship writes. */
+export const friendWriteRateLimiter = createRateLimiter({
+  windowMs: env.FRIEND_WRITE_RATE_LIMIT_WINDOW_MS,
+  max: env.FRIEND_WRITE_RATE_LIMIT_MAX,
+});

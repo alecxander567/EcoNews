@@ -24,6 +24,9 @@ export function useSignInForm() {
       }),
     onSuccess: async (result) => {
       await sessionStorage.setRefreshToken(result.tokens.refreshToken);
+      // A previous session may still have cached account data; a different
+      // account must never render it.
+      queryClient.removeQueries();
       useAuthStore.getState().setAuthenticated(result.tokens.accessToken);
       queryClient.setQueryData(["auth", "me"], result.user);
     },

@@ -138,7 +138,7 @@ Read [`architecture.md`](./architecture.md) for:
 - A phase-by-phase implementation roadmap for building features incrementally.
 - API and deployment principles.
 
-`backend/prisma/schema.prisma` is the implementation source of truth. It currently contains the Phase 1 identity models, the Phase 2 article read model (sources, articles, categories, tags, assignments, and views), and the Phase 3 interaction models (votes, comments, bookmarks, and submissions), applied against local MySQL through versioned migrations. The schema avoids MySQL-only column types and enum behavior that would block the planned PostgreSQL move, but the provider still has to be switched and a fresh production migration created before deployment to Neon PostgreSQL. Do not maintain a second drifting schema.
+`backend/prisma/schema.prisma` is the implementation source of truth. It currently contains the Phase 1 identity models, the Phase 2 article read model (sources, articles, categories, tags, assignments, and views), the Phase 3 interaction models (votes, comments, bookmarks, and submissions), and the Phase 4 social models (`friend_requests` and `user_friends`), applied against local MySQL through versioned migrations. The schema avoids MySQL-only column types and enum behavior that would block the planned PostgreSQL move, but the provider still has to be switched and a fresh production migration created before deployment to Neon PostgreSQL. Do not maintain a second drifting schema.
 
 ## AI coding-agent instructions
 
@@ -182,9 +182,11 @@ Production deployment requires configured environment variables, secure database
 
 ## Project status
 
-**Current stage:** Phase 3 — article interactions and submissions — complete against local MySQL.
+**Current stage:** Phase 4 — profiles and mutual friendships — complete on backend and mobile against local MySQL.
 
-Phase 3 adds authenticated article votes, comments, server-backed bookmarks, and external article submissions. Votes are unique per user and article, comment edits/deletes enforce ownership, bookmarks survive reinstall, and submitted URLs are normalized and deduplicated before entering a review queue. The mobile feed, search, saved, detail, and submission screens now use the interaction APIs; the local bookmark store has been removed. Submission approval tooling, real-time features, ingestion, and other provider integrations remain deferred. See [`architecture.md`](./architecture.md) for the full planned scope.
+Phase 4 adds authenticated public profile lookup, profile updates, and the full friend-request lifecycle: send, accept, decline, cancel, received/sent lists, friend list, removal, and friendship status. Self-requests, duplicate pending requests in either direction, blocked pairs, and duplicate friendships are rejected in the service, and friendships are stored as a sorted user pair. People can be discovered through `GET /users?search=`, which excludes the viewer and blocked pairs and reports each result's relationship state. The backend is covered by `backend/tests/friends.test.ts` (27 passing tests).
+
+On mobile, profile editing prefills current values and refreshes the cached user after saving, and the friends screens list friends, received and sent requests, and accept/decline/cancel actions with loading, empty, and error states. A "Find people" screen searches members and sends requests from each row. Routes are registered behind authentication and linked from the profile tab. Friend-request acceptance claims the request and creates the friendship in one database transaction, and friend writes are rate-limited; the mobile screens typecheck but have not been run on a device. Communities, messaging, challenges, ingestion, and push notifications remain deferred. See [`architecture.md`](./architecture.md) for the full planned scope and the remaining backend gaps.
 
 ## License
 

@@ -289,14 +289,14 @@ The mobile app uses a single light theme defined in `frontend/src/theme/index.ts
 
 ### 7.2 Entity inventory
 
-The baseline contains 45 entities across nine domains.
+The baseline contains 46 entities across nine domains.
 
 | Domain        | Entities                                                                                                                                                                                                                         |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Identity      | `users`, `user_profiles`, `user_settings`, `user_sessions`, `user_blocks`                                                                                                                                                        |
 | Social        | `friend_requests`, `user_friends`                                                                                                                                                                                                |
 | News          | `articles`, `article_sources`, `article_categories`, `article_tags`, `article_category_assignments`, `article_tag_assignments`, `article_votes`, `article_comments`, `article_bookmarks`, `article_submissions`, `article_views` |
-| Communities   | `communities`, `community_members`, `community_posts`, `community_post_attachments`, `community_post_votes`, `community_post_comments`, `community_moderation_logs`                                                              |
+| Communities   | `communities`, `community_members`, `community_invitations`, `community_posts`, `community_post_attachments`, `community_post_votes`, `community_post_comments`, `community_moderation_logs`                                     |
 | Messaging     | `conversations`, `conversation_members`, `messages`, `message_attachments`, `message_read_receipts`                                                                                                                              |
 | Challenges    | `challenge_categories`, `challenge_templates`, `daily_challenges`, `user_challenge_completions`, `challenge_proofs`                                                                                                              |
 | Gamification  | `user_points`, `point_transactions`, `badges`, `user_badges`, `user_streaks`                                                                                                                                                     |
@@ -321,6 +321,7 @@ CREATE TYPE vote_type AS ENUM ('UPVOTE', 'DOWNVOTE');
 CREATE TYPE community_role AS ENUM ('OWNER', 'ADMIN', 'MODERATOR', 'MEMBER');
 CREATE TYPE membership_status AS ENUM ('ACTIVE', 'BANNED');
 CREATE TYPE community_post_status AS ENUM ('PENDING', 'PUBLISHED', 'REJECTED', 'REMOVED');
+CREATE TYPE community_invitation_status AS ENUM ('PENDING', 'ACCEPTED', 'DECLINED', 'CANCELLED');
 CREATE TYPE conversation_type AS ENUM ('DIRECT', 'GROUP', 'COMMUNITY');
 CREATE TYPE message_type AS ENUM ('TEXT', 'IMAGE', 'FILE', 'SYSTEM');
 CREATE TYPE challenge_completion_status AS ENUM ('COMPLETED', 'REVOKED');
@@ -531,11 +532,25 @@ CREATE TABLE community_members (
   PRIMARY KEY (community_id, user_id)
 );
 
+CREATE TABLE community_invitations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  community_id UUID NOT NULL REFERENCES communities(id) ON DELETE CASCADE,
+  inviter_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  invitee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status community_invitation_status NOT NULL DEFAULT 'PENDING',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  responded_at TIMESTAMPTZ
+);
+
+CREATE INDEX community_invitations_invitee_status_idx ON community_invitations (invitee_id, status);
+CREATE INDEX community_invitations_community_status_idx ON community_invitations (community_id, status);
+
 CREATE TABLE community_posts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   community_id UUID NOT NULL REFERENCES communities(id) ON DELETE CASCADE,
   author_id UUID REFERENCES users(id) ON DELETE SET NULL,
   title VARCHAR(240),
+  source_url VARCHAR(2048),
   content TEXT NOT NULL,
   status community_post_status NOT NULL DEFAULT 'PUBLISHED',
   reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -943,20 +958,20 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 ### 14.2 Current status
 
-| Phase | Area                                              | Status   |
-| ----- | ------------------------------------------------- | -------- |
-| 0     | Initial scaffold                                  | Complete |
-| 1     | Database foundation, identity, and authentication | Complete |
-| 2     | Persistent article read model                     | Complete |
-| 3     | Article interactions and submissions              | Complete |
-| 4     | Profiles and mutual friendships                   | Complete |
-| 5     | Communities and community posts                   | Planned  |
-| 6     | Messaging and real-time delivery                  | Planned  |
-| 7     | Daily challenges and gamification                 | Planned  |
-| 8     | In-app and push notifications                     | Planned  |
-| 9     | News ingestion and URL previews                   | Planned  |
-| 10    | Reporting, moderation, and administration         | Planned  |
-| 11    | Release hardening                                 | Planned  |
+| Phase | Area                                              | Status                             |
+| ----- | ------------------------------------------------- | ---------------------------------- |
+| 0     | Initial scaffold                                  | Complete                           |
+| 1     | Database foundation, identity, and authentication | Complete                           |
+| 2     | Persistent article read model                     | Complete                           |
+| 3     | Article interactions and submissions              | Complete                           |
+| 4     | Profiles and mutual friendships                   | Complete                           |
+| 5     | Communities and community posts                   | Semi completed — must be continued |
+| 6     | Messaging and real-time delivery                  | Planned                            |
+| 7     | Daily challenges and gamification                 | Planned                            |
+| 8     | In-app and push notifications                     | Planned                            |
+| 9     | News ingestion and URL previews                   | Planned                            |
+| 10    | Reporting, moderation, and administration         | Planned                            |
+| 11    | Release hardening                                 | Planned                            |
 
 ### Phase 0 — Initial scaffold (complete)
 
@@ -1121,11 +1136,13 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 - Self-requests, duplicate pending requests, reverse-direction requests, acceptance atomicity, and block behavior are tested. Backend coverage in `backend/tests/friends.test.ts` passes (27 tests) and acceptance uses one transaction, including a concurrent-accept test; the mobile screens are verified by typecheck only because they have not been run on a device.
 
-### Phase 5 — Communities and community posts
+### Phase 5 — Communities and community posts (semi completed — must be continued)
+
+**Status:** Semi completed — must be continued. The delivered slices and the remaining continuation work are listed below.
 
 **Goal:** Deliver public communities with membership, roles, posts, and configurable approval.
 
-**Schema/models:** `communities`, `community_members`, `community_posts`, `community_post_attachments`, `community_post_votes`, `community_post_comments`, `community_moderation_logs`.
+**Schema/models:** `communities`, `community_members`, `community_invitations`, `community_posts`, `community_post_attachments`, `community_post_votes`, `community_post_comments`, `community_moderation_logs`.
 
 **Backend:**
 
@@ -1138,6 +1155,35 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 - Add community discovery, detail, member list, post composer, and moderation actions for authorized roles.
 - Handle pending/rejected post states clearly in the UI.
+
+**Delivered (backend):**
+
+- Migrations `20261203120000_phase_5_communities` and `20261203140000_phase_5_community_invitations` add the eight community tables. The Prisma models use the full `PENDING`/`PUBLISHED`/`REJECTED`/`REMOVED` post status, explicit relation names, and explicit foreign-key names so the model graph validates.
+- `communities` module with create, discover/search, detail, join, member list, member role change, ban/unban, and invitation endpoints (send, received list, accept, decline, cancel). Creation inserts the community and its `OWNER` membership in one transaction, and generated slugs receive a numeric suffix on collision.
+- Post endpoints: create, read, update, soft-delete, published feed, moderator pending queue, approve, and reject with an optional reason. `requires_post_approval` decides whether a new post starts `PUBLISHED` or `PENDING`.
+- Vote endpoints create, replace, and remove one vote per member; comment endpoints create, paginate, validate the parent post, and soft-delete for the owner only. Attachments are stored as metadata on post creation.
+- Active membership is required for posting, voting, and commenting; `OWNER`/`ADMIN`/`MODERATOR` is required for the approval queue and moderator removals; role changes and bans are limited to owners/admins, and the owner is immutable. Pending and rejected posts are visible only to their author and to moderators.
+- Approvals, rejections, moderator removals, role changes, bans, and unbans write `community_moderation_logs`. Community writes share the in-process `COMMUNITY_WRITE_RATE_LIMIT_*` bucket.
+- Posts accept an optional `sourceUrl` that must be an absolute HTTP/HTTPS link; it is stored on `community_posts.source_url` and returned in every post DTO.
+- Only owners and admins invite, and only their own friends. Invitations are unique while pending, accepting claims the invitation and inserts the `ACTIVE` membership in one transaction, banned users cannot accept, and decline/cancel keep the invitation record with `DECLINED` or `CANCELLED`.
+- Only regular `MEMBER` posts wait for approval. `OWNER`, `ADMIN`, and `MODERATOR` posts publish immediately, and a moderator cannot approve or reject a post they authored (`SELF_MODERATION`).
+- `backend/tests/communities.test.ts` adds 24 tests, and the full backend suite passes against a freshly migrated test database.
+
+**Delivered (mobile):**
+
+- `features/communities` with types, service, and TanStack Query hooks for discovery, detail, membership, members, published posts, the pending queue, post creation, approval, rejection, and votes.
+- `CommunitiesScreen` searches communities with a debounced input, creates communities from an inline form, and lists received invitations with accept/decline actions; `CommunityDetailScreen` joins, lists published posts, votes, opens each post's source link, deletes posts as an author or moderator, and links to members, the composer, the invite screen, and the moderator queue.
+- `CommunityMembersScreen` lists roles and banned state, `CommunityPostComposerScreen` mirrors the article sharing form with an optional source-link field and reports the pending or published outcome, and `CommunityPendingPostsScreen` shows the source link and approves or confirms rejection.
+- `CommunityInviteFriendsScreen` lists the viewer's friends who are not yet members and invites them one at a time.
+- The `communities`, `communities/[communityId]`, `members`, `new-post`, `pending`, and `invite` routes are registered in the protected root stack and linked from the profile tab.
+
+**Known Phase 5 gaps:**
+
+- Phase 5 must be continued: sent-invitation management and the cancel action have API support but no mobile screen, invitations do not create notifications, the moderator queue rejects without capturing a reason, there is no mobile comment thread screen, and attachment uploads remain unimplemented.
+- The mobile screens typecheck and export but have not been exercised on a device or emulator.
+- The moderator queue rejects without capturing a reason, although the API accepts an optional one.
+- The composer sends text only; attachment metadata is accepted by the API but no upload provider exists yet.
+- There is no mobile comment thread screen; comments are covered by the API and its tests.
 
 **Exit criteria:**
 

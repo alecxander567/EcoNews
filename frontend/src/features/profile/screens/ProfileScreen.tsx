@@ -180,6 +180,21 @@ export function ProfileScreen() {
         <View style={styles.card}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Open communities"
+            onPress={() => router.push("/communities")}
+            style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+          >
+            <Ionicons name="globe-outline" size={18} color={colors.textMuted} />
+            <Text style={styles.navLabel}>Communities</Text>
+            <Ionicons
+              name="chevron-forward-outline"
+              size={16}
+              color={colors.textMuted}
+            />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Open your friends"
             onPress={() => router.push("/friends")}
             style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}

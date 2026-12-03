@@ -82,6 +82,14 @@ ACCESS_TOKEN_TTL_SECONDS=900
 REFRESH_TOKEN_TTL_DAYS=30
 AUTH_RATE_LIMIT_WINDOW_MS=900000
 AUTH_RATE_LIMIT_MAX=30
+ARTICLE_WRITE_RATE_LIMIT_WINDOW_MS=600000
+ARTICLE_WRITE_RATE_LIMIT_MAX=120
+ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS=3600000
+ARTICLE_SUBMISSION_RATE_LIMIT_MAX=10
+FRIEND_WRITE_RATE_LIMIT_WINDOW_MS=600000
+FRIEND_WRITE_RATE_LIMIT_MAX=60
+COMMUNITY_WRITE_RATE_LIMIT_WINDOW_MS=600000
+COMMUNITY_WRITE_RATE_LIMIT_MAX=120
 CORS_ORIGIN=
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
@@ -182,11 +190,15 @@ Production deployment requires configured environment variables, secure database
 
 ## Project status
 
-**Current stage:** Phase 4 — profiles and mutual friendships — complete on backend and mobile against local MySQL.
+**Current stage:** Phase 5 — communities and community posts — semi completed; must be continued. The backend and mobile slices delivered so far run against local MySQL.
 
 Phase 4 adds authenticated public profile lookup, profile updates, and the full friend-request lifecycle: send, accept, decline, cancel, received/sent lists, friend list, removal, and friendship status. Self-requests, duplicate pending requests in either direction, blocked pairs, and duplicate friendships are rejected in the service, and friendships are stored as a sorted user pair. People can be discovered through `GET /users?search=`, which excludes the viewer and blocked pairs and reports each result's relationship state. The backend is covered by `backend/tests/friends.test.ts` (27 passing tests).
 
-On mobile, profile editing prefills current values and refreshes the cached user after saving, and the friends screens list friends, received and sent requests, and accept/decline/cancel actions with loading, empty, and error states. A "Find people" screen searches members and sends requests from each row. Routes are registered behind authentication and linked from the profile tab. Friend-request acceptance claims the request and creates the friendship in one database transaction, and friend writes are rate-limited; the mobile screens typecheck but have not been run on a device. Communities, messaging, challenges, ingestion, and push notifications remain deferred. See [`architecture.md`](./architecture.md) for the full planned scope and the remaining backend gaps.
+On mobile, profile editing prefills current values and refreshes the cached user after saving, and the friends screens list friends, received and sent requests, and accept/decline/cancel actions with loading, empty, and error states. A "Find people" screen searches members and sends requests from each row. Routes are registered behind authentication and linked from the profile tab. Friend-request acceptance claims the request and creates the friendship in one database transaction, and friend writes are rate-limited; the mobile screens typecheck but have not been run on a device.
+
+Phase 5 adds public communities with join, member roles, posts, votes, comments, and configurable post approval. Community creation inserts the creator as owner in one transaction, joining is idempotent and rejects banned members, and posting, voting, and commenting require an active membership. Posts may carry an optional source link, validated as an absolute HTTP/HTTPS URL. Owners and admins can invite one of their friends, and the invitation becomes an active membership only when the friend accepts; pending invitations are listed for the invitee and can be declined or cancelled. Authors and moderators can delete a post. When a community requires approval, only regular member posts stay pending and are visible only to their author and moderators until an owner, admin, or moderator approves or rejects them; owner, admin, and moderator posts publish immediately, and a moderator cannot approve or reject a post they authored. Every approval, rejection, role change, and ban is written to the moderation log. The backend is covered by `backend/tests/communities.test.ts` (24 passing tests). Phase 5 must be continued; the remaining gaps are tracked in [`architecture.md`](./architecture.md).
+
+On mobile, a discovery screen searches communities, starts new ones, and accepts or declines received invitations, a detail screen joins, lists published posts, votes, opens post source links, and deletes posts as an author or moderator, and additional screens cover the member list, a composer that mirrors the article sharing form with an optional source-link field and reports the pending state, the moderator approval queue, and an invite-friends screen for owners and admins. All new routes are registered behind authentication and linked from the profile tab; these screens also typecheck but have not been run on a device. Messaging, challenges, ingestion, and push notifications remain deferred. See [`architecture.md`](./architecture.md) for the full planned scope and the deferred later phases.
 
 ## License
 

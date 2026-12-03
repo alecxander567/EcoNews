@@ -1,0 +1,175 @@
+import { request } from "../../../lib/api/client";
+import type {
+  Community,
+  CommunityInvitation,
+  CommunityPost,
+  CommunityPostStats,
+  CommunityVote,
+  CreateCommunityInput,
+  CreateCommunityPostInput,
+  PaginatedCommunities,
+  PaginatedCommunityInvitations,
+  PaginatedCommunityMembers,
+  PaginatedCommunityPosts,
+} from "../types/communities";
+
+/** API calls for communities and community posts. No UI or cache logic lives here. */
+export const communitiesService = {
+  listCommunities(
+    query: {
+      search?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ): Promise<PaginatedCommunities> {
+    return request<PaginatedCommunities>("/communities", {
+      query: { ...query },
+    });
+  },
+
+  getCommunity(communityId: string): Promise<Community> {
+    return request<Community>(
+      `/communities/${encodeURIComponent(communityId)}`,
+    );
+  },
+
+  createCommunity(input: CreateCommunityInput): Promise<Community> {
+    return request<Community>("/communities", { method: "POST", body: input });
+  },
+
+  joinCommunity(communityId: string): Promise<Community> {
+    return request<Community>(
+      `/communities/${encodeURIComponent(communityId)}/join`,
+      { method: "POST" },
+    );
+  },
+
+  listMembers(
+    communityId: string,
+    query: { page?: number; limit?: number } = {},
+  ): Promise<PaginatedCommunityMembers> {
+    return request<PaginatedCommunityMembers>(
+      `/communities/${encodeURIComponent(communityId)}/members`,
+      { query: { ...query } },
+    );
+  },
+
+  listPosts(
+    communityId: string,
+    query: { page?: number; limit?: number } = {},
+  ): Promise<PaginatedCommunityPosts> {
+    return request<PaginatedCommunityPosts>(
+      `/communities/${encodeURIComponent(communityId)}/posts`,
+      { query: { ...query } },
+    );
+  },
+
+  listPendingPosts(
+    communityId: string,
+    query: { page?: number; limit?: number } = {},
+  ): Promise<PaginatedCommunityPosts> {
+    return request<PaginatedCommunityPosts>(
+      `/communities/${encodeURIComponent(communityId)}/posts/pending`,
+      { query: { ...query } },
+    );
+  },
+
+  createPost(
+    communityId: string,
+    input: CreateCommunityPostInput,
+  ): Promise<CommunityPost> {
+    return request<CommunityPost>(
+      `/communities/${encodeURIComponent(communityId)}/posts`,
+      { method: "POST", body: input },
+    );
+  },
+
+  approvePost(communityId: string, postId: string): Promise<CommunityPost> {
+    return request<CommunityPost>(
+      `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
+        postId,
+      )}/approve`,
+      { method: "POST" },
+    );
+  },
+
+  rejectPost(
+    communityId: string,
+    postId: string,
+    reason?: string,
+  ): Promise<CommunityPost> {
+    return request<CommunityPost>(
+      `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
+        postId,
+      )}/reject`,
+      { method: "POST", body: reason ? { reason } : {} },
+    );
+  },
+
+  vote(
+    communityId: string,
+    postId: string,
+    vote: CommunityVote,
+  ): Promise<CommunityPostStats> {
+    return request<CommunityPostStats>(
+      `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
+        postId,
+      )}/vote`,
+      { method: "POST", body: { vote } },
+    );
+  },
+
+  deletePost(
+    communityId: string,
+    postId: string,
+  ): Promise<{ removed: boolean }> {
+    return request<{ removed: boolean }>(
+      `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
+        postId,
+      )}`,
+      { method: "DELETE" },
+    );
+  },
+
+  inviteToCommunity(
+    communityId: string,
+    inviteeId: string,
+  ): Promise<CommunityInvitation> {
+    return request<CommunityInvitation>(
+      `/communities/${encodeURIComponent(communityId)}/invitations`,
+      { method: "POST", body: { inviteeId } },
+    );
+  },
+
+  listReceivedInvitations(
+    query: { page?: number; limit?: number } = {},
+  ): Promise<PaginatedCommunityInvitations> {
+    return request<PaginatedCommunityInvitations>(
+      "/communities/invitations/received",
+      { query: { ...query } },
+    );
+  },
+
+  acceptInvitation(invitationId: string): Promise<Community> {
+    return request<Community>(
+      `/communities/invitations/${encodeURIComponent(invitationId)}/accept`,
+      { method: "POST" },
+    );
+  },
+
+  declineInvitation(invitationId: string): Promise<CommunityInvitation> {
+    return request<CommunityInvitation>(
+      `/communities/invitations/${encodeURIComponent(invitationId)}/decline`,
+      { method: "POST" },
+    );
+  },
+
+  removeVote(communityId: string, postId: string): Promise<CommunityPostStats> {
+    return request<CommunityPostStats>(
+      `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
+        postId,
+      )}/vote`,
+      { method: "DELETE" },
+    );
+  },
+};

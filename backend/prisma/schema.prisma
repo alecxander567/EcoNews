@@ -46,23 +46,32 @@ model User {
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
-  profile                UserProfile?
-  settings               UserSettings?
-  sessions               UserSession[]
-  roles                  UserRole[]
-  blockedUsers           UserBlock[]         @relation("UserBlocksInitiated")
-  blockedByUsers         UserBlock[]         @relation("UserBlocksReceived")
-  submittedArticles      Article[]           @relation("ArticleSubmittedBy")
-  articleViews           ArticleView[]
-  articleVotes           ArticleVote[]
-  articleComments        ArticleComment[]
-  articleBookmarks       ArticleBookmark[]
-  articleSubmissions     ArticleSubmission[] @relation("ArticleSubmissionsSubmittedBy")
-  reviewedSubmissions    ArticleSubmission[] @relation("ArticleSubmissionsReviewedBy")
-  friendRequestsSent     FriendRequest[]     @relation("FriendRequestsSent")
-  friendRequestsReceived FriendRequest[]     @relation("FriendRequestsReceived")
-  friendshipsAsLow       UserFriend[]        @relation("FriendshipsAsLow")
-  friendshipsAsHigh      UserFriend[]        @relation("FriendshipsAsHigh")
+  profile                  UserProfile?
+  settings                 UserSettings?
+  sessions                 UserSession[]
+  roles                    UserRole[]
+  blockedUsers             UserBlock[]              @relation("UserBlocksInitiated")
+  blockedByUsers           UserBlock[]              @relation("UserBlocksReceived")
+  submittedArticles        Article[]                @relation("ArticleSubmittedBy")
+  articleViews             ArticleView[]
+  articleVotes             ArticleVote[]
+  articleComments          ArticleComment[]
+  articleBookmarks         ArticleBookmark[]
+  articleSubmissions       ArticleSubmission[]      @relation("ArticleSubmissionsSubmittedBy")
+  reviewedSubmissions      ArticleSubmission[]      @relation("ArticleSubmissionsReviewedBy")
+  friendRequestsSent       FriendRequest[]          @relation("FriendRequestsSent")
+  friendRequestsReceived   FriendRequest[]          @relation("FriendRequestsReceived")
+  friendshipsAsLow         UserFriend[]             @relation("FriendshipsAsLow")
+  friendshipsAsHigh        UserFriend[]             @relation("FriendshipsAsHigh")
+  createdCommunities       Community[]              @relation("CommunityCreator")
+  communityMemberships     CommunityMember[]        @relation("CommunityMemberUser")
+  communityInvitesSent     CommunityInvitation[]    @relation("CommunityInvitationsSent")
+  communityInvitesReceived CommunityInvitation[]    @relation("CommunityInvitationsReceived")
+  authoredCommunityPosts   CommunityPost[]          @relation("CommunityPostAuthor")
+  reviewedCommunityPosts   CommunityPost[]          @relation("CommunityPostReviewer")
+  communityPostVotes       CommunityPostVote[]      @relation("CommunityPostVoteUser")
+  communityPostComments    CommunityPostComment[]   @relation("CommunityPostCommentUser")
+  moderationLogs           CommunityModerationLog[] @relation("CommunityModeratorLog")
 
   @@map("users")
 }
@@ -401,4 +410,185 @@ model UserFriend {
   @@id([userIdLow, userIdHigh])
   @@index([userIdHigh])
   @@map("user_friends")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5 — Communities and community posts
+// ---------------------------------------------------------------------------
+
+enum CommunityRole {
+  OWNER
+  ADMIN
+  MODERATOR
+  MEMBER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  BANNED
+}
+
+enum CommunityPostStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+  REMOVED
+}
+
+enum CommunityInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+model Community {
+  id                   String   @id @default(uuid()) @db.VarChar(36)
+  name                 String   @db.VarChar(120)
+  slug                 String   @unique @db.VarChar(140)
+  description          String?  @db.Text
+  iconUrl              String?  @map("icon_url") @db.VarChar(500)
+  coverUrl             String?  @map("cover_url") @db.VarChar(500)
+  createdBy            String   @map("created_by") @db.VarChar(36)
+  requiresPostApproval Boolean  @default(false) @map("requires_post_approval")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  creator        User                     @relation("CommunityCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  members        CommunityMember[]        @relation("CommunityMembers")
+  posts          CommunityPost[]          @relation("CommunityPosts")
+  invitations    CommunityInvitation[]    @relation("CommunityInvitations")
+  moderationLogs CommunityModerationLog[] @relation("CommunityModerationLogs")
+
+  @@index([slug])
+  @@map("communities")
+}
+
+model CommunityMember {
+  communityId String           @map("community_id") @db.VarChar(36)
+  userId      String           @map("user_id") @db.VarChar(36)
+  role        CommunityRole    @default(MEMBER) @map("role")
+  status      MembershipStatus @default(ACTIVE) @map("status")
+  joinedAt    DateTime         @default(now()) @map("joined_at")
+
+  community Community @relation("CommunityMembers", fields: [communityId], references: [id], onDelete: Cascade)
+  user      User      @relation("CommunityMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId])
+  @@index([userId, status])
+  @@map("community_members")
+}
+
+model CommunityPost {
+  id              String              @id @default(uuid()) @db.VarChar(36)
+  communityId     String              @map("community_id") @db.VarChar(36)
+  authorId        String?             @map("author_id") @db.VarChar(36)
+  title           String?             @db.VarChar(240)
+  sourceUrl       String?             @map("source_url") @db.VarChar(2048)
+  content         String              @db.Text
+  status          CommunityPostStatus @default(PUBLISHED) @map("status")
+  reviewedById    String?             @map("reviewed_by") @db.VarChar(36)
+  reviewedAt      DateTime?           @map("reviewed_at")
+  rejectionReason String?             @map("rejection_reason") @db.Text
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+  deletedAt       DateTime?           @map("deleted_at")
+
+  community      Community                 @relation("CommunityPosts", fields: [communityId], references: [id], onDelete: Cascade, map: "community_posts_community_id_fkey")
+  author         User?                     @relation("CommunityPostAuthor", fields: [authorId], references: [id], onDelete: SetNull, map: "community_posts_author_id_fkey")
+  reviewedBy     User?                     @relation("CommunityPostReviewer", fields: [reviewedById], references: [id], onDelete: SetNull, map: "community_posts_reviewed_by_fkey")
+  attachments    CommunityPostAttachment[] @relation("CommunityPostAttachments")
+  votes          CommunityPostVote[]       @relation("CommunityPostVotes")
+  comments       CommunityPostComment[]    @relation("CommunityPostComments")
+  moderationLogs CommunityModerationLog[]  @relation("CommunityPostModerationLogs")
+
+  @@index([communityId, status, createdAt])
+  @@map("community_posts")
+}
+
+model CommunityPostAttachment {
+  id        String @id @default(uuid()) @db.VarChar(36)
+  postId    String @map("post_id") @db.VarChar(36)
+  fileUrl   String @map("file_url") @db.Text
+  mediaType String @map("media_type") @db.VarChar(80)
+  position  Int    @default(0) @map("position")
+
+  post CommunityPost @relation("CommunityPostAttachments", fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@map("community_post_attachments")
+}
+
+model CommunityPostVote {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  postId    String   @map("post_id") @db.VarChar(36)
+  userId    String   @map("user_id") @db.VarChar(36)
+  vote      VoteType
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  post CommunityPost @relation("CommunityPostVotes", fields: [postId], references: [id], onDelete: Cascade)
+  user User          @relation("CommunityPostVoteUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+  @@index([userId])
+  @@map("community_post_votes")
+}
+
+model CommunityPostComment {
+  id              String    @id @default(uuid()) @db.VarChar(36)
+  postId          String    @map("post_id") @db.VarChar(36)
+  userId          String?   @map("user_id") @db.VarChar(36)
+  parentCommentId String?   @map("parent_comment_id") @db.VarChar(36)
+  content         String    @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  post    CommunityPost          @relation("CommunityPostComments", fields: [postId], references: [id], onDelete: Cascade, map: "community_post_comments_post_id_fkey")
+  user    User?                  @relation("CommunityPostCommentUser", fields: [userId], references: [id], onDelete: SetNull, map: "community_post_comments_user_id_fkey")
+  parent  CommunityPostComment?  @relation("CommunityPostCommentReplies", fields: [parentCommentId], references: [id], onDelete: Cascade)
+  replies CommunityPostComment[] @relation("CommunityPostCommentReplies")
+
+  @@index([postId, createdAt])
+  @@index([parentCommentId])
+  @@index([userId])
+  @@map("community_post_comments")
+}
+
+model CommunityInvitation {
+  id          String                    @id @default(uuid()) @db.VarChar(36)
+  communityId String                    @map("community_id") @db.VarChar(36)
+  inviterId   String                    @map("inviter_id") @db.VarChar(36)
+  inviteeId   String                    @map("invitee_id") @db.VarChar(36)
+  status      CommunityInvitationStatus @default(PENDING) @map("status")
+  createdAt   DateTime                  @default(now()) @map("created_at")
+  respondedAt DateTime?                 @map("responded_at")
+
+  community Community @relation("CommunityInvitations", fields: [communityId], references: [id], onDelete: Cascade, map: "community_invitations_community_id_fkey")
+  inviter   User      @relation("CommunityInvitationsSent", fields: [inviterId], references: [id], onDelete: Cascade, map: "community_invitations_inviter_id_fkey")
+  invitee   User      @relation("CommunityInvitationsReceived", fields: [inviteeId], references: [id], onDelete: Cascade, map: "community_invitations_invitee_id_fkey")
+
+  @@index([inviteeId, status])
+  @@index([communityId, status])
+  @@map("community_invitations")
+}
+
+model CommunityModerationLog {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  communityId String   @map("community_id") @db.VarChar(36)
+  moderatorId String?  @map("moderator_id") @db.VarChar(36)
+  postId      String?  @map("post_id") @db.VarChar(36)
+  action      String   @db.VarChar(40)
+  reason      String?  @db.Text
+  metadata    Json?    @db.Json
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  community Community      @relation("CommunityModerationLogs", fields: [communityId], references: [id], onDelete: Cascade, map: "community_moderation_logs_community_id_fkey")
+  moderator User?          @relation("CommunityModeratorLog", fields: [moderatorId], references: [id], onDelete: SetNull, map: "community_moderation_logs_moderator_id_fkey")
+  post      CommunityPost? @relation("CommunityPostModerationLogs", fields: [postId], references: [id], onDelete: SetNull, map: "community_moderation_logs_post_id_fkey")
+
+  @@index([communityId, createdAt])
+  @@map("community_moderation_logs")
 }

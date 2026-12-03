@@ -79,3 +79,9 @@ export const friendWriteRateLimiter = createRateLimiter({
   windowMs: env.FRIEND_WRITE_RATE_LIMIT_WINDOW_MS,
   max: env.FRIEND_WRITE_RATE_LIMIT_MAX,
 });
+
+/** Covers community membership, post, vote, comment, and moderation writes. */
+export const communityWriteRateLimiter = createRateLimiter({
+  windowMs: env.COMMUNITY_WRITE_RATE_LIMIT_WINDOW_MS,
+  max: env.COMMUNITY_WRITE_RATE_LIMIT_MAX,
+});

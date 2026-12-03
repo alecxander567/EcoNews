@@ -1,0 +1,707 @@
+import { Prisma } from '@prisma/client';
+
+import { HttpError } from '../../shared/errors/http-error';
+import { friendsRepository } from '../friends/friends.repository';
+import { usersRepository } from '../users/users.repository';
+import { communitiesRepository } from './communities.repository';
+import type {
+  CommunityDto,
+  CommunityInvitationDto,
+  CommunityMemberDto,
+  CommunityMembershipRecord,
+  CommunityPostCommentDto,
+  CommunityPostDto,
+  CommunityPostStatsDto,
+  PaginatedCommunities,
+  PaginatedCommunityInvitations,
+  PaginatedCommunityMembers,
+  PaginatedCommunityPostComments,
+  PaginatedCommunityPosts,
+} from './communities.types';
+import type {
+  CommunityCommentParamsInput,
+  CommunityMemberParamsInput,
+  CommunityPostParamsInput,
+  CommunityQueryInput,
+  CreateCommunityCommentInput,
+  CreateCommunityInput,
+  CreateCommunityPostInput,
+  RejectCommunityPostInput,
+  UpdateCommunityPostInput,
+  UpdateMemberRoleInput,
+  UpdateMemberStatusInput,
+} from './communities.validation';
+
+function notFound(message: string, code: string): HttpError {
+  return new HttpError(404, message, code);
+}
+
+function forbidden(message: string, code: string): HttpError {
+  return new HttpError(403, message, code);
+}
+
+function conflict(message: string, code: string): HttpError {
+  return new HttpError(409, message, code);
+}
+
+function isModerator(role: CommunityMembershipRecord['role']): boolean {
+  return role === 'OWNER' || role === 'ADMIN' || role === 'MODERATOR';
+}
+
+function isAdministrator(role: CommunityMembershipRecord['role']): boolean {
+  return role === 'OWNER' || role === 'ADMIN';
+}
+
+/** Lowercase, hyphenated slug derived from a community name. */
+function slugify(name: string): string {
+  const base = name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 135);
+
+  if (base.length >= 3) {
+    return base;
+  }
+
+  return base ? `community-${base}` : 'community';
+}
+
+async function resolveSlug(name: string, requestedSlug?: string): Promise<string> {
+  if (requestedSlug) {
+    if (await communitiesRepository.existsSlug(requestedSlug)) {
+      throw conflict('That community slug is already taken.', 'COMMUNITY_SLUG_TAKEN');
+    }
+
+    return requestedSlug;
+  }
+
+  const base = slugify(name);
+  let candidate = base;
+
+  for (let suffix = 2; suffix <= 20; suffix += 1) {
+    if (!(await communitiesRepository.existsSlug(candidate))) {
+      return candidate;
+    }
+    candidate = `${base.slice(0, 130)}-${suffix}`;
+  }
+
+  throw conflict('Could not generate a unique community slug.', 'COMMUNITY_SLUG_TAKEN');
+}
+
+async function ensureCommunity(communityId: string, viewerId: string): Promise<CommunityDto> {
+  const community = await communitiesRepository.findById(communityId, viewerId);
+
+  if (!community) {
+    throw notFound('Community not found.', 'COMMUNITY_NOT_FOUND');
+  }
+
+  return community;
+}
+
+async function requireActiveMember(
+  communityId: string,
+  userId: string,
+): Promise<CommunityMembershipRecord> {
+  const membership = await communitiesRepository.findMembership(communityId, userId);
+
+  if (!membership) {
+    throw forbidden('You must join this community first.', 'COMMUNITY_NOT_MEMBER');
+  }
+
+  if (membership.status === 'BANNED') {
+    throw forbidden('You are banned from this community.', 'MEMBERSHIP_BANNED');
+  }
+
+  return membership;
+}
+
+async function requireModerator(
+  communityId: string,
+  userId: string,
+): Promise<CommunityMembershipRecord> {
+  const membership = await requireActiveMember(communityId, userId);
+
+  if (!isModerator(membership.role)) {
+    throw forbidden(
+      'You do not have permission to moderate this community.',
+      'MODERATION_FORBIDDEN',
+    );
+  }
+
+  return membership;
+}
+
+async function requireAdministrator(
+  communityId: string,
+  userId: string,
+): Promise<CommunityMembershipRecord> {
+  const membership = await requireActiveMember(communityId, userId);
+
+  if (!isAdministrator(membership.role)) {
+    throw forbidden('You do not have permission to manage this community.', 'MODERATION_FORBIDDEN');
+  }
+
+  return membership;
+}
+
+async function getPostHeader(communityId: string, postId: string) {
+  const post = await communitiesRepository.findPostHeader(communityId, postId);
+
+  if (!post || post.deletedAt) {
+    throw notFound('Post not found.', 'POST_NOT_FOUND');
+  }
+
+  return post;
+}
+
+async function getPublishedPost(communityId: string, postId: string): Promise<void> {
+  const post = await getPostHeader(communityId, postId);
+
+  if (post.status !== 'PUBLISHED') {
+    throw notFound('Post not found.', 'POST_NOT_FOUND');
+  }
+}
+
+async function canModerate(communityId: string, userId: string): Promise<boolean> {
+  const membership = await communitiesRepository.findMembership(communityId, userId);
+
+  return Boolean(membership && membership.status === 'ACTIVE' && isModerator(membership.role));
+}
+
+export const communitiesService = {
+  async createCommunity(userId: string, input: CreateCommunityInput): Promise<CommunityDto> {
+    const slug = await resolveSlug(input.name, input.slug);
+
+    try {
+      return await communitiesRepository.createWithOwner(
+        {
+          name: input.name,
+          slug,
+          description: input.description,
+          iconUrl: input.iconUrl,
+          coverUrl: input.coverUrl,
+          requiresPostApproval: input.requiresPostApproval,
+        },
+        userId,
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw conflict('That community slug is already taken.', 'COMMUNITY_SLUG_TAKEN');
+      }
+      throw error;
+    }
+  },
+
+  listCommunities(userId: string, query: CommunityQueryInput): Promise<PaginatedCommunities> {
+    return communitiesRepository.findPage(userId, query.search, query.page, query.limit);
+  },
+
+  getCommunity(communityId: string, viewerId: string): Promise<CommunityDto> {
+    return ensureCommunity(communityId, viewerId);
+  },
+
+  async joinCommunity(communityId: string, userId: string): Promise<CommunityDto> {
+    await ensureCommunity(communityId, userId);
+
+    const membership = await communitiesRepository.findMembership(communityId, userId);
+
+    if (membership?.status === 'BANNED') {
+      throw forbidden('You are banned from this community.', 'MEMBERSHIP_BANNED');
+    }
+
+    if (membership) {
+      throw conflict('You are already a member of this community.', 'ALREADY_MEMBER');
+    }
+
+    try {
+      await communitiesRepository.join(communityId, userId);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw conflict('You are already a member of this community.', 'ALREADY_MEMBER');
+      }
+      throw error;
+    }
+
+    return ensureCommunity(communityId, userId);
+  },
+
+  async listMembers(
+    communityId: string,
+    viewerId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginatedCommunityMembers> {
+    await ensureCommunity(communityId, viewerId);
+    return communitiesRepository.findMemberPage(communityId, page, limit);
+  },
+
+  async updateMemberRole(
+    communityId: string,
+    actorId: string,
+    targetUserId: string,
+    input: UpdateMemberRoleInput,
+  ): Promise<CommunityMemberDto> {
+    const actor = await requireAdministrator(communityId, actorId);
+    const target = await communitiesRepository.findMembership(communityId, targetUserId);
+
+    if (!target) {
+      throw notFound('Community member not found.', 'MEMBER_NOT_FOUND');
+    }
+
+    if (actorId === targetUserId) {
+      throw forbidden('You cannot change your own role.', 'SELF_ROLE_CHANGE');
+    }
+
+    if (target.role === 'OWNER') {
+      throw forbidden('The owner role cannot be changed.', 'OWNER_ROLE_IMMUTABLE');
+    }
+
+    if (actor.role === 'ADMIN' && target.role === 'ADMIN') {
+      throw forbidden('Only the owner can change another admin.', 'MODERATION_FORBIDDEN');
+    }
+
+    await communitiesRepository.updateMemberRole(communityId, targetUserId, input.role);
+    await communitiesRepository.createModerationLog(communityId, actorId, 'MEMBER_ROLE_UPDATED');
+
+    return this.getUpdatedMember(communityId, targetUserId);
+  },
+
+  async setMemberStatus(
+    communityId: string,
+    actorId: string,
+    targetUserId: string,
+    input: UpdateMemberStatusInput,
+  ): Promise<CommunityMemberDto> {
+    await requireAdministrator(communityId, actorId);
+    const target = await communitiesRepository.findMembership(communityId, targetUserId);
+
+    if (!target) {
+      throw notFound('Community member not found.', 'MEMBER_NOT_FOUND');
+    }
+
+    if (actorId === targetUserId) {
+      throw forbidden('You cannot change your own membership status.', 'SELF_STATUS_CHANGE');
+    }
+
+    if (target.role === 'OWNER') {
+      throw forbidden('The owner cannot be banned.', 'OWNER_STATUS_IMMUTABLE');
+    }
+
+    await communitiesRepository.updateMemberStatus(communityId, targetUserId, input.status);
+    await communitiesRepository.createModerationLog(
+      communityId,
+      actorId,
+      input.status === 'BANNED' ? 'MEMBER_BANNED' : 'MEMBER_UNBANNED',
+    );
+
+    return this.getUpdatedMember(communityId, targetUserId);
+  },
+
+  async getUpdatedMember(communityId: string, userId: string): Promise<CommunityMemberDto> {
+    const member = await communitiesRepository.findMember(communityId, userId);
+
+    if (!member) {
+      throw notFound('Community member not found.', 'MEMBER_NOT_FOUND');
+    }
+
+    return member;
+  },
+
+  async createPost(
+    communityId: string,
+    authorId: string,
+    input: CreateCommunityPostInput,
+  ): Promise<CommunityPostDto> {
+    const community = await ensureCommunity(communityId, authorId);
+    const membership = await requireActiveMember(communityId, authorId);
+
+    // Only regular member posts are reviewed. Owners, admins, and moderators
+    // publish immediately so they never need to approve their own post.
+    const requiresReview = community.requiresPostApproval && membership.role === 'MEMBER';
+
+    return communitiesRepository.createPost({
+      communityId,
+      authorId,
+      title: input.title,
+      sourceUrl: input.sourceUrl,
+      content: input.content,
+      status: requiresReview ? 'PENDING' : 'PUBLISHED',
+      attachments: input.attachments,
+    });
+  },
+
+  async listPosts(
+    communityId: string,
+    viewerId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginatedCommunityPosts> {
+    await ensureCommunity(communityId, viewerId);
+    return communitiesRepository.findPostsPage(communityId, viewerId, 'PUBLISHED', page, limit);
+  },
+
+  async listPendingPosts(
+    communityId: string,
+    viewerId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginatedCommunityPosts> {
+    await requireModerator(communityId, viewerId);
+    return communitiesRepository.findPostsPage(communityId, viewerId, 'PENDING', page, limit);
+  },
+
+  async getPost(communityId: string, viewerId: string, postId: string): Promise<CommunityPostDto> {
+    await ensureCommunity(communityId, viewerId);
+
+    const header = await getPostHeader(communityId, postId);
+
+    if (header.status !== 'PUBLISHED') {
+      const isAuthor = header.authorId === viewerId;
+      const moderator = await canModerate(communityId, viewerId);
+
+      if (!isAuthor && !moderator) {
+        throw notFound('Post not found.', 'POST_NOT_FOUND');
+      }
+    }
+
+    const post = await communitiesRepository.findPostDto(communityId, postId, viewerId);
+
+    if (!post) {
+      throw notFound('Post not found.', 'POST_NOT_FOUND');
+    }
+
+    return post;
+  },
+
+  async updatePost(
+    communityId: string,
+    viewerId: string,
+    postId: string,
+    input: UpdateCommunityPostInput,
+  ): Promise<CommunityPostDto> {
+    await ensureCommunity(communityId, viewerId);
+    const header = await getPostHeader(communityId, postId);
+
+    if (header.authorId !== viewerId) {
+      throw forbidden('Only the author can edit this post.', 'POST_FORBIDDEN');
+    }
+
+    await communitiesRepository.updatePostContent(postId, input);
+
+    return this.getPost(communityId, viewerId, postId);
+  },
+
+  async deletePost(communityId: string, viewerId: string, postId: string): Promise<void> {
+    await ensureCommunity(communityId, viewerId);
+    const header = await getPostHeader(communityId, postId);
+    const moderator = await canModerate(communityId, viewerId);
+
+    if (header.authorId !== viewerId && !moderator) {
+      throw forbidden('You cannot remove this post.', 'POST_FORBIDDEN');
+    }
+
+    await communitiesRepository.softDeletePost(postId);
+
+    if (moderator && header.authorId !== viewerId) {
+      await communitiesRepository.createModerationLog(
+        communityId,
+        viewerId,
+        'COMMUNITY_POST_REMOVED',
+        { postId },
+      );
+    }
+  },
+
+  async approvePost(
+    communityId: string,
+    actorId: string,
+    postId: string,
+  ): Promise<CommunityPostDto> {
+    const community = await ensureCommunity(communityId, actorId);
+    await requireModerator(communityId, actorId);
+
+    if (!community.requiresPostApproval) {
+      throw conflict('This community does not require post approval.', 'APPROVAL_NOT_REQUIRED');
+    }
+
+    const header = await getPostHeader(communityId, postId);
+
+    if (header.authorId === actorId) {
+      throw forbidden('You cannot approve your own post.', 'SELF_MODERATION');
+    }
+
+    if (header.status !== 'PENDING') {
+      throw conflict('Only pending posts can be approved.', 'POST_NOT_PENDING');
+    }
+
+    await communitiesRepository.setPostStatus(postId, 'PUBLISHED', {
+      reviewedById: actorId,
+    });
+    await communitiesRepository.createModerationLog(
+      communityId,
+      actorId,
+      'COMMUNITY_POST_APPROVED',
+      { postId },
+    );
+
+    return this.getPost(communityId, actorId, postId);
+  },
+
+  async rejectPost(
+    communityId: string,
+    actorId: string,
+    postId: string,
+    input: RejectCommunityPostInput,
+  ): Promise<CommunityPostDto> {
+    const community = await ensureCommunity(communityId, actorId);
+    await requireModerator(communityId, actorId);
+
+    if (!community.requiresPostApproval) {
+      throw conflict('This community does not require post approval.', 'APPROVAL_NOT_REQUIRED');
+    }
+
+    const header = await getPostHeader(communityId, postId);
+
+    if (header.authorId === actorId) {
+      throw forbidden('You cannot reject your own post.', 'SELF_MODERATION');
+    }
+
+    if (header.status !== 'PENDING') {
+      throw conflict('Only pending posts can be rejected.', 'POST_NOT_PENDING');
+    }
+
+    await communitiesRepository.setPostStatus(postId, 'REJECTED', {
+      reviewedById: actorId,
+      rejectionReason: input.reason,
+    });
+    await communitiesRepository.createModerationLog(
+      communityId,
+      actorId,
+      'COMMUNITY_POST_REJECTED',
+      { postId, reason: input.reason },
+    );
+
+    return this.getPost(communityId, actorId, postId);
+  },
+
+  async vote(
+    communityId: string,
+    userId: string,
+    postId: string,
+    vote: 'UPVOTE' | 'DOWNVOTE',
+  ): Promise<CommunityPostStatsDto> {
+    await getPublishedPost(communityId, postId);
+    await requireActiveMember(communityId, userId);
+
+    return communitiesRepository.upsertVote(postId, userId, vote);
+  },
+
+  async removeVote(
+    communityId: string,
+    userId: string,
+    postId: string,
+  ): Promise<CommunityPostStatsDto> {
+    await getPublishedPost(communityId, postId);
+    await requireActiveMember(communityId, userId);
+
+    return communitiesRepository.removeVote(postId, userId);
+  },
+
+  async listComments(
+    communityId: string,
+    viewerId: string,
+    postId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginatedCommunityPostComments> {
+    await ensureCommunity(communityId, viewerId);
+    await getPublishedPost(communityId, postId);
+
+    return communitiesRepository.findComments(postId, page, limit);
+  },
+
+  async createComment(
+    communityId: string,
+    userId: string,
+    postId: string,
+    input: CreateCommunityCommentInput,
+  ): Promise<CommunityPostCommentDto> {
+    await getPublishedPost(communityId, postId);
+    await requireActiveMember(communityId, userId);
+
+    if (input.parentCommentId) {
+      const parent = await communitiesRepository.findComment(input.parentCommentId);
+
+      if (!parent || parent.deletedAt || parent.postId !== postId) {
+        throw new HttpError(
+          400,
+          'The parent comment does not belong to this post.',
+          'INVALID_PARENT_COMMENT',
+        );
+      }
+    }
+
+    return communitiesRepository.createComment(
+      postId,
+      userId,
+      input.content,
+      input.parentCommentId,
+    );
+  },
+
+  async deleteComment(
+    communityId: string,
+    userId: string,
+    postId: string,
+    commentId: string,
+  ): Promise<void> {
+    await ensureCommunity(communityId, userId);
+
+    const comment = await communitiesRepository.findComment(commentId);
+
+    if (!comment || comment.deletedAt || comment.postId !== postId) {
+      throw notFound('Comment not found.', 'COMMENT_NOT_FOUND');
+    }
+
+    if (comment.userId !== userId) {
+      throw forbidden('You can only delete your own comments.', 'COMMENT_FORBIDDEN');
+    }
+
+    await communitiesRepository.softDeleteComment(commentId);
+  },
+
+  async inviteToCommunity(
+    communityId: string,
+    inviterId: string,
+    inviteeId: string,
+  ): Promise<CommunityInvitationDto> {
+    await ensureCommunity(communityId, inviterId);
+    const membership = await requireActiveMember(communityId, inviterId);
+
+    if (!isAdministrator(membership.role)) {
+      throw forbidden('Only owners and admins can invite members.', 'INVITE_FORBIDDEN');
+    }
+
+    if (inviterId === inviteeId) {
+      throw forbidden('You cannot invite yourself.', 'INVITATION_SELF');
+    }
+
+    const invitee = await usersRepository.findIdentityById(inviteeId);
+
+    if (!invitee || invitee.accountStatus !== 'ACTIVE') {
+      throw notFound('User not found.', 'USER_NOT_FOUND');
+    }
+
+    const areFriends = await friendsRepository.areFriends(inviterId, inviteeId);
+
+    if (!areFriends) {
+      throw forbidden('You can only invite your friends.', 'INVITATION_NOT_FRIEND');
+    }
+
+    const existingMember = await communitiesRepository.findMembership(communityId, inviteeId);
+
+    if (existingMember?.status === 'BANNED') {
+      throw forbidden('This user is banned from this community.', 'MEMBERSHIP_BANNED');
+    }
+
+    if (existingMember) {
+      throw conflict('This user is already a member.', 'ALREADY_MEMBER');
+    }
+
+    const pending = await communitiesRepository.findPendingInvitation(communityId, inviteeId);
+
+    if (pending) {
+      throw conflict('This user already has a pending invitation.', 'INVITATION_ALREADY_EXISTS');
+    }
+
+    return communitiesRepository.createInvitation(communityId, inviterId, inviteeId);
+  },
+
+  async listReceivedInvitations(
+    userId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginatedCommunityInvitations> {
+    return communitiesRepository.findReceivedInvitations(userId, page, limit);
+  },
+
+  async acceptInvitation(invitationId: string, userId: string): Promise<CommunityDto> {
+    const invitation = await communitiesRepository.findInvitationHeader(invitationId);
+
+    if (!invitation) {
+      throw notFound('Invitation not found.', 'INVITATION_NOT_FOUND');
+    }
+
+    if (invitation.inviteeId !== userId) {
+      throw forbidden('This invitation is for another user.', 'INVITATION_FORBIDDEN');
+    }
+
+    if (invitation.status !== 'PENDING') {
+      throw conflict('This invitation has already been answered.', 'INVITATION_NOT_PENDING');
+    }
+
+    const membership = await communitiesRepository.findMembership(invitation.communityId, userId);
+
+    if (membership?.status === 'BANNED') {
+      throw forbidden('You are banned from this community.', 'MEMBERSHIP_BANNED');
+    }
+
+    const joinedCommunityId = await communitiesRepository.acceptInvitation(invitationId);
+
+    if (!joinedCommunityId) {
+      throw conflict('This invitation has already been answered.', 'INVITATION_NOT_PENDING');
+    }
+
+    return ensureCommunity(joinedCommunityId, userId);
+  },
+
+  async declineInvitation(invitationId: string, userId: string): Promise<CommunityInvitationDto> {
+    const invitation = await communitiesRepository.findInvitationHeader(invitationId);
+
+    if (!invitation) {
+      throw notFound('Invitation not found.', 'INVITATION_NOT_FOUND');
+    }
+
+    if (invitation.inviteeId !== userId) {
+      throw forbidden('This invitation is for another user.', 'INVITATION_FORBIDDEN');
+    }
+
+    if (invitation.status !== 'PENDING') {
+      throw conflict('This invitation has already been answered.', 'INVITATION_NOT_PENDING');
+    }
+
+    await communitiesRepository.respondToInvitation(invitationId, 'DECLINED');
+
+    const declined = await communitiesRepository.findInvitationDto(invitationId);
+
+    if (!declined) {
+      throw notFound('Invitation not found.', 'INVITATION_NOT_FOUND');
+    }
+
+    return declined;
+  },
+
+  async cancelInvitation(invitationId: string, inviterId: string): Promise<void> {
+    const invitation = await communitiesRepository.findInvitationHeader(invitationId);
+
+    if (!invitation) {
+      throw notFound('Invitation not found.', 'INVITATION_NOT_FOUND');
+    }
+
+    if (invitation.inviterId !== inviterId) {
+      throw forbidden('Only the inviter can cancel this invitation.', 'INVITATION_FORBIDDEN');
+    }
+
+    if (invitation.status !== 'PENDING') {
+      throw conflict('This invitation has already been answered.', 'INVITATION_NOT_PENDING');
+    }
+
+    await communitiesRepository.respondToInvitation(invitationId, 'CANCELLED', inviterId);
+  },
+};
+
+export type CommunityRouteParams = CommunityMemberParamsInput & CommunityPostParamsInput;
+export type CommunityCommentRouteParams = CommunityCommentParamsInput;

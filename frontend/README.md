@@ -8,18 +8,20 @@ Initial setup for the React Native app. Frontend only: data comes from the `back
 app/                         # Expo Router routes (thin composition only)
   sign-in.tsx                # Unauthenticated sign-in route
   sign-up.tsx                # Unauthenticated sign-up route
-  (tabs)/                    # Protected feed, communities, bookmarks, profile tabs
+  (tabs)/                    # Protected feed, bookmarks, and profile tabs
   article/[id].tsx           # Protected article detail route
   search.tsx                 # Protected search route, opened from the feed header
   submit-article.tsx         # Protected article submission route
   friends.tsx                # Protected friend list route
   friend-requests.tsx        # Protected received friend-request route
+  communities/index.tsx      # Protected community discovery route
+  communities/[communityId]/ # Protected detail, members, composer, and queue
   profile/edit.tsx           # Protected profile editing route
 src/
   components/ui/             # Reusable presentational components
   config/                    # EXPO_PUBLIC_* environment access
   features/auth/             # Auth screens, schemas, hooks, services, types
-  features/communities/      # Communities placeholder screen
+  features/communities/      # Discovery, detail, members, composer, approval queue
   features/news/             # News feature slice
     components/              # Feature-specific presentational UI
     hooks/                   # TanStack Query orchestration
@@ -82,4 +84,6 @@ Phases 1-4 are implemented on the client: authentication with secure refresh-tok
 
 Phase 4 adds profile editing that prefills the current values, validates with `editProfileSchema`, invalidates `["auth", "me"]` after saving, and returns to the profile. The friends feature includes the API service, types, and TanStack Query hooks, a friend list with confirmed removal and loading/empty/error states, received/sent friend-request screens with counterpart names, per-row busy states, and accept/decline/cancel actions, and a find-people screen that searches members by username or display name and sends requests from each row. The profile screen links to friends, friend requests, and profile editing, the friends screen links to discovery, and all five routes are registered in the protected root stack.
 
-Signing out and signing in both drop every cached query, so switching accounts cannot render the previous account's friends, requests, search results, or bookmark state. The screens typecheck but have not been exercised on a device or emulator. Friend-request acceptance is transactional and friend writes are rate limited on the backend. Communities, messaging, challenges, and push notifications are not implemented yet.
+Signing out and signing in both drop every cached query, so switching accounts cannot render the previous account's friends, requests, search results, or bookmark state. The screens typecheck but have not been exercised on a device or emulator. Friend-request acceptance is transactional and friend writes are rate limited on the backend.
+
+Phase 5 is semi completed and must be continued. It adds the communities feature: API types, service, and TanStack Query hooks; a discovery screen with debounced search and an inline create form; a detail screen with join, published posts, up/down votes, tappable source links, and delete actions for the author or a moderator; a member list with roles and banned status; a post composer that mirrors the article sharing form with an optional source-link field and reports the pending state when the community requires approval; a moderator queue with approve and confirmed reject actions; received invitations on the discovery screen with accept/decline actions; and an invite-friends screen for owners and admins. The profile screen links to communities, and all six routes are registered behind authentication. Community writes are rate limited on the backend, and pending or rejected posts are hidden from members who are not their author. Messaging, challenges, and push notifications are not implemented yet.

@@ -58,6 +58,51 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="communities/[communityId]"
+          options={{
+            headerShown: true,
+            title: "Community",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="communities/[communityId]/members"
+          options={{
+            headerShown: true,
+            title: "Members",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="communities/[communityId]/new-post"
+          options={{
+            headerShown: true,
+            title: "New post",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="communities/[communityId]/invite"
+          options={{
+            headerShown: true,
+            title: "Invite friends",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="communities/[communityId]/pending"
+          options={{
+            headerShown: true,
+            title: "Pending review",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
           name="friends"
           options={{
             headerShown: true,

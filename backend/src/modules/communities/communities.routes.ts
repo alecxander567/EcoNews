@@ -6,6 +6,7 @@ import { validate } from '../../shared/middleware/validate.middleware';
 import {
   acceptCommunityInvitation,
   approveCommunityPost,
+  approveJoinRequest,
   cancelCommunityInvitation,
   createCommunity,
   createCommunityPost,
@@ -19,11 +20,13 @@ import {
   joinCommunity,
   listCommunities,
   listCommunityMembers,
+  listJoinRequests,
   listReceivedInvitations,
   listCommunityPostComments,
   listCommunityPosts,
   listPendingCommunityPosts,
   rejectCommunityPost,
+  rejectJoinRequest,
   removeCommunityPostVote,
   updateCommunityPost,
   updateMemberRole,
@@ -120,6 +123,30 @@ communitiesRouter.post(
   communityWriteRateLimiter,
   validate(communityIdParamsSchema, 'params', 'params'),
   joinCommunity,
+);
+
+communitiesRouter.get(
+  '/:communityId/join-requests',
+  authenticate,
+  validate(communityIdParamsSchema, 'params', 'params'),
+  validate(paginationQuerySchema, 'query', 'query'),
+  listJoinRequests,
+);
+
+communitiesRouter.post(
+  '/:communityId/join-requests/:userId/approve',
+  authenticate,
+  communityWriteRateLimiter,
+  validate(communityMemberParamsSchema, 'params', 'params'),
+  approveJoinRequest,
+);
+
+communitiesRouter.post(
+  '/:communityId/join-requests/:userId/reject',
+  authenticate,
+  communityWriteRateLimiter,
+  validate(communityMemberParamsSchema, 'params', 'params'),
+  rejectJoinRequest,
 );
 
 communitiesRouter.get(

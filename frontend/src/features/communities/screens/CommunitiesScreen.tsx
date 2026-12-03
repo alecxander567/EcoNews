@@ -27,7 +27,10 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 function CommunityRow({ community }: { community: Community }) {
   const join = useJoinCommunity(community.id);
-  const isMember = community.viewer.role !== null;
+  const isMember =
+    community.viewer.role !== null && community.viewer.status === "ACTIVE";
+  const isPending =
+    community.viewer.role !== null && community.viewer.status === "PENDING";
   const isBanned = community.viewer.status === "BANNED";
 
   return (
@@ -58,6 +61,8 @@ function CommunityRow({ community }: { community: Community }) {
 
       {isMember ? (
         <Text style={styles.rowStatus}>Joined</Text>
+      ) : isPending ? (
+        <Text style={styles.rowStatus}>Request pending</Text>
       ) : isBanned ? (
         <Text style={styles.rowStatus}>Banned</Text>
       ) : (

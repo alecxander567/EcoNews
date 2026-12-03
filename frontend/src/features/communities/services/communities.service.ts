@@ -2,6 +2,7 @@ import { request } from "../../../lib/api/client";
 import type {
   Community,
   CommunityInvitation,
+  CommunityMember,
   CommunityPost,
   CommunityPostStats,
   CommunityVote,
@@ -116,6 +117,37 @@ export const communitiesService = {
         postId,
       )}/vote`,
       { method: "POST", body: { vote } },
+    );
+  },
+
+  listJoinRequests(
+    communityId: string,
+    query: { page?: number; limit?: number } = {},
+  ): Promise<PaginatedCommunityMembers> {
+    return request<PaginatedCommunityMembers>(
+      `/communities/${encodeURIComponent(communityId)}/join-requests`,
+      { query: { ...query } },
+    );
+  },
+
+  approveJoinRequest(
+    communityId: string,
+    userId: string,
+  ): Promise<CommunityMember> {
+    return request<CommunityMember>(
+      `/communities/${encodeURIComponent(
+        communityId,
+      )}/join-requests/${encodeURIComponent(userId)}/approve`,
+      { method: "POST" },
+    );
+  },
+
+  rejectJoinRequest(communityId: string, userId: string): Promise<void> {
+    return request<void>(
+      `/communities/${encodeURIComponent(
+        communityId,
+      )}/join-requests/${encodeURIComponent(userId)}/reject`,
+      { method: "POST" },
     );
   },
 

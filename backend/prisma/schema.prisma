@@ -424,6 +424,7 @@ enum CommunityRole {
 }
 
 enum MembershipStatus {
+  PENDING
   ACTIVE
   BANNED
 }

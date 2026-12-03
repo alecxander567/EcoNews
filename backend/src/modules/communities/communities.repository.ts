@@ -337,9 +337,15 @@ export const communitiesRepository = {
     });
   },
 
-  async join(communityId: string, userId: string): Promise<void> {
+  findOwnerId(communityId: string): Promise<string | null> {
+    return prisma.community
+      .findUnique({ where: { id: communityId }, select: { createdBy: true } })
+      .then((record) => record?.createdBy ?? null);
+  },
+
+  async join(communityId: string, userId: string, status: MembershipStatus): Promise<void> {
     await prisma.communityMember.create({
-      data: { communityId, userId, role: 'MEMBER' },
+      data: { communityId, userId, role: 'MEMBER', status },
     });
   },
 
@@ -361,12 +367,59 @@ export const communitiesRepository = {
     };
   },
 
+  async findJoinRequestPage(
+    communityId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginatedCommunityMembers> {
+    const where = { communityId, status: 'PENDING' as MembershipStatus };
+    const [items, total] = await prisma.$transaction([
+      prisma.communityMember.findMany({
+        where,
+        include: { user: { include: { profile: true } } },
+        orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.communityMember.count({ where }),
+    ]);
+
+    const mapped: CommunityMemberDto[] = items.map((member) => ({
+      ...toMemberSummary(member.user),
+      role: member.role,
+      status: member.status,
+      joinedAt: member.joinedAt.toISOString(),
+    }));
+
+    return { items: mapped, ...pageMeta(total, page, limit) };
+  },
+
+  async approveJoinRequest(communityId: string, userId: string): Promise<boolean> {
+    const result = await prisma.communityMember.updateMany({
+      where: { communityId, userId, status: 'PENDING' },
+      data: { status: 'ACTIVE' },
+    });
+
+    return result.count === 1;
+  },
+
+  async deleteJoinRequest(communityId: string, userId: string): Promise<boolean> {
+    const result = await prisma.communityMember.deleteMany({
+      where: { communityId, userId, status: 'PENDING' },
+    });
+
+    return result.count === 1;
+  },
+
   async findMemberPage(
     communityId: string,
     page: number,
     limit: number,
   ): Promise<PaginatedCommunityMembers> {
-    const where = { communityId };
+    const where = {
+      communityId,
+      status: { in: ['ACTIVE', 'BANNED'] as MembershipStatus[] },
+    };
     const [items, total] = await prisma.$transaction([
       prisma.communityMember.findMany({
         where,
@@ -750,7 +803,7 @@ export const communitiesRepository = {
           userId: invitation.inviteeId,
           role: 'MEMBER',
         },
-        update: {},
+        update: { status: 'ACTIVE' },
       });
 
       return invitation.communityId;

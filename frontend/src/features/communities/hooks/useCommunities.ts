@@ -4,6 +4,7 @@ import { communitiesService } from "../services/communities.service";
 import type {
   Community,
   CommunityInvitation,
+  CommunityMember,
   CommunityPost,
   CommunityPostStats,
   CommunityVote,
@@ -21,6 +22,8 @@ const postsKey = (communityId: string) =>
 const pendingKey = (communityId: string) =>
   ["communities", communityId, "pending"] as const;
 const invitationsReceivedKey = ["community-invitations", "received"] as const;
+const joinRequestsKey = (communityId: string) =>
+  ["communities", communityId, "join-requests"] as const;
 
 /** Lists and searches communities, including the viewer's membership. */
 export function useCommunities(search: string) {
@@ -155,6 +158,44 @@ export function useRejectCommunityPost(communityId: string) {
 }
 
 /** Casts or replaces the viewer's vote on a published post. */
+export function useCommunityJoinRequests(communityId: string) {
+  return useQuery({
+    queryKey: joinRequestsKey(communityId),
+    queryFn: () =>
+      communitiesService.listJoinRequests(communityId, {
+        page: 1,
+        limit: 50,
+      }),
+  });
+}
+
+/** Approves or rejects a pending join request as the community owner. */
+export function useReviewCommunityJoinRequest(communityId: string) {
+  const queryClient = useQueryClient();
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({
+      queryKey: joinRequestsKey(communityId),
+    });
+    void queryClient.invalidateQueries({ queryKey: communityKey(communityId) });
+    void queryClient.invalidateQueries({ queryKey: membersKey(communityId) });
+  };
+
+  const approve = useMutation<CommunityMember, Error, { userId: string }>({
+    mutationFn: ({ userId }) =>
+      communitiesService.approveJoinRequest(communityId, userId),
+    onSuccess: invalidate,
+  });
+
+  const reject = useMutation<void, Error, { userId: string }>({
+    mutationFn: ({ userId }) =>
+      communitiesService.rejectJoinRequest(communityId, userId),
+    onSuccess: invalidate,
+  });
+
+  return { approve, reject };
+}
+
 export function useReceivedCommunityInvitations() {
   return useQuery({
     queryKey: invitationsReceivedKey,

@@ -241,6 +241,7 @@ export function CommunityDetailScreen() {
   const data = community.data;
   const role = data.viewer.role;
   const isMember = role !== null && data.viewer.status === "ACTIVE";
+  const isPending = data.viewer.status === "PENDING";
   const isBanned = data.viewer.status === "BANNED";
   const canModerate =
     role === "OWNER" || role === "ADMIN" || role === "MODERATOR";
@@ -292,7 +293,20 @@ export function CommunityDetailScreen() {
               </View>
             ) : null}
 
-            {!isMember && !isBanned ? (
+            {isPending ? (
+              <View style={styles.pendingBanner}>
+                <Ionicons
+                  name="time-outline"
+                  size={18}
+                  color={colors.secondary}
+                />
+                <Text style={styles.pendingText}>
+                  Your join request is waiting for the owner to approve it.
+                </Text>
+              </View>
+            ) : null}
+
+            {!isMember && !isBanned && !isPending ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Join ${data.name}`}
@@ -394,6 +408,30 @@ export function CommunityDetailScreen() {
                 </Pressable>
               ) : null}
             </View>
+
+            {role === "OWNER" ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Review join requests"
+                onPress={() =>
+                  router.push({
+                    pathname: "/communities/[communityId]/join-requests",
+                    params: { communityId: data.id },
+                  })
+                }
+                style={({ pressed }) => [
+                  styles.requestsButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name="person-add-outline"
+                  size={18}
+                  color={colors.primary}
+                />
+                <Text style={styles.requestsLabel}>Review join requests</Text>
+              </Pressable>
+            ) : null}
 
             {canReview ? (
               <Pressable
@@ -551,6 +589,37 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: colors.danger,
+  },
+  pendingBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.secondary,
+    backgroundColor: colors.surface,
+    padding: spacing.md,
+  },
+  pendingText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.secondary,
+  },
+  requestsButton: {
+    minHeight: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  requestsLabel: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.primary,
   },
   joinButton: {
     minHeight: 50,

@@ -121,7 +121,10 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 | POST   | `/api/v1/communities`                                                | Create a community; the creator becomes `OWNER` in one transaction.       |
 | GET    | `/api/v1/communities`                                                | Paginated discovery; optional `search`, `page`, `limit`.                  |
 | GET    | `/api/v1/communities/:communityId`                                   | Community detail with the viewer's role and status.                       |
-| POST   | `/api/v1/communities/:communityId/join`                              | Join as an `ACTIVE` member; banned members are rejected.                  |
+| POST   | `/api/v1/communities/:communityId/join`                              | Join immediately as the owner's friend, or request owner approval.        |
+| GET    | `/api/v1/communities/:communityId/join-requests`                     | Pending join requests (owner only).                                       |
+| POST   | `/api/v1/communities/:communityId/join-requests/:userId/approve`     | Approve a join request and activate the member (owner only).              |
+| POST   | `/api/v1/communities/:communityId/join-requests/:userId/reject`      | Reject a join request and remove it (owner only).                         |
 | POST   | `/api/v1/communities/:communityId/invitations`                       | Invite one of the caller's friends (owner/admin only).                    |
 | GET    | `/api/v1/communities/invitations/received`                           | Paginated pending invitations for the caller.                             |
 | POST   | `/api/v1/communities/invitations/:invitationId/accept`               | Accept an invitation and join as an `ACTIVE` member.                      |
@@ -188,10 +191,10 @@ Phase 4 adds the social identity layer.
 
 ## Communities and community posts
 
-Phase 5 is semi completed and must be continued. It adds the eight community tables and their roles, invitations, posts, and moderation; the remaining gaps are tracked in `architecture.md`.
+Phase 5 is semi completed and must be completed before Phase 6. It adds the eight community tables and their roles, invitations, posts, and moderation; the remaining gaps are tracked in `architecture.md`.
 
 - Community creation inserts the community and its `OWNER` membership in one transaction. Explicit slugs must be unique; generated slugs get a numeric suffix.
-- Joining creates an `ACTIVE` membership. Duplicate joins return `ALREADY_MEMBER`, and `BANNED` members get `MEMBERSHIP_BANNED` on join, posts, votes, and comments.
+- Joining creates an `ACTIVE` membership for the owner's friends and a `PENDING` request for everyone else; the owner approves or rejects pending requests from a dedicated queue, and `PENDING` members are excluded from the member list and writes. Duplicate active joins return `ALREADY_MEMBER`, and `BANNED` members get `MEMBERSHIP_BANNED` on join, posts, votes, and comments.
 - Posting, voting, and commenting require an `ACTIVE` membership. Only regular `MEMBER` posts wait for approval; `OWNER`, `ADMIN`, and `MODERATOR` posts publish immediately, and a moderator cannot approve or reject their own post (`SELF_MODERATION`).
 - Posts may include an optional `sourceUrl`, validated as an absolute HTTP/HTTPS link and returned in every post DTO.
 - Invitations are sent only by owners/admins to their own friends who are not already members. A pending invitation is unique per community and invitee; acceptance claims the invitation and inserts the `ACTIVE` membership in one transaction, banned users cannot accept, and decline/cancel keep the invitation with `DECLINED` or `CANCELLED`.
@@ -199,7 +202,7 @@ Phase 5 is semi completed and must be continued. It adds the eight community tab
 - Pending and rejected posts are visible to their author and to moderators, and hidden from other members.
 - Members, posts, votes, comments, and the approval queue are paginated, and community writes share the `COMMUNITY_WRITE_RATE_LIMIT_*` in-process limiter.
 
-Community behavior is covered by `backend/tests/communities.test.ts` (24 tests).
+Community behavior is covered by `backend/tests/communities.test.ts` (26 tests).
 
 - `user_friends` stores one sorted `(user_id_low, user_id_high)` row per friendship, so both participants read the same record; removal deletes that row.
 - Friend-request DTOs embed the sender and receiver public summaries (`userId`, `username`, `displayName`, `avatarUrl`), so clients do not need extra profile lookups.

@@ -85,6 +85,15 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="communities/[communityId]/join-requests"
+          options={{
+            headerShown: true,
+            title: "Join requests",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
           name="communities/[communityId]/invite"
           options={{
             headerShown: true,

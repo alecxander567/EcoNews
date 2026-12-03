@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `community_members` MODIFY COLUMN `status` ENUM('PENDING', 'ACTIVE', 'BANNED') NOT NULL DEFAULT 'ACTIVE';

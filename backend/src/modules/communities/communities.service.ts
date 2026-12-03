@@ -115,6 +115,23 @@ async function requireActiveMember(
     throw forbidden('You are banned from this community.', 'MEMBERSHIP_BANNED');
   }
 
+  if (membership.status !== 'ACTIVE') {
+    throw forbidden('You must join this community first.', 'COMMUNITY_NOT_MEMBER');
+  }
+
+  return membership;
+}
+
+async function requireOwner(
+  communityId: string,
+  userId: string,
+): Promise<CommunityMembershipRecord> {
+  const membership = await requireActiveMember(communityId, userId);
+
+  if (membership.role !== 'OWNER') {
+    throw forbidden('Only the community owner can review join requests.', 'OWNER_ONLY');
+  }
+
   return membership;
 }
 
@@ -206,18 +223,34 @@ export const communitiesService = {
   async joinCommunity(communityId: string, userId: string): Promise<CommunityDto> {
     await ensureCommunity(communityId, userId);
 
+    const ownerId = await communitiesRepository.findOwnerId(communityId);
+
+    if (!ownerId) {
+      throw notFound('Community not found.', 'COMMUNITY_NOT_FOUND');
+    }
+
     const membership = await communitiesRepository.findMembership(communityId, userId);
 
     if (membership?.status === 'BANNED') {
       throw forbidden('You are banned from this community.', 'MEMBERSHIP_BANNED');
     }
 
-    if (membership) {
+    const areFriends = ownerId === userId || (await friendsRepository.areFriends(userId, ownerId));
+
+    if (membership?.status === 'ACTIVE') {
       throw conflict('You are already a member of this community.', 'ALREADY_MEMBER');
     }
 
+    if (membership?.status === 'PENDING') {
+      if (areFriends) {
+        await communitiesRepository.approveJoinRequest(communityId, userId);
+      }
+
+      return ensureCommunity(communityId, userId);
+    }
+
     try {
-      await communitiesRepository.join(communityId, userId);
+      await communitiesRepository.join(communityId, userId, areFriends ? 'ACTIVE' : 'PENDING');
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw conflict('You are already a member of this community.', 'ALREADY_MEMBER');
@@ -226,6 +259,68 @@ export const communitiesService = {
     }
 
     return ensureCommunity(communityId, userId);
+  },
+
+  async listJoinRequests(
+    communityId: string,
+    viewerId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginatedCommunityMembers> {
+    await requireOwner(communityId, viewerId);
+    return communitiesRepository.findJoinRequestPage(communityId, page, limit);
+  },
+
+  async approveJoinRequest(
+    communityId: string,
+    actorId: string,
+    memberId: string,
+  ): Promise<CommunityMemberDto> {
+    await requireOwner(communityId, actorId);
+
+    const request = await communitiesRepository.findMember(communityId, memberId);
+
+    if (!request || request.status !== 'PENDING') {
+      throw notFound('Join request not found.', 'JOIN_REQUEST_NOT_FOUND');
+    }
+
+    if (!(await communitiesRepository.approveJoinRequest(communityId, memberId))) {
+      throw conflict('This join request was already reviewed.', 'JOIN_REQUEST_REVIEWED');
+    }
+
+    await communitiesRepository.createModerationLog(
+      communityId,
+      actorId,
+      'COMMUNITY_JOIN_APPROVED',
+    );
+
+    const member = await communitiesRepository.findMember(communityId, memberId);
+
+    if (!member) {
+      throw notFound('Join request not found.', 'JOIN_REQUEST_NOT_FOUND');
+    }
+
+    return member;
+  },
+
+  async rejectJoinRequest(communityId: string, actorId: string, memberId: string): Promise<void> {
+    await requireOwner(communityId, actorId);
+
+    const request = await communitiesRepository.findMember(communityId, memberId);
+
+    if (!request || request.status !== 'PENDING') {
+      throw notFound('Join request not found.', 'JOIN_REQUEST_NOT_FOUND');
+    }
+
+    if (!(await communitiesRepository.deleteJoinRequest(communityId, memberId))) {
+      throw conflict('This join request was already reviewed.', 'JOIN_REQUEST_REVIEWED');
+    }
+
+    await communitiesRepository.createModerationLog(
+      communityId,
+      actorId,
+      'COMMUNITY_JOIN_REJECTED',
+    );
   },
 
   async listMembers(

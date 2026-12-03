@@ -44,9 +44,15 @@ async function createCommunity(
 }
 
 async function addMember(communityId: string, user: TestUser): Promise<void> {
-  const response = await request(app).post(`${API}/communities/${communityId}/join`).set(user.auth);
-
-  expect(response.status).toBe(200);
+  await prisma.communityMember.upsert({
+    where: { communityId_userId: { communityId, userId: user.id } },
+    create: {
+      communityId,
+      userId: user.id,
+      role: 'MEMBER',
+    },
+    update: { role: 'MEMBER', status: 'ACTIVE' },
+  });
 }
 
 async function makeFriends(user: TestUser, friend: TestUser): Promise<void> {
@@ -146,10 +152,11 @@ describe('communities', () => {
     });
   });
 
-  it('POST /communities/:id/join joins once and rejects a duplicate join', async () => {
+  it('joins the owner friends immediately and rejects a duplicate join', async () => {
     const owner = await createUser();
     const member = await createUser('member@example.com', 'river_member', 'River Member');
     const community = await createCommunity(owner);
+    await makeFriends(owner, member);
 
     const joined = await request(app)
       .post(`${API}/communities/${community.id}/join`)
@@ -165,6 +172,119 @@ describe('communities', () => {
 
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.error.code).toBe('ALREADY_MEMBER');
+  });
+
+  it('holds a non-friend join until the owner approves it', async () => {
+    const owner = await createUser();
+    const member = await createUser('member@example.com', 'river_member', 'River Member');
+    const admin = await createUser('admin@example.com', 'river_admin', 'River Admin');
+    const community = await createCommunity(owner);
+    await addMember(community.id, admin);
+    await prisma.communityMember.update({
+      where: { communityId_userId: { communityId: community.id, userId: admin.id } },
+      data: { role: 'ADMIN' },
+    });
+
+    const joined = await request(app)
+      .post(`${API}/communities/${community.id}/join`)
+      .set(member.auth);
+
+    expect(joined.status).toBe(200);
+    expect(joined.body.data.viewer).toEqual({ role: 'MEMBER', status: 'PENDING' });
+    expect(joined.body.data.memberCount).toBe(2);
+
+    const pendingAgain = await request(app)
+      .post(`${API}/communities/${community.id}/join`)
+      .set(member.auth);
+    expect(pendingAgain.status).toBe(200);
+    expect(pendingAgain.body.data.viewer).toEqual({ role: 'MEMBER', status: 'PENDING' });
+
+    const write = await request(app)
+      .post(`${API}/communities/${community.id}/posts`)
+      .set(member.auth)
+      .send({ content: 'Let me in.' });
+    expect(write.status).toBe(403);
+    expect(write.body.error.code).toBe('COMMUNITY_NOT_MEMBER');
+
+    const adminReview = await request(app)
+      .get(`${API}/communities/${community.id}/join-requests`)
+      .set(admin.auth);
+    expect(adminReview.status).toBe(403);
+    expect(adminReview.body.error.code).toBe('OWNER_ONLY');
+
+    const ownerReview = await request(app)
+      .get(`${API}/communities/${community.id}/join-requests`)
+      .set(owner.auth);
+    expect(ownerReview.status).toBe(200);
+    expect(ownerReview.body.data.items).toHaveLength(1);
+    expect(ownerReview.body.data.items[0].userId).toBe(member.id);
+    expect(ownerReview.body.data.items[0].status).toBe('PENDING');
+
+    const adminApprove = await request(app)
+      .post(`${API}/communities/${community.id}/join-requests/${member.id}/approve`)
+      .set(admin.auth);
+    expect(adminApprove.status).toBe(403);
+    expect(adminApprove.body.error.code).toBe('OWNER_ONLY');
+
+    const approved = await request(app)
+      .post(`${API}/communities/${community.id}/join-requests/${member.id}/approve`)
+      .set(owner.auth);
+    expect(approved.status).toBe(200);
+    expect(approved.body.data.status).toBe('ACTIVE');
+
+    const post = await request(app)
+      .post(`${API}/communities/${community.id}/posts`)
+      .set(member.auth)
+      .send({ content: 'Thanks for the approval.' });
+    expect(post.status).toBe(201);
+    expect(post.body.data.status).toBe('PUBLISHED');
+
+    const duplicate = await request(app)
+      .post(`${API}/communities/${community.id}/join`)
+      .set(member.auth);
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error.code).toBe('ALREADY_MEMBER');
+  });
+
+  it('lets the owner reject a join request so the member can ask again', async () => {
+    const owner = await createUser();
+    const member = await createUser('member@example.com', 'river_member', 'River Member');
+    const community = await createCommunity(owner);
+
+    const joined = await request(app)
+      .post(`${API}/communities/${community.id}/join`)
+      .set(member.auth);
+    expect(joined.status).toBe(200);
+    expect(joined.body.data.viewer).toEqual({ role: 'MEMBER', status: 'PENDING' });
+
+    const unknown = await request(app)
+      .post(`${API}/communities/${community.id}/join-requests/${owner.id}/reject`)
+      .set(owner.auth);
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.error.code).toBe('JOIN_REQUEST_NOT_FOUND');
+
+    const rejected = await request(app)
+      .post(`${API}/communities/${community.id}/join-requests/${member.id}/reject`)
+      .set(owner.auth);
+    expect(rejected.status).toBe(204);
+
+    const membership = await prisma.communityMember.findUnique({
+      where: {
+        communityId_userId: { communityId: community.id, userId: member.id },
+      },
+    });
+    expect(membership).toBeNull();
+
+    const again = await request(app)
+      .post(`${API}/communities/${community.id}/join`)
+      .set(member.auth);
+    expect(again.status).toBe(200);
+    expect(again.body.data.viewer).toEqual({ role: 'MEMBER', status: 'PENDING' });
+
+    const review = await request(app)
+      .get(`${API}/communities/${community.id}/join-requests`)
+      .set(owner.auth);
+    expect(review.body.data.items).toHaveLength(1);
   });
 
   it('rejects posts and votes from non-members', async () => {

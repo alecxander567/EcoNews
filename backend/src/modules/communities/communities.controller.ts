@@ -65,6 +65,29 @@ export const joinCommunity = asyncHandler(async (_req, res) => {
   sendSuccess(res, await communitiesService.joinCommunity(communityId, userId));
 });
 
+export const listJoinRequests = asyncHandler(async (_req, res) => {
+  const { communityId } = params<CommunityIdParamsInput>(res);
+  const userId = authenticatedUserId(res);
+  const { page, limit } = query<{ page: number; limit: number }>(res);
+
+  sendSuccess(res, await communitiesService.listJoinRequests(communityId, userId, page, limit));
+});
+
+export const approveJoinRequest = asyncHandler(async (_req, res) => {
+  const { communityId, userId: memberId } = params<CommunityMemberParamsInput>(res);
+  const actorId = authenticatedUserId(res);
+
+  sendSuccess(res, await communitiesService.approveJoinRequest(communityId, actorId, memberId));
+});
+
+export const rejectJoinRequest = asyncHandler(async (_req, res) => {
+  const { communityId, userId: memberId } = params<CommunityMemberParamsInput>(res);
+  const actorId = authenticatedUserId(res);
+
+  await communitiesService.rejectJoinRequest(communityId, actorId, memberId);
+  res.status(204).send();
+});
+
 export const listCommunityMembers = asyncHandler(async (_req, res) => {
   const { communityId } = params<CommunityIdParamsInput>(res);
   const userId = authenticatedUserId(res);

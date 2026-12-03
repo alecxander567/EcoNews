@@ -1,7 +1,7 @@
 import type { Paginated } from "../../news/types/article";
 
 export type CommunityRole = "OWNER" | "ADMIN" | "MODERATOR" | "MEMBER";
-export type MembershipStatus = "ACTIVE" | "BANNED";
+export type MembershipStatus = "PENDING" | "ACTIVE" | "BANNED";
 export type CommunityPostStatus =
   "PENDING" | "PUBLISHED" | "REJECTED" | "REMOVED";
 export type CommunityVote = "UPVOTE" | "DOWNVOTE";

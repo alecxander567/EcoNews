@@ -8,15 +8,19 @@ Initial setup for the React Native app. Frontend only: data comes from the `back
 app/                         # Expo Router routes (thin composition only)
   sign-in.tsx                # Unauthenticated sign-in route
   sign-up.tsx                # Unauthenticated sign-up route
-  (tabs)/                    # Protected feed, search, bookmarks, profile tabs
+  (tabs)/                    # Protected feed, communities, bookmarks, profile tabs
   article/[id].tsx           # Protected article detail route
+  search.tsx                 # Protected search route, opened from the feed header
+  submit-article.tsx         # Protected article submission route
 src/
   components/ui/             # Reusable presentational components
   config/                    # EXPO_PUBLIC_* environment access
   features/auth/             # Auth screens, schemas, hooks, services, types
+  features/communities/      # Communities placeholder screen
   features/news/             # News feature slice
     components/              # Feature-specific presentational UI
     hooks/                   # TanStack Query orchestration
+    schemas/                 # Submission form validation
     screens/                 # Screen composition
     services/                # API calls
     types/                   # Feature DTOs
@@ -66,4 +70,4 @@ Never put secrets in `EXPO_PUBLIC_*` variables. `.env` is gitignored; only `.env
 
 ## Status
 
-Phase 1 authentication is implemented: sign-in/sign-up forms, Zod schemas, secure refresh-token storage, session bootstrap, protected route groups, and the authenticated profile shell. Placeholder article data is still served by the backend until the persistent article read model lands. Communities, messaging, challenges, and push notifications are not implemented yet.
+Phases 1-3 are implemented on the client: authentication with secure refresh-token storage and protected routes; persisted feed, search, categories, and article detail; authenticated voting, comments, and server-backed bookmarks with optimistic bookmark updates; and an article submission form with recent-submission statuses. Communities, messaging, challenges, and push notifications are not implemented yet.

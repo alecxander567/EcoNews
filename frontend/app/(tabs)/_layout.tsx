@@ -5,11 +5,11 @@ import type { ComponentProps } from "react";
 import { colors } from "../../src/theme";
 
 const tabIcons: Record<
-  "index" | "search" | "saved" | "profile",
+  "index" | "communities" | "saved" | "profile",
   ComponentProps<typeof Ionicons>["name"]
 > = {
   index: "newspaper-outline",
-  search: "search-outline",
+  communities: "people-outline",
   saved: "bookmark-outline",
   profile: "person-outline",
 };
@@ -36,7 +36,7 @@ export default function TabLayout() {
       })}
     >
       <Tabs.Screen name="index" options={{ title: "Feed" }} />
-      <Tabs.Screen name="search" options={{ title: "Search" }} />
+      <Tabs.Screen name="communities" options={{ title: "Communities" }} />
       <Tabs.Screen name="saved" options={{ title: "Bookmarks" }} />
       <Tabs.Screen name="profile" options={{ title: "Profile" }} />
     </Tabs>

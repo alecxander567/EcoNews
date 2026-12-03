@@ -39,6 +39,24 @@ function RootNavigator() {
             headerStyle: { backgroundColor: colors.primary },
           }}
         />
+        <Stack.Screen
+          name="search"
+          options={{
+            headerShown: true,
+            title: "Search",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="submit-article"
+          options={{
+            headerShown: true,
+            title: "Submit a story",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
       </Stack.Protected>
 
       <Stack.Protected guard={status === "unauthenticated"}>

@@ -1,6 +1,6 @@
 # EcoNews — Express backend
 
-REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model.
+REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model, and Phase 3 adds votes, comments, bookmarks, and user submissions.
 
 ## Structure
 
@@ -18,7 +18,7 @@ src/
     types/                   # Shared API response contracts
     utils/                   # Async handler and response helpers
   modules/
-    articles/                # persisted article read model (Phase 2)
+    articles/                # read model plus votes, comments, bookmarks, submissions
     auth/                    # signup, login, refresh rotation, logout
     health/                  # Health check, including database status
     users/                   # Authenticated user contract
@@ -30,6 +30,7 @@ tests/
   helpers/                   # Test database, HTTP helpers, cleanup
   auth.test.ts               # Phase 1 API integration tests
   articles.test.ts           # Phase 2 article read-model tests
+  article-interactions.test.ts # Phase 3 interaction and submission tests
 ```
 
 Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Articles are persisted; other domains remain deferred to later phases.
@@ -48,24 +49,28 @@ npm run dev
 
 `npm install` runs `prisma generate` via `postinstall`.
 
-| Variable                    | Default       | Description                                                                         |
-| --------------------------- | ------------- | ----------------------------------------------------------------------------------- |
-| `NODE_ENV`                  | `development` | `development`, `test` or `production`.                                              |
-| `PORT`                      | `3000`        | HTTP port.                                                                          |
-| `API_PREFIX`                | `/api/v1`     | Versioned API base path.                                                            |
-| `CORS_ORIGIN`               | `*`           | Comma-separated allowed origins; `*` for development only.                          |
-| `LOG_LEVEL`                 | `info`        | `debug`, `info`, `warn`, `error`.                                                   |
-| `DATABASE_URL`              | required      | Local MySQL connection string, e.g. `mysql://user:password@localhost:3306/econews`. |
-| `ACCESS_TOKEN_SECRET`       | required      | HMAC secret of at least 32 characters. Never commit the real value.                 |
-| `ACCESS_TOKEN_TTL_SECONDS`  | `900`         | Access-token lifetime in seconds.                                                   |
-| `REFRESH_TOKEN_TTL_DAYS`    | `30`          | Refresh-session lifetime in days.                                                   |
-| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000`      | Fixed-window size for authentication endpoints.                                     |
-| `AUTH_RATE_LIMIT_MAX`       | `30`          | Maximum authentication attempts per window and client.                              |
-| `SEED_ADMIN_EMAIL`          | unset         | Optional local seed email. Seed is skipped when any seed value is missing.          |
-| `SEED_ADMIN_PASSWORD`       | unset         | Local-only seed password, minimum 8 characters.                                     |
-| `SEED_ADMIN_USERNAME`       | unset         | Local seed profile username.                                                        |
-| `SEED_ADMIN_DISPLAY_NAME`   | unset         | Local seed profile display name.                                                    |
-| `SEED_DEMO_ARTICLES`        | `false`       | Set `true` to seed local demo articles for the persistent feed.                     |
+| Variable                                  | Default       | Description                                                                         |
+| ----------------------------------------- | ------------- | ----------------------------------------------------------------------------------- |
+| `NODE_ENV`                                | `development` | `development`, `test` or `production`.                                              |
+| `PORT`                                    | `3000`        | HTTP port.                                                                          |
+| `API_PREFIX`                              | `/api/v1`     | Versioned API base path.                                                            |
+| `CORS_ORIGIN`                             | `*`           | Comma-separated allowed origins; `*` for development only.                          |
+| `LOG_LEVEL`                               | `info`        | `debug`, `info`, `warn`, `error`.                                                   |
+| `DATABASE_URL`                            | required      | Local MySQL connection string, e.g. `mysql://user:password@localhost:3306/econews`. |
+| `ACCESS_TOKEN_SECRET`                     | required      | HMAC secret of at least 32 characters. Never commit the real value.                 |
+| `ACCESS_TOKEN_TTL_SECONDS`                | `900`         | Access-token lifetime in seconds.                                                   |
+| `REFRESH_TOKEN_TTL_DAYS`                  | `30`          | Refresh-session lifetime in days.                                                   |
+| `AUTH_RATE_LIMIT_WINDOW_MS`               | `900000`      | Fixed-window size for authentication endpoints.                                     |
+| `AUTH_RATE_LIMIT_MAX`                     | `30`          | Maximum authentication attempts per window and client.                              |
+| `ARTICLE_WRITE_RATE_LIMIT_WINDOW_MS`      | `600000`      | Fixed-window size for votes, bookmarks, and comment writes.                         |
+| `ARTICLE_WRITE_RATE_LIMIT_MAX`            | `120`         | Maximum article interaction writes per window and client.                           |
+| `ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS` | `3600000`     | Fixed-window size for article submissions.                                          |
+| `ARTICLE_SUBMISSION_RATE_LIMIT_MAX`       | `10`          | Maximum article submissions per window and client.                                  |
+| `SEED_ADMIN_EMAIL`                        | unset         | Optional local seed email. Seed is skipped when any seed value is missing.          |
+| `SEED_ADMIN_PASSWORD`                     | unset         | Local-only seed password, minimum 8 characters.                                     |
+| `SEED_ADMIN_USERNAME`                     | unset         | Local seed profile username.                                                        |
+| `SEED_ADMIN_DISPLAY_NAME`                 | unset         | Local seed profile display name.                                                    |
+| `SEED_DEMO_ARTICLES`                      | `false`       | Set `true` to seed local demo articles for the persistent feed.                     |
 
 `.env` is gitignored; never commit real credentials. The seed is idempotent: rerunning it keeps the existing identity and ensures the configured roles exist. It does not overwrite the existing password or profile.
 
@@ -86,18 +91,29 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 
 ## Endpoints
 
-| Method | Path                          | Description                                                             |
-| ------ | ----------------------------- | ----------------------------------------------------------------------- |
-| GET    | `/health`                     | Health check with database status.                                      |
-| GET    | `/api/v1/health`              | Versioned health check with database status.                            |
-| POST   | `/api/v1/auth/signup`         | Create an identity and issue a session.                                 |
-| POST   | `/api/v1/auth/login`          | Authenticate and issue a session.                                       |
-| POST   | `/api/v1/auth/refresh`        | Rotate a refresh token and issue new tokens.                            |
-| POST   | `/api/v1/auth/logout`         | Revoke the presented refresh session.                                   |
-| GET    | `/api/v1/users/me`            | Current authenticated user; requires a bearer access token.             |
-| GET    | `/api/v1/articles`            | Paginated persisted feed; `category` (slug), `search`, `page`, `limit`. |
-| GET    | `/api/v1/articles/categories` | Article categories ordered by name.                                     |
-| GET    | `/api/v1/articles/:id`        | Published article detail with categories, tags, and source.             |
+| Method | Path                                       | Description                                                               |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------- |
+| GET    | `/health`                                  | Health check with database status.                                        |
+| GET    | `/api/v1/health`                           | Versioned health check with database status.                              |
+| POST   | `/api/v1/auth/signup`                      | Create an identity and issue a session.                                   |
+| POST   | `/api/v1/auth/login`                       | Authenticate and issue a session.                                         |
+| POST   | `/api/v1/auth/refresh`                     | Rotate a refresh token and issue new tokens.                              |
+| POST   | `/api/v1/auth/logout`                      | Revoke the presented refresh session.                                     |
+| GET    | `/api/v1/users/me`                         | Current authenticated user; requires a bearer access token.               |
+| GET    | `/api/v1/articles`                         | Paginated persisted feed; `category` (slug), `search`, `page`, `limit`.   |
+| GET    | `/api/v1/articles/categories`              | Article categories ordered by name.                                       |
+| GET    | `/api/v1/articles/bookmarks`               | The caller's server-backed bookmarks; requires authentication.            |
+| GET    | `/api/v1/articles/:id`                     | Published article detail with categories, tags, source, and viewer state. |
+| GET    | `/api/v1/articles/:id/comments`            | Paginated comments for a published article.                               |
+| POST   | `/api/v1/articles/:id/comments`            | Create a comment or reply; requires authentication.                       |
+| PATCH  | `/api/v1/articles/:id/comments/:commentId` | Edit an owned comment.                                                    |
+| DELETE | `/api/v1/articles/:id/comments/:commentId` | Soft-delete an owned comment.                                             |
+| PUT    | `/api/v1/articles/:id/vote`                | Create or replace the caller's vote (`UPVOTE`/`DOWNVOTE`).                |
+| DELETE | `/api/v1/articles/:id/vote`                | Remove the caller's vote.                                                 |
+| PUT    | `/api/v1/articles/:id/bookmark`            | Add a bookmark idempotently.                                              |
+| DELETE | `/api/v1/articles/:id/bookmark`            | Remove a bookmark idempotently.                                           |
+| POST   | `/api/v1/articles/submissions`             | Submit an external article URL for review.                                |
+| GET    | `/api/v1/articles/submissions/mine`        | Paginated submissions created by the caller.                              |
 
 Responses: `{ "success": true, "data": ... }` and `{ "success": false, "error": { "code", "message", "details" } }`.
 
@@ -105,7 +121,18 @@ Responses: `{ "success": true, "data": ... }` and `{ "success": false, "error": 
 
 Phase 2 persists the news domain: sources, articles, categories, tags, category/tag assignments, and article views. The API always filters to `PUBLISHED` articles, sorts newest-first by publication date (then creation date and id for stable pagination), and maps every response through explicit DTOs. `category` accepts a lowercase category slug; invalid slugs, page numbers, limits, and empty search values return `VALIDATION_ERROR`.
 
-`npm run db:seed` always upserts the six reference categories. Set `SEED_DEMO_ARTICLES=true` to also upsert the six local demo articles by canonical URL. Article creation by users is intentionally not exposed; submissions arrive with Phase 3. Canonical URLs are unique at the database level. `article_views` is migrated but not yet written to.
+`npm run db:seed` always upserts the six reference categories. Set `SEED_DEMO_ARTICLES=true` to also upsert the six local demo articles by canonical URL. Canonical URLs are unique at the database level. `article_views` is migrated but not yet written to.
+
+## Article interactions and submissions
+
+Phase 3 adds `article_votes`, `article_comments`, `article_bookmarks`, and `article_submissions`.
+
+- Votes use the `(article_id, user_id)` unique constraint, so changing a vote updates the existing row. Article detail responses include aggregate stats plus the authenticated viewer's vote and bookmark state.
+- Bookmarks are persisted per user and exposed through a paginated `/articles/bookmarks` listing. Add and remove operations are idempotent.
+- Comments are paginated newest-first, include a public author DTO, and support one-level-or-deeper replies through `parent_comment_id`. Editing and deletion are restricted to the comment owner; deletion is a soft delete and deleted comments are excluded from reads.
+- Submissions accept only absolute HTTP/HTTPS URLs without embedded credentials. The service strips fragments, default ports, trailing slashes, and common tracking parameters, then hashes the normalized URL for per-user duplicate detection. A URL that already exists as an article canonical URL is rejected with `ARTICLE_ALREADY_EXISTS`. Approval workflows remain deferred.
+- Vote, bookmark, comment, and submission writes are rate-limited in-process. Submissions use a stricter bucket than other interaction writes.
+- Public article list/detail endpoints accept an optional bearer token so viewer-specific state is available without making the endpoints private.
 
 ## Scripts
 
@@ -124,8 +151,8 @@ Phase 2 persists the news domain: sources, articles, categories, tags, category/
 
 Tests run against a separate database named `econews_test`, derived from `DATABASE_URL`. Set `TEST_DATABASE_URL` to override it. The global setup creates the database if needed and applies all migrations with `prisma migrate deploy`; each test clears Phase 1 and Phase 2 tables in foreign-key-safe order.
 
-Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, and canonical-URL uniqueness.
+Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, canonical-URL uniqueness, vote uniqueness and replacement, bookmark idempotency and ownership isolation, comment pagination/replies/ownership, and submission URL normalization, duplication, and invalid-URL rejection.
 
 ## Status
 
-Phase 1 (identity and authentication) and Phase 2 (persistent article read model) are implemented. The six identity tables and seven news read-model tables are migrated, auth/users and article endpoints are tested, category seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. PostgreSQL migration, shared rate limiting, email verification, password reset, article interactions/submissions, ingestion, article-view recording, and push/email providers are deferred to later phases.
+Phases 1-3 are implemented: identity/authentication, the persistent article read model, and article interactions/submissions. The six identity tables, seven news read-model tables, and four interaction tables are migrated. Auth/users, article, and interaction endpoints are tested, category seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. PostgreSQL migration, shared rate limiting, email verification, password reset, submission approval tooling, ingestion, article-view recording, and push/email providers are deferred to later phases.

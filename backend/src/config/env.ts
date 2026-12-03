@@ -18,6 +18,10 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+  ARTICLE_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
+  ARTICLE_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+  ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(3_600_000),
+  ARTICLE_SUBMISSION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
 });
 
 const parsed = envSchema.safeParse(process.env);

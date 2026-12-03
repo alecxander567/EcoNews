@@ -12,16 +12,34 @@ import {
 
 import { Screen } from "../../../components/ui/Screen";
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
-import { useBookmarksStore } from "../../../stores/bookmarks.store";
 import { colors, radius, spacing } from "../../../theme";
+import { HttpError } from "../../../lib/api/client";
+import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
+import { ArticleComments } from "../components/ArticleComments";
+import { ArticleReactions } from "../components/ArticleReactions";
+import { useArticleVote } from "../hooks/useArticleVote";
+import { useToggleBookmark } from "../hooks/useBookmarks";
 import { singleArticleErrorMessage, useArticle } from "../hooks/useArticle";
+import {
+  useComments,
+  useCreateComment,
+  useDeleteComment,
+} from "../hooks/useComments";
 import { formatDate, splitParagraphs } from "../utils/format";
+
+function interactionErrorMessage(error: Error | null): string {
+  if (!error) {
+    return "";
+  }
+  return error instanceof HttpError
+    ? error.message
+    : "Something went wrong. Please try again.";
+}
 
 export function ArticleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const articleId = Array.isArray(id) ? id[0] : id;
-  const savedIds = useBookmarksStore((state) => state.ids);
-  const toggleSaved = useBookmarksStore((state) => state.toggle);
+  const { data: currentUser } = useCurrentUser();
   const {
     data: article,
     isPending,
@@ -29,6 +47,12 @@ export function ArticleScreen() {
     error,
     refetch,
   } = useArticle(articleId);
+
+  const vote = useArticleVote(articleId);
+  const toggleBookmark = useToggleBookmark();
+  const comments = useComments(articleId);
+  const createComment = useCreateComment(articleId);
+  const deleteComment = useDeleteComment(articleId);
 
   if (isPending) {
     return (
@@ -49,7 +73,6 @@ export function ArticleScreen() {
     );
   }
 
-  const saved = savedIds.includes(article.id);
   const category = article.categories[0]?.name ?? "News";
   const body = article.excerpt ?? article.summary ?? "";
   const source = article.publisherName ?? article.source?.name ?? "EcoNews";
@@ -59,6 +82,10 @@ export function ArticleScreen() {
   ]
     .filter(Boolean)
     .join(" · ");
+  const bookmarked = article.viewer?.bookmarked ?? false;
+  const commentError = interactionErrorMessage(
+    createComment.error ?? deleteComment.error,
+  );
 
   return (
     <Screen>
@@ -77,18 +104,6 @@ export function ArticleScreen() {
 
         <View style={styles.kickerRow}>
           <Text style={styles.kicker}>{category.toUpperCase()}</Text>
-          <Pressable
-            onPress={() => toggleSaved(article.id)}
-            accessibilityRole="button"
-            accessibilityLabel={saved ? "Remove bookmark" : "Bookmark article"}
-            style={styles.saveButton}
-          >
-            <Ionicons
-              name={saved ? "bookmark" : "bookmark-outline"}
-              size={22}
-              color={saved ? colors.primary : colors.textMuted}
-            />
-          </Pressable>
         </View>
 
         <Text style={styles.title}>{article.title}</Text>
@@ -99,6 +114,28 @@ export function ArticleScreen() {
           By {source}
           {meta ? ` · ${meta}` : ""}
         </Text>
+
+        <ArticleReactions
+          stats={article.stats}
+          viewerVote={article.viewer?.vote ?? null}
+          bookmarked={bookmarked}
+          isVoting={vote.isPending}
+          isBookmarking={toggleBookmark.isPending}
+          onVote={(nextVote) => vote.mutate(nextVote)}
+          onRemoveVote={() => vote.mutate(null)}
+          onToggleBookmark={() =>
+            toggleBookmark.mutate({
+              articleId: article.id,
+              bookmarked: !bookmarked,
+            })
+          }
+        />
+
+        {vote.isError || toggleBookmark.isError ? (
+          <Text style={styles.inlineError}>
+            {interactionErrorMessage(vote.error ?? toggleBookmark.error)}
+          </Text>
+        ) : null}
 
         {body ? (
           <>
@@ -124,6 +161,29 @@ export function ArticleScreen() {
           <Text style={styles.linkLabel}>Read full story</Text>
           <Ionicons name="open-outline" size={18} color={colors.primary} />
         </Pressable>
+
+        <ArticleComments
+          comments={comments.comments}
+          total={comments.total}
+          page={comments.currentPage}
+          totalPages={comments.totalPages}
+          currentUserId={currentUser?.id ?? null}
+          isPending={comments.isPending}
+          isFetching={comments.isFetchingNextPage}
+          isError={comments.isError}
+          errorMessage={interactionErrorMessage(comments.error)}
+          submitError={commentError}
+          isSubmitting={createComment.isPending}
+          deletingId={
+            deleteComment.isPending ? (deleteComment.variables ?? null) : null
+          }
+          onRetry={() => void comments.refetch()}
+          onLoadMore={() => void comments.fetchNextPage()}
+          onSubmit={(content) =>
+            createComment.mutateAsync({ content }).then(() => undefined)
+          }
+          onDelete={(commentId) => deleteComment.mutate(commentId)}
+        />
       </ScrollView>
     </Screen>
   );
@@ -157,13 +217,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 1,
     color: colors.primary,
-  },
-  saveButton: {
-    padding: spacing.xs,
-    minWidth: 40,
-    minHeight: 40,
-    alignItems: "center",
-    justifyContent: "center",
   },
   title: {
     fontSize: 26,
@@ -210,6 +263,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     color: colors.primary,
+  },
+  inlineError: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.danger,
+    marginTop: spacing.sm,
   },
   pressed: {
     opacity: 0.7,

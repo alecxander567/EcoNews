@@ -6,6 +6,7 @@ import {
   articleListInclude,
   type ArticleCategoryRecord,
   type ArticleDetailRecord,
+  type ArticleDetailStatsDto,
   type ArticleListRecord,
   type ArticleQuery,
   type Paginated,
@@ -32,13 +33,16 @@ function buildWhere(query: ArticleQuery): Prisma.ArticleWhereInput {
 }
 
 export const articlesRepository = {
-  async findPage(query: ArticleQuery): Promise<Paginated<ArticleListRecord>> {
+  async findPage(
+    query: ArticleQuery,
+    viewerId: string | null,
+  ): Promise<Paginated<ArticleListRecord>> {
     const where = buildWhere(query);
 
     const [items, total] = await prisma.$transaction([
       prisma.article.findMany({
         where,
-        include: articleListInclude,
+        include: articleListInclude(viewerId),
         orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
         skip: (query.page - 1) * query.limit,
         take: query.limit,
@@ -55,11 +59,63 @@ export const articlesRepository = {
     };
   },
 
-  findPublishedById(id: string): Promise<ArticleDetailRecord | null> {
+  async findBookmarkedPage(
+    userId: string,
+    page: number,
+    limit: number,
+  ): Promise<Paginated<ArticleListRecord>> {
+    const where = { userId, article: { status: 'PUBLISHED' as const } };
+
+    const [bookmarks, total] = await prisma.$transaction([
+      prisma.articleBookmark.findMany({
+        where,
+        include: { article: { include: articleListInclude(userId) } },
+        orderBy: [{ createdAt: 'desc' }, { articleId: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.articleBookmark.count({ where }),
+    ]);
+
+    return {
+      items: bookmarks.map((bookmark) => bookmark.article),
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
+  },
+
+  findPublishedById(id: string, viewerId: string | null): Promise<ArticleDetailRecord | null> {
     return prisma.article.findFirst({
       where: { id, status: 'PUBLISHED' },
-      include: articleDetailInclude,
+      include: articleDetailInclude(viewerId),
     });
+  },
+
+  async existsPublishedById(id: string): Promise<boolean> {
+    const article = await prisma.article.findFirst({
+      where: { id, status: 'PUBLISHED' },
+      select: { id: true },
+    });
+    return Boolean(article);
+  },
+
+  async findDetailStats(articleId: string): Promise<ArticleDetailStatsDto> {
+    const [upvotes, downvotes, commentCount, bookmarkCount] = await prisma.$transaction([
+      prisma.articleVote.count({ where: { articleId, vote: 'UPVOTE' } }),
+      prisma.articleVote.count({ where: { articleId, vote: 'DOWNVOTE' } }),
+      prisma.articleComment.count({ where: { articleId, deletedAt: null } }),
+      prisma.articleBookmark.count({ where: { articleId } }),
+    ]);
+
+    return {
+      upvotes,
+      downvotes,
+      score: upvotes - downvotes,
+      commentCount,
+      bookmarkCount,
+    };
   },
 
   findCategories(): Promise<ArticleCategoryRecord[]> {

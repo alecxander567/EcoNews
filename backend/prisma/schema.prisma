@@ -46,14 +46,19 @@ model User {
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
-  profile           UserProfile?
-  settings          UserSettings?
-  sessions          UserSession[]
-  roles             UserRole[]
-  blockedUsers      UserBlock[]   @relation("UserBlocksInitiated")
-  blockedByUsers    UserBlock[]   @relation("UserBlocksReceived")
-  submittedArticles Article[]     @relation("ArticleSubmittedBy")
-  articleViews      ArticleView[]
+  profile             UserProfile?
+  settings            UserSettings?
+  sessions            UserSession[]
+  roles               UserRole[]
+  blockedUsers        UserBlock[]         @relation("UserBlocksInitiated")
+  blockedByUsers      UserBlock[]         @relation("UserBlocksReceived")
+  submittedArticles   Article[]           @relation("ArticleSubmittedBy")
+  articleViews        ArticleView[]
+  articleVotes        ArticleVote[]
+  articleComments     ArticleComment[]
+  articleBookmarks    ArticleBookmark[]
+  articleSubmissions  ArticleSubmission[] @relation("ArticleSubmissionsSubmittedBy")
+  reviewedSubmissions ArticleSubmission[] @relation("ArticleSubmissionsReviewedBy")
 
   @@map("users")
 }
@@ -154,6 +159,17 @@ enum ArticleSourceType {
   USER_SUBMITTED
 }
 
+enum VoteType {
+  UPVOTE
+  DOWNVOTE
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model ArticleSource {
   id                String            @id @default(uuid()) @db.VarChar(36)
   name              String            @db.VarChar(200)
@@ -192,6 +208,10 @@ model Article {
   categoryAssignments ArticleCategoryAssignment[]
   tagAssignments      ArticleTagAssignment[]
   views               ArticleView[]
+  votes               ArticleVote[]
+  comments            ArticleComment[]
+  bookmarks           ArticleBookmark[]
+  submissions         ArticleSubmission[]
 
   @@index([status, publishedAt])
   @@index([sourceId])
@@ -256,4 +276,85 @@ model ArticleView {
   @@index([articleId, viewedAt])
   @@index([userId])
   @@map("article_views")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 — Article interactions and submissions
+// ---------------------------------------------------------------------------
+
+model ArticleVote {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  articleId String   @map("article_id") @db.VarChar(36)
+  userId    String   @map("user_id") @db.VarChar(36)
+  vote      VoteType
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([articleId, userId])
+  @@index([articleId])
+  @@index([userId])
+  @@map("article_votes")
+}
+
+model ArticleComment {
+  id              String    @id @default(uuid()) @db.VarChar(36)
+  articleId       String    @map("article_id") @db.VarChar(36)
+  userId          String?   @map("user_id") @db.VarChar(36)
+  parentCommentId String?   @map("parent_comment_id") @db.VarChar(36)
+  content         String    @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  article Article          @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  user    User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  parent  ArticleComment?  @relation("ArticleCommentReplies", fields: [parentCommentId], references: [id], onDelete: Cascade)
+  replies ArticleComment[] @relation("ArticleCommentReplies")
+
+  @@index([articleId, createdAt])
+  @@index([parentCommentId])
+  @@index([userId])
+  @@map("article_comments")
+}
+
+model ArticleBookmark {
+  userId    String   @map("user_id") @db.VarChar(36)
+  articleId String   @map("article_id") @db.VarChar(36)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, articleId])
+  @@index([articleId])
+  @@map("article_bookmarks")
+}
+
+model ArticleSubmission {
+  id            String           @id @default(uuid()) @db.VarChar(36)
+  submittedById String           @map("submitted_by") @db.VarChar(36)
+  sourceUrl     String           @map("source_url") @db.VarChar(2048)
+  // SHA-256 of the normalized URL. MySQL cannot uniquely index the full URL
+  // together with the owner and status, so the hash carries the invariant.
+  sourceUrlHash String           @map("source_url_hash") @db.VarChar(64)
+  proposedTitle String?          @map("proposed_title") @db.VarChar(500)
+  status        SubmissionStatus @default(PENDING)
+  reviewedById  String?          @map("reviewed_by") @db.VarChar(36)
+  reviewReason  String?          @map("review_reason") @db.Text
+  articleId     String?          @unique @map("article_id") @db.VarChar(36)
+  createdAt     DateTime         @default(now()) @map("created_at")
+  reviewedAt    DateTime?        @map("reviewed_at")
+
+  submittedBy User     @relation("ArticleSubmissionsSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  reviewedBy  User?    @relation("ArticleSubmissionsReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  article     Article? @relation(fields: [articleId], references: [id], onDelete: SetNull)
+
+  @@unique([submittedById, sourceUrlHash, status])
+  @@index([submittedById, status, createdAt])
+  @@index([status, createdAt])
+  @@index([reviewedById])
+  @@map("article_submissions")
 }

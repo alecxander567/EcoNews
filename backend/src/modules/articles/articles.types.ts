@@ -1,23 +1,39 @@
-import type { ArticleOrigin, ArticleStatus, Prisma } from '@prisma/client';
+import type { ArticleOrigin, ArticleStatus, Prisma, VoteType } from '@prisma/client';
 
-/** Relations needed by article list cards. */
-export const articleListInclude = {
-  source: true,
-  categoryAssignments: { include: { category: true } },
-} as const;
+/**
+ * Filtered viewer relations are always included so record types stay stable.
+ * Anonymous requests use this sentinel and receive no viewer state.
+ */
+const ANONYMOUS_VIEWER_ID = '00000000-0000-0000-0000-000000000000';
+
+function viewerFilter(userId: string | null) {
+  return { where: { userId: userId ?? ANONYMOUS_VIEWER_ID } };
+}
+
+/** Relations needed by article list cards and their viewer state. */
+export function articleListInclude(userId: string | null) {
+  return {
+    source: true,
+    categoryAssignments: { include: { category: true } },
+    votes: { ...viewerFilter(userId), select: { vote: true } },
+    bookmarks: { ...viewerFilter(userId), select: { articleId: true } },
+  } as const;
+}
 
 /** Relations needed by the article detail response. */
-export const articleDetailInclude = {
-  ...articleListInclude,
-  tagAssignments: { include: { tag: true } },
-} as const;
+export function articleDetailInclude(userId: string | null) {
+  return {
+    ...articleListInclude(userId),
+    tagAssignments: { include: { tag: true } },
+  } as const;
+}
 
 export type ArticleListRecord = Prisma.ArticleGetPayload<{
-  include: typeof articleListInclude;
+  include: ReturnType<typeof articleListInclude>;
 }>;
 
 export type ArticleDetailRecord = Prisma.ArticleGetPayload<{
-  include: typeof articleDetailInclude;
+  include: ReturnType<typeof articleDetailInclude>;
 }>;
 
 export type ArticleCategoryRecord = Prisma.ArticleCategoryGetPayload<Record<string, never>>;
@@ -41,6 +57,19 @@ export interface ArticleTagDto {
   slug: string;
 }
 
+export interface ArticleViewerStateDto {
+  vote: VoteType | null;
+  bookmarked: boolean;
+}
+
+export interface ArticleDetailStatsDto {
+  upvotes: number;
+  downvotes: number;
+  score: number;
+  commentCount: number;
+  bookmarkCount: number;
+}
+
 export interface ArticleListItemDto {
   id: string;
   title: string;
@@ -53,12 +82,14 @@ export interface ArticleListItemDto {
   publishedAt: string | null;
   readMinutes: number;
   categories: ArticleCategoryDto[];
+  viewer: ArticleViewerStateDto | null;
 }
 
 export interface ArticleDetailDto extends ArticleListItemDto {
   origin: ArticleOrigin;
   status: ArticleStatus;
   tags: ArticleTagDto[];
+  stats: ArticleDetailStatsDto;
 }
 
 export interface ArticleQuery {

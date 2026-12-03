@@ -14,7 +14,7 @@ import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { useSignOut } from "../../auth/hooks/useSignOut";
 import { authErrorMessage } from "../../auth/utils/errors";
 import type { AccountStatus, AuthUserSettings } from "../../auth/types/auth";
-import { useBookmarksStore } from "../../../stores/bookmarks.store";
+import { useBookmarks } from "../../news/hooks/useBookmarks";
 import { colors, radius, spacing } from "../../../theme";
 
 const accountStatusLabels: Record<AccountStatus, string> = {
@@ -47,7 +47,8 @@ function formatMemberSince(createdAt: string | undefined): string {
 }
 
 export function ProfileScreen() {
-  const bookmarkCount = useBookmarksStore((state) => state.ids.length);
+  const { data: bookmarks } = useBookmarks({ limit: 1 });
+  const bookmarkCount = bookmarks?.total ?? 0;
   const { signOut, isSigningOut } = useSignOut();
   const { data: user, error, isError, isLoading, refetch } = useCurrentUser();
 

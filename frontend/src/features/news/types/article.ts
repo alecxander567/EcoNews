@@ -17,6 +17,21 @@ export interface ArticleTag {
   slug: string;
 }
 
+export type VoteType = "UPVOTE" | "DOWNVOTE";
+
+export interface ArticleViewerState {
+  vote: VoteType | null;
+  bookmarked: boolean;
+}
+
+export interface ArticleDetailStats {
+  upvotes: number;
+  downvotes: number;
+  score: number;
+  commentCount: number;
+  bookmarkCount: number;
+}
+
 export interface Article {
   id: string;
   title: string;
@@ -29,12 +44,14 @@ export interface Article {
   publishedAt: string | null;
   readMinutes: number;
   categories: ArticleCategory[];
+  viewer: ArticleViewerState | null;
 }
 
 export interface ArticleDetail extends Article {
   origin: "API" | "RSS" | "USER_SUBMITTED" | "EDITORIAL";
   status: "PUBLISHED" | "ARCHIVED" | "REMOVED";
   tags: ArticleTag[];
+  stats: ArticleDetailStats;
 }
 
 export interface ArticleQuery {

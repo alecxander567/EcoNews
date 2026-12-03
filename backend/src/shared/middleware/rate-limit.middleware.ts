@@ -62,3 +62,14 @@ export const authRateLimiter = createRateLimiter({
   windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
   max: env.AUTH_RATE_LIMIT_MAX,
 });
+
+/** Covers votes, bookmarks, and comment writes. */
+export const articleWriteRateLimiter = createRateLimiter({
+  windowMs: env.ARTICLE_WRITE_RATE_LIMIT_WINDOW_MS,
+  max: env.ARTICLE_WRITE_RATE_LIMIT_MAX,
+});
+
+export const articleSubmissionRateLimiter = createRateLimiter({
+  windowMs: env.ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS,
+  max: env.ARTICLE_SUBMISSION_RATE_LIMIT_MAX,
+});

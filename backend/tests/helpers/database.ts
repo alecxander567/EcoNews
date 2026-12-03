@@ -7,6 +7,10 @@ export const prisma = new PrismaClient();
  * behavior while keeping each test isolated and deterministic.
  */
 export async function resetDatabase(): Promise<void> {
+  await prisma.articleSubmission.deleteMany();
+  await prisma.articleBookmark.deleteMany();
+  await prisma.articleComment.deleteMany();
+  await prisma.articleVote.deleteMany();
   await prisma.articleView.deleteMany();
   await prisma.articleTagAssignment.deleteMany();
   await prisma.articleCategoryAssignment.deleteMany();

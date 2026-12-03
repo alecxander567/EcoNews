@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
@@ -9,16 +10,15 @@ import {
   ErrorState,
   LoadingState,
 } from "../../../components/ui/StateViews";
-import { useBookmarksStore } from "../../../stores/bookmarks.store";
 import { colors, radius, spacing } from "../../../theme";
 import { ArticleCard } from "../components/ArticleCard";
+import { useToggleBookmark } from "../hooks/useBookmarks";
 import { articleErrorMessage, useArticles } from "../hooks/useArticles";
 import { useCategories } from "../hooks/useCategories";
 
 export function HomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const savedIds = useBookmarksStore((state) => state.ids);
-  const toggleSaved = useBookmarksStore((state) => state.toggle);
+  const toggleBookmark = useToggleBookmark();
   const { data: categories = [] } = useCategories();
   const { data, isPending, isFetching, isError, error, refetch } = useArticles({
     category: selectedCategory ?? undefined,
@@ -57,19 +57,27 @@ export function HomeScreen() {
       <FlatList
         data={articles}
         keyExtractor={(article) => article.id}
-        renderItem={({ item }) => (
-          <ArticleCard
-            article={item}
-            saved={savedIds.includes(item.id)}
-            onPress={() =>
-              router.push({
-                pathname: "/article/[id]",
-                params: { id: item.id },
-              })
-            }
-            onToggleSaved={() => toggleSaved(item.id)}
-          />
-        )}
+        renderItem={({ item }) => {
+          const saved = item.viewer?.bookmarked ?? false;
+          return (
+            <ArticleCard
+              article={item}
+              saved={saved}
+              onPress={() =>
+                router.push({
+                  pathname: "/article/[id]",
+                  params: { id: item.id },
+                })
+              }
+              onToggleSaved={() =>
+                toggleBookmark.mutate({
+                  articleId: item.id,
+                  bookmarked: !saved,
+                })
+              }
+            />
+          );
+        }}
         contentContainerStyle={styles.list}
         refreshing={isFetching && !isPending}
         onRefresh={() => void refetch()}
@@ -83,6 +91,48 @@ export function HomeScreen() {
               </View>
             </View>
             <Text style={styles.subtitle}>Stories for a greener tomorrow.</Text>
+
+            <View style={styles.headerActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Search articles"
+                onPress={() => router.push("/search")}
+                style={({ pressed }) => [
+                  styles.searchButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name="search-outline"
+                  size={18}
+                  color={colors.textMuted}
+                />
+                <Text
+                  style={styles.searchLabel}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  Search stories…
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Submit an article"
+                onPress={() => router.push("/submit-article")}
+                style={({ pressed }) => [
+                  styles.submitButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name="add-circle-outline"
+                  size={18}
+                  color={colors.surface}
+                />
+                <Text style={styles.submitLabel}>Submit a story</Text>
+              </Pressable>
+            </View>
 
             <View style={styles.chipRow}>
               {categoryFilters.map(({ slug, name }) => {
@@ -158,6 +208,47 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.textMuted,
     marginBottom: spacing.sm,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    alignSelf: "stretch",
+    marginTop: spacing.xs,
+  },
+  searchButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  searchLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.textMuted,
+  },
+  submitButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  submitLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.surface,
   },
   chipRow: {
     flexDirection: "row",

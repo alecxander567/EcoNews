@@ -9,16 +9,15 @@ import {
   LoadingState,
 } from "../../../components/ui/StateViews";
 import { useDebounce } from "../../../hooks/useDebounce";
-import { useBookmarksStore } from "../../../stores/bookmarks.store";
 import { colors, radius, spacing } from "../../../theme";
 import { ArticleCard } from "../components/ArticleCard";
+import { useToggleBookmark } from "../hooks/useBookmarks";
 import { articleErrorMessage, useArticles } from "../hooks/useArticles";
 
 export function SearchScreen() {
   const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 350);
-  const savedIds = useBookmarksStore((state) => state.ids);
-  const toggleSaved = useBookmarksStore((state) => state.toggle);
+  const toggleBookmark = useToggleBookmark();
   const { data, isPending, isError, error, refetch } = useArticles({
     search: search || undefined,
   });
@@ -26,7 +25,6 @@ export function SearchScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Text style={styles.headline}>Search</Text>
         <TextInput
           value={text}
           onChangeText={setText}
@@ -55,19 +53,27 @@ export function SearchScreen() {
         <FlatList
           data={data?.items ?? []}
           keyExtractor={(article) => article.id}
-          renderItem={({ item }) => (
-            <ArticleCard
-              article={item}
-              saved={savedIds.includes(item.id)}
-              onPress={() =>
-                router.push({
-                  pathname: "/article/[id]",
-                  params: { id: item.id },
-                })
-              }
-              onToggleSaved={() => toggleSaved(item.id)}
-            />
-          )}
+          renderItem={({ item }) => {
+            const saved = item.viewer?.bookmarked ?? false;
+            return (
+              <ArticleCard
+                article={item}
+                saved={saved}
+                onPress={() =>
+                  router.push({
+                    pathname: "/article/[id]",
+                    params: { id: item.id },
+                  })
+                }
+                onToggleSaved={() =>
+                  toggleBookmark.mutate({
+                    articleId: item.id,
+                    bookmarked: !saved,
+                  })
+                }
+              />
+            );
+          }}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <EmptyState
@@ -87,11 +93,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingBottom: spacing.md,
     gap: spacing.md,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
   },
   input: {
     backgroundColor: colors.surface,

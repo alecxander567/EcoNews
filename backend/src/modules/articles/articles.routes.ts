@@ -1,11 +1,121 @@
 import { Router } from 'express';
 
+import {
+  articleSubmissionRateLimiter,
+  articleWriteRateLimiter,
+} from '../../shared/middleware/rate-limit.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
-import { getArticle, listArticles, listCategories } from './articles.controller';
-import { articleQuerySchema } from './articles.validation';
+import { authenticate, optionalAuthenticate } from '../auth/auth.middleware';
+import { getArticle, listArticles, listBookmarks, listCategories } from './articles.controller';
+import {
+  addArticleBookmark,
+  createArticleComment,
+  createArticleSubmission,
+  deleteArticleComment,
+  listArticleComments,
+  listMyArticleSubmissions,
+  removeArticleBookmark,
+  removeArticleVote,
+  updateArticleComment,
+  voteOnArticle,
+} from './articles.interactions.controller';
+import {
+  articleIdParamsSchema,
+  commentParamsSchema,
+  createCommentSchema,
+  createSubmissionSchema,
+  updateCommentSchema,
+  voteSchema,
+} from './articles.interactions.validation';
+import { articleQuerySchema, paginationQuerySchema } from './articles.validation';
 
 export const articlesRouter = Router();
 
-articlesRouter.get('/', validate(articleQuerySchema, 'query', 'query'), listArticles);
+articlesRouter.get(
+  '/',
+  optionalAuthenticate,
+  validate(articleQuerySchema, 'query', 'query'),
+  listArticles,
+);
 articlesRouter.get('/categories', listCategories);
-articlesRouter.get('/:id', getArticle);
+articlesRouter.get(
+  '/bookmarks',
+  authenticate,
+  validate(paginationQuerySchema, 'query', 'query'),
+  listBookmarks,
+);
+articlesRouter.get(
+  '/submissions/mine',
+  authenticate,
+  validate(paginationQuerySchema, 'query', 'query'),
+  listMyArticleSubmissions,
+);
+articlesRouter.post(
+  '/submissions',
+  authenticate,
+  articleSubmissionRateLimiter,
+  validate(createSubmissionSchema, 'body', 'body'),
+  createArticleSubmission,
+);
+
+articlesRouter.get(
+  '/:id/comments',
+  validate(articleIdParamsSchema, 'params', 'params'),
+  validate(paginationQuerySchema, 'query', 'query'),
+  listArticleComments,
+);
+articlesRouter.post(
+  '/:id/comments',
+  authenticate,
+  articleWriteRateLimiter,
+  validate(articleIdParamsSchema, 'params', 'params'),
+  validate(createCommentSchema, 'body', 'body'),
+  createArticleComment,
+);
+articlesRouter.patch(
+  '/:id/comments/:commentId',
+  authenticate,
+  articleWriteRateLimiter,
+  validate(commentParamsSchema, 'params', 'params'),
+  validate(updateCommentSchema, 'body', 'body'),
+  updateArticleComment,
+);
+articlesRouter.delete(
+  '/:id/comments/:commentId',
+  authenticate,
+  articleWriteRateLimiter,
+  validate(commentParamsSchema, 'params', 'params'),
+  deleteArticleComment,
+);
+
+articlesRouter.put(
+  '/:id/vote',
+  authenticate,
+  articleWriteRateLimiter,
+  validate(articleIdParamsSchema, 'params', 'params'),
+  validate(voteSchema, 'body', 'body'),
+  voteOnArticle,
+);
+articlesRouter.delete(
+  '/:id/vote',
+  authenticate,
+  articleWriteRateLimiter,
+  validate(articleIdParamsSchema, 'params', 'params'),
+  removeArticleVote,
+);
+articlesRouter.put(
+  '/:id/bookmark',
+  authenticate,
+  articleWriteRateLimiter,
+  validate(articleIdParamsSchema, 'params', 'params'),
+  addArticleBookmark,
+);
+articlesRouter.delete(
+  '/:id/bookmark',
+  authenticate,
+  articleWriteRateLimiter,
+  validate(articleIdParamsSchema, 'params', 'params'),
+  removeArticleBookmark,
+);
+
+articlesRouter.get('/:id', optionalAuthenticate, getArticle);

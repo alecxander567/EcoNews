@@ -948,7 +948,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 | 0     | Initial scaffold                                  | Complete |
 | 1     | Database foundation, identity, and authentication | Complete |
 | 2     | Persistent article read model                     | Complete |
-| 3     | Article interactions and submissions              | Planned  |
+| 3     | Article interactions and submissions              | Complete |
 | 4     | Profiles and mutual friendships                   | Planned  |
 | 5     | Communities and community posts                   | Planned  |
 | 6     | Messaging and real-time delivery                  | Planned  |
@@ -1059,10 +1059,21 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Add vote/comment controls, server-backed bookmarks, and article submission form.
 - Replace the local bookmark store with TanStack Query state plus a small optimistic UI layer.
 
+**Delivered:**
+
+- Migration for `article_votes`, `article_comments`, `article_bookmarks`, and `article_submissions`, including per-user vote uniqueness, comment threading/soft deletion, bookmark ownership, submission URL hashing, and status-specific submission uniqueness.
+- Article endpoints for vote upsert/removal, bookmark add/remove/list, paginated comment read/create/update/delete with ownership checks, and authenticated submission create/list.
+- Optional bearer authentication on public article reads so list/detail responses can include the viewer's vote and bookmark state without making the feed private.
+- Submission URL normalization (HTTP/HTTPS only, no credentials/fragments/tracking parameters) plus duplicate detection against existing canonical articles and the caller's pending/approved submissions.
+- In-process rate limits for interaction writes and a stricter submission bucket.
+- Mobile feed/search/detail bookmark state, optimistic bookmark toggles, vote controls with live stats, paginated comments with create/delete, and a submission form with recent-submission statuses.
+- The local Zustand bookmark store was deleted; bookmarks now come from TanStack Query and the API.
+- Integration tests for duplicate/changed votes, vote removal, bookmark idempotency and isolation, comment pagination/replies/ownership, URL normalization, duplicate submissions, and invalid URLs.
+
 **Exit criteria:**
 
-- Duplicate votes, repeated submissions, comment ownership, and invalid URLs are tested.
-- Server bookmarks survive reinstall; local-only bookmark state is removed.
+- Duplicate votes, repeated submissions, comment ownership, and invalid URLs are tested. Verified.
+- Server bookmarks survive reinstall; local-only bookmark state is removed. Verified.
 
 ### Phase 4 — Profiles and mutual friendships
 

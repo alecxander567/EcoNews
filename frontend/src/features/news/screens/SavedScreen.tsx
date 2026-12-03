@@ -7,26 +7,27 @@ import {
   ErrorState,
   LoadingState,
 } from "../../../components/ui/StateViews";
-import { useBookmarksStore } from "../../../stores/bookmarks.store";
 import { colors, spacing } from "../../../theme";
 import { ArticleCard } from "../components/ArticleCard";
-import { articleErrorMessage, useArticles } from "../hooks/useArticles";
+import { useBookmarks, useToggleBookmark } from "../hooks/useBookmarks";
+import { articleErrorMessage } from "../hooks/useArticles";
 
 export function SavedScreen() {
-  const savedIds = useBookmarksStore((state) => state.ids);
-  const toggleSaved = useBookmarksStore((state) => state.toggle);
-  const { data, isPending, isError, error, refetch } = useArticles({
+  const { data, isPending, isError, error, refetch } = useBookmarks({
     limit: 50,
   });
-  const savedArticles = (data?.items ?? []).filter((article) =>
-    savedIds.includes(article.id),
-  );
+  const toggleBookmark = useToggleBookmark();
+  const savedArticles = data?.items ?? [];
 
   return (
     <Screen>
       <View style={styles.header}>
         <Text style={styles.headline}>Bookmarks</Text>
-        <Text style={styles.subtitle}>Stories you saved for later.</Text>
+        <Text style={styles.subtitle}>
+          {data?.total
+            ? `${data.total} ${data.total === 1 ? "story" : "stories"} you saved for later.`
+            : "Stories you saved for later."}
+        </Text>
       </View>
 
       {isPending ? (
@@ -46,19 +47,27 @@ export function SavedScreen() {
         <FlatList
           data={savedArticles}
           keyExtractor={(article) => article.id}
-          renderItem={({ item }) => (
-            <ArticleCard
-              article={item}
-              saved={savedIds.includes(item.id)}
-              onPress={() =>
-                router.push({
-                  pathname: "/article/[id]",
-                  params: { id: item.id },
-                })
-              }
-              onToggleSaved={() => toggleSaved(item.id)}
-            />
-          )}
+          renderItem={({ item }) => {
+            const saved = item.viewer?.bookmarked ?? true;
+            return (
+              <ArticleCard
+                article={item}
+                saved={saved}
+                onPress={() =>
+                  router.push({
+                    pathname: "/article/[id]",
+                    params: { id: item.id },
+                  })
+                }
+                onToggleSaved={() =>
+                  toggleBookmark.mutate({
+                    articleId: item.id,
+                    bookmarked: !saved,
+                  })
+                }
+              />
+            );
+          }}
           contentContainerStyle={styles.list}
         />
       )}

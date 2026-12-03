@@ -138,7 +138,7 @@ Read [`architecture.md`](./architecture.md) for:
 - A phase-by-phase implementation roadmap for building features incrementally.
 - API and deployment principles.
 
-`backend/prisma/schema.prisma` is the implementation source of truth. It currently contains the Phase 1 identity models plus the Phase 2 article read model (sources, articles, categories, tags, assignments, and views), applied against local MySQL through versioned migrations. The schema avoids MySQL-only column types and enum behavior that would block the planned PostgreSQL move, but the provider still has to be switched and a fresh production migration created before deployment to Neon PostgreSQL. Do not maintain a second drifting schema.
+`backend/prisma/schema.prisma` is the implementation source of truth. It currently contains the Phase 1 identity models, the Phase 2 article read model (sources, articles, categories, tags, assignments, and views), and the Phase 3 interaction models (votes, comments, bookmarks, and submissions), applied against local MySQL through versioned migrations. The schema avoids MySQL-only column types and enum behavior that would block the planned PostgreSQL move, but the provider still has to be switched and a fresh production migration created before deployment to Neon PostgreSQL. Do not maintain a second drifting schema.
 
 ## AI coding-agent instructions
 
@@ -182,9 +182,9 @@ Production deployment requires configured environment variables, secure database
 
 ## Project status
 
-**Current stage:** Phase 2 — persistent article read model — complete against local MySQL.
+**Current stage:** Phase 3 — article interactions and submissions — complete against local MySQL.
 
-Phase 2 replaces the in-memory article data source with persisted sources, articles, categories, tags, and assignments. The API now serves paginated feeds, slug category filtering, title/summary/excerpt search, published-only detail, and category listing through explicit DTOs. The unauthenticated placeholder article-create endpoint was removed; user submissions belong to Phase 3. `npm run db:seed` upserts reference categories and, when `SEED_DEMO_ARTICLES=true`, local demo articles. Mobile feed, search, and detail screens consume the persisted API, while bookmarks remain local for Phase 3. Real-time features, ingestion, and other provider integrations remain deferred. See [`architecture.md`](./architecture.md) for the full planned scope.
+Phase 3 adds authenticated article votes, comments, server-backed bookmarks, and external article submissions. Votes are unique per user and article, comment edits/deletes enforce ownership, bookmarks survive reinstall, and submitted URLs are normalized and deduplicated before entering a review queue. The mobile feed, search, saved, detail, and submission screens now use the interaction APIs; the local bookmark store has been removed. Submission approval tooling, real-time features, ingestion, and other provider integrations remain deferred. See [`architecture.md`](./architecture.md) for the full planned scope.
 
 ## License
 

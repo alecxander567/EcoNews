@@ -114,15 +114,17 @@ export function ConversationsScreen() {
                 pressed && styles.pressed,
               ]}
             >
-              <Ionicons
-                name="create-outline"
-                size={18}
-                color={colors.surface}
-              />
-              <Text style={styles.newChatLabel}>New chat</Text>
+              <View style={styles.newChatLabelGroup}>
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={18}
+                  color={colors.surface}
+                />
+                <Text style={styles.newChatLabel}>New chat</Text>
+              </View>
               <Ionicons
                 name={showFriends ? "chevron-up" : "chevron-down"}
-                size={16}
+                size={18}
                 color={colors.surface}
               />
             </Pressable>
@@ -275,14 +277,18 @@ const styles = StyleSheet.create({
     minHeight: 46,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
     gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
   },
+  newChatLabelGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
   newChatLabel: {
-    flex: 1,
-    textAlign: "center",
     fontSize: 15,
     fontWeight: "700",
     color: colors.surface,

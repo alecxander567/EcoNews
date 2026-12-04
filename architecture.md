@@ -967,7 +967,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 | 4     | Profiles and mutual friendships                   | Complete |
 | 5     | Communities and community posts                   | Complete |
 | 6     | Messaging and real-time delivery                  | Complete |
-| 7     | Daily challenges and gamification                 | Planned  |
+| 7     | Daily challenges and gamification                 | Complete |
 | 8     | In-app and push notifications                     | Planned  |
 | 9     | News ingestion and URL previews                   | Planned  |
 | 10    | Reporting, moderation, and administration         | Planned  |
@@ -1244,7 +1244,9 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Persistence happens before broadcast; socket events are not the source of truth.
 - Replayed or duplicate send events do not create duplicate messages.
 
-### Phase 7 — Daily challenges and gamification
+### Phase 7 — Daily challenges and gamification (complete)
+
+**Status:** Complete. The delivered slices and known limitations are listed below.
 
 **Goal:** Add shared daily challenges and reward bookkeeping with strict idempotency.
 
@@ -1261,6 +1263,29 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 - Add daily challenge list, proof upload, completion state, points, streak, and badge views.
 - Show already-completed state and prevent duplicate submissions in the UI, while relying on the server for enforcement.
+
+**Delivered (backend):**
+
+- Migration `20261204100000_phase_7_challenges_and_gamification` adds `challenge_categories`, `challenge_templates`, `daily_challenges`, `user_challenge_completions`, `challenge_proofs`, `user_points`, `point_transactions`, `badges`, `user_badges`, and `user_streaks`.
+- The `challenges` module exposes the paginated daily list, generation, completion, revocation, the caller's gamification profile, and completion history. `GET /challenges` lazily creates today's selection on the first read, so the feature works before any scheduler exists. Generation is stable per UTC date, selects a date-seeded subset when more than five templates are active, and absorbs concurrent unique-constraint conflicts.
+- Completion runs in one transaction that writes the completion, an optional proof, a `CHALLENGE_COMPLETED` point transaction with the deterministic key `challenge:<userId>:<dailyChallengeId>`, the point-balance increment, and the streak update. Duplicate and concurrent retries return the stored completion with `alreadyCompleted: true` and award no extra points. Revocation marks the completion `REVOKED`, removes its reward transaction, recomputes the balance from transactions, and recomputes the streak.
+- Challenge writes share the `CHALLENGE_WRITE_RATE_LIMIT_*` in-process limiter. `backend/tests/challenges.test.ts` adds 19 tests covering authentication, lazy and repeated generation, completion, duplicate and concurrent completion, revocation, non-negative derived totals, invalid dates, unknown identifiers, and HTTP(S)-only proof links.
+
+**Delivered (mobile):**
+
+- `features/challenges` with DTOs, API service, TanStack Query hooks, and pure formatting helpers. `ChallengesScreen` shows points, current and longest streak, earned badges, and today's challenge cards with completed state, per-card busy state, and explicit loading, empty, error, and retry states.
+- A challenge can be completed directly or with an optional proof link through a modal. The client only checks the apparent URL shape; the server validates and enforces one reward. Completed challenges hide their actions, and every action is disabled while a completion is in flight.
+- The `/challenges` route is registered behind authentication, and the profile screen links to it from a Progress section.
+
+**Known Phase 7 limitations:**
+
+- The mobile screens typecheck but have not been exercised on a device or emulator.
+- There is no scheduler yet. The first `GET /challenges` request for a UTC date creates that date's selection; only today's date is generated lazily.
+- The generation endpoint is authenticated but not restricted to an admin role. Platform-role enforcement belongs to Phase 10.
+- Proof is a URL only. No media storage provider exists, so there is no upload flow.
+- Revocation is a self-service API for the caller's own completion and is not exposed in the mobile app; moderation-driven revocation belongs to a later phase.
+- There is no badge award rule engine yet, so the badge view only displays rows already present in `user_badges`.
+- `user_points.current_level` is stored but remains `1`; no level formula has been defined.
 
 **Exit criteria:**
 

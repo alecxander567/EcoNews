@@ -148,6 +148,15 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="challenges"
+          options={{
+            headerShown: true,
+            title: "Challenges",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
           name="friends"
           options={{
             headerShown: true,

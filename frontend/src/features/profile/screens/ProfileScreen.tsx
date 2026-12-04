@@ -251,6 +251,28 @@ export function ProfileScreen() {
           </Pressable>
         </View>
 
+        <Text style={styles.sectionTitle}>Progress</Text>
+        <View style={styles.card}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open daily challenges and points"
+            onPress={() => router.push("/challenges")}
+            style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+          >
+            <Ionicons
+              name="trophy-outline"
+              size={18}
+              color={colors.textMuted}
+            />
+            <Text style={styles.navLabel}>Challenges & points</Text>
+            <Ionicons
+              name="chevron-forward-outline"
+              size={16}
+              color={colors.textMuted}
+            />
+          </Pressable>
+        </View>
+
         <Text style={styles.sectionTitle}>Account</Text>
         <View style={styles.card}>
           <DetailRow

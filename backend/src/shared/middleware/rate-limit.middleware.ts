@@ -91,3 +91,9 @@ export const messageWriteRateLimiter = createRateLimiter({
   windowMs: env.MESSAGE_WRITE_RATE_LIMIT_WINDOW_MS,
   max: env.MESSAGE_WRITE_RATE_LIMIT_MAX,
 });
+
+/** Covers daily-challenge generation and completion writes. */
+export const challengeWriteRateLimiter = createRateLimiter({
+  windowMs: env.CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS,
+  max: env.CHALLENGE_WRITE_RATE_LIMIT_MAX,
+});

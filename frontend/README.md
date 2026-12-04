@@ -18,6 +18,7 @@ app/                         # Expo Router routes (thin composition only)
   communities/[communityId]/ # Protected detail, members, composer, and queue
   messages/index.tsx         # Protected conversation list route
   messages/[conversationId].tsx # Protected chat route
+  challenges.tsx             # Protected daily challenges and points route
   profile/edit.tsx           # Protected profile editing route
 src/
   components/ui/             # Reusable presentational components
@@ -41,6 +42,13 @@ src/
   features/messaging/        # Conversation list, chat, realtime orchestration
     components/              # Presentational rows, bubbles, composer, banner
     hooks/                   # TanStack Query hooks + useConversationChat
+    screens/
+    services/
+    types/
+    utils/
+  features/challenges/       # Daily challenges, points, streaks, badges
+    components/              # Summary, challenge card, badge list, proof modal
+    hooks/
     screens/
     services/
     types/
@@ -90,12 +98,14 @@ Never put secrets in `EXPO_PUBLIC_*` variables. `.env` is gitignored; only `.env
 
 ## Status
 
-Phases 1-6 are implemented on the client: authentication with secure refresh-token storage and protected routes; persisted feed, search, categories, and article detail; authenticated voting, comments, and server-backed bookmarks with optimistic bookmark updates; an article submission form with recent-submission statuses; the social layer; communities; and realtime messaging.
+Phases 1-7 are implemented on the client: authentication with secure refresh-token storage and protected routes; persisted feed, search, categories, and article detail; authenticated voting, comments, and server-backed bookmarks with optimistic bookmark updates; an article submission form with recent-submission statuses; the social layer; communities; realtime messaging; and daily challenges.
 
 Phase 4 adds profile editing that prefills the current values, validates with `editProfileSchema`, invalidates `["auth", "me"]` after saving, and returns to the profile. The friends feature includes the API service, types, and TanStack Query hooks, a friend list with confirmed removal and loading/empty/error states, received/sent friend-request screens with counterpart names, per-row busy states, and accept/decline/cancel actions, and a find-people screen that searches members by username or display name and sends requests from each row. The profile screen links to friends, friend requests, and profile editing, the friends screen links to discovery, and all five routes are registered in the protected root stack.
 
 Signing out and signing in both drop every cached query, so switching accounts cannot render the previous account's friends, requests, search results, or bookmark state. The screens typecheck but have not been exercised on a device or emulator. Friend-request acceptance is transactional and friend writes are rate limited on the backend.
 
-Phase 5 is complete. It adds the communities feature: API types, service, and TanStack Query hooks; a discovery screen with debounced search and an inline create form; a detail screen with join or a pending-approval state, published posts, up/down votes, tappable source links, a link to each post's discussion, and delete actions for the author or a moderator; a member list with roles and banned status; a post composer that mirrors the article sharing form with an optional source-link field and reports the pending state when the community requires approval; a post screen with a paginated comment thread where members can long-press a comment to reply, see the target author highlighted, and edit or delete their own comments; a moderator queue that approves or rejects with an optional reason captured in a modal; an owner join-request queue with approve and reject actions; received invitations on the discovery screen with accept/decline actions; a sent-invitations screen where owners and admins cancel unanswered invitations; and an invite-friends screen for owners and admins. The profile screen links to communities, and all nine routes are registered behind authentication. Community writes are rate limited on the backend, and pending or rejected posts are hidden from members who are not their author. Notifications and attachment uploads remain deferred to their provider phases, and challenges are not implemented yet.
+Phase 5 is complete. It adds the communities feature: API types, service, and TanStack Query hooks; a discovery screen with debounced search and an inline create form; a detail screen with join or a pending-approval state, published posts, up/down votes, tappable source links, a link to each post's discussion, and delete actions for the author or a moderator; a member list with roles and banned status; a post composer that mirrors the article sharing form with an optional source-link field and reports the pending state when the community requires approval; a post screen with a paginated comment thread where members can long-press a comment to reply, see the target author highlighted, and edit or delete their own comments; a moderator queue that approves or rejects with an optional reason captured in a modal; an owner join-request queue with approve and reject actions; received invitations on the discovery screen with accept/decline actions; a sent-invitations screen where owners and admins cancel unanswered invitations; and an invite-friends screen for owners and admins. The profile screen links to communities, and all nine routes are registered behind authentication. Community writes are rate limited on the backend, and pending or rejected posts are hidden from members who are not their author. Notifications and attachment uploads remain deferred to their provider phases.
 
 Phase 6 adds messaging. The conversation list shows direct and community conversations with unread badges, pull-to-refresh, and a friend picker that starts a direct chat. The chat screen loads an inverted paginated history, renders attachment links, labels community senders, shows typing state and a read/sent indicator for the newest own message, and marks the conversation read when it opens. `useConversationChat` owns the Socket.IO connection and event handling; if a socket send fails or the socket is offline, it retries over REST with the same client message id, so the server keeps sends idempotent. Explicit connecting, offline, and reconnect states are shown, and every message list has loading, empty, and error retry states. The profile screen links to messages, an active community member can open the community chat from the community detail screen, and both routes are registered behind authentication. Notifications, attachment uploads, group chat creation, and message moderation are not implemented yet.
+
+Phase 7 adds daily challenges. The screen shows points, current and longest streak, earned badges, and today's challenge cards with completed state, per-card busy state, and loading, empty, error, and retry states. A challenge can be completed directly or with an optional proof link through a modal; the client checks the link shape and the server enforces one reward. Completed challenges hide their actions and all actions disable while a completion is in flight. The protected `/challenges` route is registered behind authentication and linked from the profile's Progress section. The challenge screens typecheck but have not been run on a device.

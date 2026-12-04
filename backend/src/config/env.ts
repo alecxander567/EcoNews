@@ -28,6 +28,10 @@ const envSchema = z.object({
   COMMUNITY_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   MESSAGE_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   MESSAGE_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+
+  // Challenge completions and daily-selection generation writes.
+  CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+  CHALLENGE_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
 });
 
 const parsed = envSchema.safeParse(process.env);

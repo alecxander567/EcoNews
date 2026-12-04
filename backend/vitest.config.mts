@@ -2,7 +2,7 @@ import 'dotenv/config';
 
 import { defineConfig } from 'vitest/config';
 
-import { getTestDatabaseUrl } from './tests/helpers/test-database';
+import { getTestDatabaseUrl } from './tests/helpers/test-database.js';
 
 const testDatabaseUrl = getTestDatabaseUrl();
 

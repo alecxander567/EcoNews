@@ -76,6 +76,11 @@ model User {
   conversationMemberships  ConversationMember[]     @relation("ConversationMemberUser")
   sentMessages             Message[]                @relation("MessageSender")
   messageReadReceipts      MessageReadReceipt[]     @relation("MessageReadReceiptUser")
+  challengeCompletions     UserChallengeCompletion[]
+  pointTransactions        PointTransaction[]
+  userPoints               UserPoints?
+  userStreak               UserStreak?
+  badges                   UserBadge[]
 
   @@map("users")
 }
@@ -693,4 +698,149 @@ model MessageReadReceipt {
   @@id([messageId, userId])
   @@index([userId])
   @@map("message_read_receipts")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 7 — Daily challenges and gamification
+// ---------------------------------------------------------------------------
+
+enum ChallengeCompletionStatus {
+  COMPLETED
+  REVOKED
+}
+
+enum PointTransactionType {
+  CHALLENGE_COMPLETED
+  BADGE_REWARD
+  ADMIN_ADJUSTMENT
+}
+
+model ChallengeCategory {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  name        String   @unique @db.VarChar(100)
+  slug        String   @unique @db.VarChar(120)
+  description String?  @db.Text
+
+  templates   ChallengeTemplate[]
+
+  @@map("challenge_categories")
+}
+
+model ChallengeTemplate {
+  id           String            @id @default(uuid()) @db.VarChar(36)
+  categoryId   String?           @map("category_id") @db.VarChar(36)
+  title        String            @db.VarChar(200)
+  description  String            @db.Text
+  difficulty   String            @default("EASY") @db.VarChar(20)
+  pointsReward Int               @default(10) @map("points_reward")
+  isActive     Boolean           @default(true) @map("is_active")
+  createdAt    DateTime          @default(now()) @map("created_at")
+
+  category      ChallengeCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  dailyChallenges DailyChallenge[]
+
+  @@map("challenge_templates")
+}
+
+model DailyChallenge {
+  id           String             @id @default(uuid()) @db.VarChar(36)
+  templateId   String             @map("template_id") @db.VarChar(36)
+  challengeDate DateTime          @map("challenge_date")
+  displayOrder Int                @default(1) @map("display_order")
+
+  template    ChallengeTemplate   @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  completions UserChallengeCompletion[]
+
+  @@unique([templateId, challengeDate])
+  @@unique([challengeDate, displayOrder])
+  @@index([challengeDate])
+  @@map("daily_challenges")
+}
+
+model UserChallengeCompletion {
+  id              String                    @id @default(uuid()) @db.VarChar(36)
+  dailyChallengeId String                   @map("daily_challenge_id") @db.VarChar(36)
+  userId          String                    @map("user_id") @db.VarChar(36)
+  status          ChallengeCompletionStatus @default(COMPLETED) @map("status")
+  completedAt     DateTime                  @default(now()) @map("completed_at")
+
+  dailyChallenge DailyChallenge             @relation(fields: [dailyChallengeId], references: [id], onDelete: Restrict)
+  user           User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  proof          ChallengeProof?
+
+  @@unique([userId, dailyChallengeId])
+  @@map("user_challenge_completions")
+}
+
+model ChallengeProof {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  completionId String @unique @map("completion_id") @db.VarChar(36)
+  fileUrl    String   @map("file_url") @db.Text
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+
+  completion UserChallengeCompletion @relation(fields: [completionId], references: [id], onDelete: Cascade)
+
+  @@map("challenge_proofs")
+}
+
+model UserPoints {
+  userId       String   @id @map("user_id") @db.VarChar(36)
+  totalPoints  Int      @default(0) @map("total_points")
+  currentLevel Int      @default(1) @map("current_level")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_points")
+}
+
+model PointTransaction {
+  id                String              @id @default(uuid()) @db.VarChar(36)
+  userId            String              @map("user_id") @db.VarChar(36)
+  points            Int                 @map("points")
+  transactionType   PointTransactionType @map("transaction_type")
+  referenceType     String?             @map("reference_type") @db.VarChar(60)
+  referenceId       String?             @map("reference_id") @db.VarChar(36)
+  idempotencyKey    String              @unique @map("idempotency_key") @db.VarChar(200)
+  createdAt         DateTime            @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("point_transactions")
+}
+
+model Badge {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  name        String   @unique @db.VarChar(120)
+  description String   @db.Text
+  iconUrl     String?  @map("icon_url") @db.VarChar(500)
+  criteriaType String   @map("criteria_type") @db.VarChar(80)
+  criteriaValue Int     @default(1) @map("criteria_value")
+
+  userBadges UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  userId   String  @map("user_id") @db.VarChar(36)
+  badgeId  String  @map("badge_id") @db.VarChar(36)
+  earnedAt DateTime @default(now()) @map("earned_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, badgeId])
+  @@map("user_badges")
+}
+
+model UserStreak {
+  userId          String  @id @map("user_id") @db.VarChar(36)
+  currentStreak   Int     @default(0) @map("current_streak")
+  longestStreak   Int     @default(0) @map("longest_streak")
+  lastActivityDate DateTime? @map("last_activity_date")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_streaks")
 }

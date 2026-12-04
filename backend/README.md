@@ -1,6 +1,6 @@
 # EcoNews — Express backend
 
-REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model, Phase 3 adds votes, comments, bookmarks, and user submissions, and Phase 4 adds public profiles, profile updates, and mutual friendships.
+REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model, Phase 3 adds votes, comments, bookmarks, and user submissions, and Phase 4 adds public profiles, profile updates, and mutual friendships, and Phase 7 adds daily challenges and gamification.
 
 ## Structure
 
@@ -21,6 +21,7 @@ src/
   modules/
     articles/                # read model plus votes, comments, bookmarks, submissions
     auth/                    # signup, login, refresh rotation, logout
+    challenges/              # daily selection, completion, points, streaks, badges
     friends/                 # friend requests, friendships, block-aware lookups
     health/                  # Health check, including database status
     messages/                # conversations, message history, read receipts
@@ -37,9 +38,10 @@ tests/
   friends.test.ts            # Phase 4 profile and friendship tests
   communities.test.ts        # Phase 5 community, post, and moderation tests
   messaging.test.ts          # Phase 6 REST and Socket.IO messaging tests
+  challenges.test.ts         # Phase 7 challenge, points, streak, and retry tests
 ```
 
-Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Identity, articles, interactions, profiles/friendships, communities, and messaging are persisted; later domains remain deferred to later phases.
+Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Identity, articles, interactions, profiles/friendships, communities, messaging, and challenges/gamification are persisted; later domains remain deferred to later phases.
 
 ## Setup
 
@@ -78,6 +80,8 @@ npm run dev
 | `COMMUNITY_WRITE_RATE_LIMIT_MAX`          | `120`         | Maximum community writes per window and client.                                         |
 | `MESSAGE_WRITE_RATE_LIMIT_WINDOW_MS`      | `60000`       | Fixed-window size for conversation, message, and read-receipt writes.                   |
 | `MESSAGE_WRITE_RATE_LIMIT_MAX`            | `120`         | Maximum messaging writes per window and client.                                         |
+| `CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS`    | `60000`       | Fixed-window size for challenge generation, completion, and revocation writes.          |
+| `CHALLENGE_WRITE_RATE_LIMIT_MAX`          | `60`          | Maximum challenge writes per window and client.                                         |
 | `SEED_ADMIN_EMAIL`                        | unset         | Optional local seed email. Seed is skipped when any seed value is missing.              |
 | `SEED_ADMIN_PASSWORD`                     | unset         | Local-only seed password, minimum 8 characters.                                         |
 | `SEED_ADMIN_USERNAME`                     | unset         | Local seed profile username.                                                            |
@@ -103,78 +107,84 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 
 ## Endpoints
 
-| Method | Path                                                                 | Description                                                               |
-| ------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| GET    | `/health`                                                            | Health check with database status.                                        |
-| GET    | `/api/v1/health`                                                     | Versioned health check with database status.                              |
-| POST   | `/api/v1/auth/signup`                                                | Create an identity and issue a session.                                   |
-| POST   | `/api/v1/auth/login`                                                 | Authenticate and issue a session.                                         |
-| POST   | `/api/v1/auth/refresh`                                               | Rotate a refresh token and issue new tokens.                              |
-| POST   | `/api/v1/auth/logout`                                                | Revoke the presented refresh session.                                     |
-| GET    | `/api/v1/users/me`                                                   | Current authenticated user; requires a bearer access token.               |
-| GET    | `/api/v1/users/:userId`                                              | Public profile; requires authentication and hides blocked users.          |
-| PATCH  | `/api/v1/users/me/profile`                                           | Update the caller's display name, bio, location, and website URL.         |
-| POST   | `/api/v1/friends/requests`                                           | Send a friend request.                                                    |
-| GET    | `/api/v1/friends/requests/received`                                  | Paginated pending requests received by the caller.                        |
-| GET    | `/api/v1/friends/requests/sent`                                      | Paginated pending requests sent by the caller.                            |
-| POST   | `/api/v1/friends/requests/:requestId/accept`                         | Accept a pending request as its recipient.                                |
-| POST   | `/api/v1/friends/requests/:requestId/decline`                        | Decline a pending request as its recipient.                               |
-| DELETE | `/api/v1/friends/requests/:requestId/cancel`                         | Cancel the caller's own pending request (204).                            |
-| GET    | `/api/v1/friends`                                                    | Paginated friend list for the caller.                                     |
-| DELETE | `/api/v1/friends/:userId`                                            | Remove a friendship.                                                      |
-| GET    | `/api/v1/friends/:userId/status`                                     | Friendship and pending-request state with another user.                   |
-| GET    | `/api/v1/conversations`                                              | Paginated conversations for the caller with unread counts.                |
-| POST   | `/api/v1/conversations/direct`                                       | Start or reopen a direct conversation with a friend.                      |
-| POST   | `/api/v1/conversations/communities/:communityId`                     | Open or create the shared conversation of an active community membership. |
-| GET    | `/api/v1/conversations/:conversationId`                              | Conversation detail, participants, last message, and unread count.        |
-| GET    | `/api/v1/conversations/:conversationId/participants`                 | Participant list with each member's last read time.                       |
-| GET    | `/api/v1/conversations/:conversationId/messages`                     | Paginated message history, newest first.                                  |
-| POST   | `/api/v1/conversations/:conversationId/messages`                     | Send a message idempotently with a `clientMessageId`.                     |
-| POST   | `/api/v1/conversations/:conversationId/read`                         | Advance the caller's read cursor and write read receipts.                 |
-| POST   | `/api/v1/communities`                                                | Create a community; the creator becomes `OWNER` in one transaction.       |
-| GET    | `/api/v1/communities`                                                | Paginated discovery; optional `search`, `page`, `limit`.                  |
-| GET    | `/api/v1/communities/:communityId`                                   | Community detail with the viewer's role and status.                       |
-| POST   | `/api/v1/communities/:communityId/join`                              | Join immediately as the owner's friend, or request owner approval.        |
-| GET    | `/api/v1/communities/:communityId/join-requests`                     | Pending join requests (owner only).                                       |
-| POST   | `/api/v1/communities/:communityId/join-requests/:userId/approve`     | Approve a join request and activate the member (owner only).              |
-| POST   | `/api/v1/communities/:communityId/join-requests/:userId/reject`      | Reject a join request and remove it (owner only).                         |
-| POST   | `/api/v1/communities/:communityId/invitations`                       | Invite one of the caller's friends (owner/admin only).                    |
-| GET    | `/api/v1/communities/:communityId/invitations`                       | Paginated pending invitations sent for a community (owner/admin only).    |
-| GET    | `/api/v1/communities/invitations/received`                           | Paginated pending invitations for the caller.                             |
-| POST   | `/api/v1/communities/invitations/:invitationId/accept`               | Accept an invitation and join as an `ACTIVE` member.                      |
-| POST   | `/api/v1/communities/invitations/:invitationId/decline`              | Decline an invitation as its invitee.                                     |
-| DELETE | `/api/v1/communities/invitations/:invitationId`                      | Cancel the caller's pending invitation (204).                             |
-| GET    | `/api/v1/communities/:communityId/members`                           | Paginated member list with roles and statuses.                            |
-| PATCH  | `/api/v1/communities/:communityId/members/:userId/role`              | Change a member role (owner/admin only).                                  |
-| PATCH  | `/api/v1/communities/:communityId/members/:userId/status`            | Ban or unban a member (owner/admin only).                                 |
-| POST   | `/api/v1/communities/:communityId/posts`                             | Create a post; `PENDING` when the community requires approval.            |
-| GET    | `/api/v1/communities/:communityId/posts`                             | Paginated published posts.                                                |
-| GET    | `/api/v1/communities/:communityId/posts/pending`                     | Pending approval queue for moderators.                                    |
-| GET    | `/api/v1/communities/:communityId/posts/:postId`                     | Post detail; pending/rejected visible to author and moderators.           |
-| PATCH  | `/api/v1/communities/:communityId/posts/:postId`                     | Edit an owned post.                                                       |
-| DELETE | `/api/v1/communities/:communityId/posts/:postId`                     | Soft-delete an owned post, or moderator removal.                          |
-| POST   | `/api/v1/communities/:communityId/posts/:postId/approve`             | Approve a pending post (moderators).                                      |
-| POST   | `/api/v1/communities/:communityId/posts/:postId/reject`              | Reject a pending post with an optional reason.                            |
-| POST   | `/api/v1/communities/:communityId/posts/:postId/vote`                | Create or replace the caller's vote (active members).                     |
-| DELETE | `/api/v1/communities/:communityId/posts/:postId/vote`                | Remove the caller's vote.                                                 |
-| GET    | `/api/v1/communities/:communityId/posts/:postId/comments`            | Paginated comments for a published post.                                  |
-| POST   | `/api/v1/communities/:communityId/posts/:postId/comments`            | Comment or reply as an active member.                                     |
-| PATCH  | `/api/v1/communities/:communityId/posts/:postId/comments/:commentId` | Edit an owned comment.                                                    |
-| DELETE | `/api/v1/communities/:communityId/posts/:postId/comments/:commentId` | Soft-delete an owned comment.                                             |
-| GET    | `/api/v1/articles`                                                   | Paginated persisted feed; `category` (slug), `search`, `page`, `limit`.   |
-| GET    | `/api/v1/articles/categories`                                        | Article categories ordered by name.                                       |
-| GET    | `/api/v1/articles/bookmarks`                                         | The caller's server-backed bookmarks; requires authentication.            |
-| GET    | `/api/v1/articles/:id`                                               | Published article detail with categories, tags, source, and viewer state. |
-| GET    | `/api/v1/articles/:id/comments`                                      | Paginated comments for a published article.                               |
-| POST   | `/api/v1/articles/:id/comments`                                      | Create a comment or reply; requires authentication.                       |
-| PATCH  | `/api/v1/articles/:id/comments/:commentId`                           | Edit an owned comment.                                                    |
-| DELETE | `/api/v1/articles/:id/comments/:commentId`                           | Soft-delete an owned comment.                                             |
-| PUT    | `/api/v1/articles/:id/vote`                                          | Create or replace the caller's vote (`UPVOTE`/`DOWNVOTE`).                |
-| DELETE | `/api/v1/articles/:id/vote`                                          | Remove the caller's vote.                                                 |
-| PUT    | `/api/v1/articles/:id/bookmark`                                      | Add a bookmark idempotently.                                              |
-| DELETE | `/api/v1/articles/:id/bookmark`                                      | Remove a bookmark idempotently.                                           |
-| POST   | `/api/v1/articles/submissions`                                       | Submit an external article URL for review.                                |
-| GET    | `/api/v1/articles/submissions/mine`                                  | Paginated submissions created by the caller.                              |
+| Method | Path                                                                 | Description                                                                 |
+| ------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| GET    | `/health`                                                            | Health check with database status.                                          |
+| GET    | `/api/v1/health`                                                     | Versioned health check with database status.                                |
+| POST   | `/api/v1/auth/signup`                                                | Create an identity and issue a session.                                     |
+| POST   | `/api/v1/auth/login`                                                 | Authenticate and issue a session.                                           |
+| POST   | `/api/v1/auth/refresh`                                               | Rotate a refresh token and issue new tokens.                                |
+| POST   | `/api/v1/auth/logout`                                                | Revoke the presented refresh session.                                       |
+| GET    | `/api/v1/users/me`                                                   | Current authenticated user; requires a bearer access token.                 |
+| GET    | `/api/v1/users/:userId`                                              | Public profile; requires authentication and hides blocked users.            |
+| PATCH  | `/api/v1/users/me/profile`                                           | Update the caller's display name, bio, location, and website URL.           |
+| POST   | `/api/v1/friends/requests`                                           | Send a friend request.                                                      |
+| GET    | `/api/v1/friends/requests/received`                                  | Paginated pending requests received by the caller.                          |
+| GET    | `/api/v1/friends/requests/sent`                                      | Paginated pending requests sent by the caller.                              |
+| POST   | `/api/v1/friends/requests/:requestId/accept`                         | Accept a pending request as its recipient.                                  |
+| POST   | `/api/v1/friends/requests/:requestId/decline`                        | Decline a pending request as its recipient.                                 |
+| DELETE | `/api/v1/friends/requests/:requestId/cancel`                         | Cancel the caller's own pending request (204).                              |
+| GET    | `/api/v1/friends`                                                    | Paginated friend list for the caller.                                       |
+| DELETE | `/api/v1/friends/:userId`                                            | Remove a friendship.                                                        |
+| GET    | `/api/v1/friends/:userId/status`                                     | Friendship and pending-request state with another user.                     |
+| GET    | `/api/v1/conversations`                                              | Paginated conversations for the caller with unread counts.                  |
+| POST   | `/api/v1/conversations/direct`                                       | Start or reopen a direct conversation with a friend.                        |
+| POST   | `/api/v1/conversations/communities/:communityId`                     | Open or create the shared conversation of an active community membership.   |
+| GET    | `/api/v1/conversations/:conversationId`                              | Conversation detail, participants, last message, and unread count.          |
+| GET    | `/api/v1/conversations/:conversationId/participants`                 | Participant list with each member's last read time.                         |
+| GET    | `/api/v1/conversations/:conversationId/messages`                     | Paginated message history, newest first.                                    |
+| POST   | `/api/v1/conversations/:conversationId/messages`                     | Send a message idempotently with a `clientMessageId`.                       |
+| POST   | `/api/v1/conversations/:conversationId/read`                         | Advance the caller's read cursor and write read receipts.                   |
+| GET    | `/api/v1/challenges`                                                 | Paginated daily challenges for a date; today's selection is created lazily. |
+| POST   | `/api/v1/challenges/daily-challenges`                                | Generate the shared selection for a date idempotently.                      |
+| POST   | `/api/v1/challenges/daily-challenges/:dailyChallengeId/complete`     | Complete a challenge once and award points and streak.                      |
+| POST   | `/api/v1/challenges/daily-challenges/:dailyChallengeId/revoke`       | Revoke the caller's completion and recompute rewards.                       |
+| GET    | `/api/v1/challenges/me/gamification`                                 | Points, streak, badges, and recent completions for the caller.              |
+| GET    | `/api/v1/challenges/me/completions`                                  | Paginated completion history for the caller.                                |
+| POST   | `/api/v1/communities`                                                | Create a community; the creator becomes `OWNER` in one transaction.         |
+| GET    | `/api/v1/communities`                                                | Paginated discovery; optional `search`, `page`, `limit`.                    |
+| GET    | `/api/v1/communities/:communityId`                                   | Community detail with the viewer's role and status.                         |
+| POST   | `/api/v1/communities/:communityId/join`                              | Join immediately as the owner's friend, or request owner approval.          |
+| GET    | `/api/v1/communities/:communityId/join-requests`                     | Pending join requests (owner only).                                         |
+| POST   | `/api/v1/communities/:communityId/join-requests/:userId/approve`     | Approve a join request and activate the member (owner only).                |
+| POST   | `/api/v1/communities/:communityId/join-requests/:userId/reject`      | Reject a join request and remove it (owner only).                           |
+| POST   | `/api/v1/communities/:communityId/invitations`                       | Invite one of the caller's friends (owner/admin only).                      |
+| GET    | `/api/v1/communities/:communityId/invitations`                       | Paginated pending invitations sent for a community (owner/admin only).      |
+| GET    | `/api/v1/communities/invitations/received`                           | Paginated pending invitations for the caller.                               |
+| POST   | `/api/v1/communities/invitations/:invitationId/accept`               | Accept an invitation and join as an `ACTIVE` member.                        |
+| POST   | `/api/v1/communities/invitations/:invitationId/decline`              | Decline an invitation as its invitee.                                       |
+| DELETE | `/api/v1/communities/invitations/:invitationId`                      | Cancel the caller's pending invitation (204).                               |
+| GET    | `/api/v1/communities/:communityId/members`                           | Paginated member list with roles and statuses.                              |
+| PATCH  | `/api/v1/communities/:communityId/members/:userId/role`              | Change a member role (owner/admin only).                                    |
+| PATCH  | `/api/v1/communities/:communityId/members/:userId/status`            | Ban or unban a member (owner/admin only).                                   |
+| POST   | `/api/v1/communities/:communityId/posts`                             | Create a post; `PENDING` when the community requires approval.              |
+| GET    | `/api/v1/communities/:communityId/posts`                             | Paginated published posts.                                                  |
+| GET    | `/api/v1/communities/:communityId/posts/pending`                     | Pending approval queue for moderators.                                      |
+| GET    | `/api/v1/communities/:communityId/posts/:postId`                     | Post detail; pending/rejected visible to author and moderators.             |
+| PATCH  | `/api/v1/communities/:communityId/posts/:postId`                     | Edit an owned post.                                                         |
+| DELETE | `/api/v1/communities/:communityId/posts/:postId`                     | Soft-delete an owned post, or moderator removal.                            |
+| POST   | `/api/v1/communities/:communityId/posts/:postId/approve`             | Approve a pending post (moderators).                                        |
+| POST   | `/api/v1/communities/:communityId/posts/:postId/reject`              | Reject a pending post with an optional reason.                              |
+| POST   | `/api/v1/communities/:communityId/posts/:postId/vote`                | Create or replace the caller's vote (active members).                       |
+| DELETE | `/api/v1/communities/:communityId/posts/:postId/vote`                | Remove the caller's vote.                                                   |
+| GET    | `/api/v1/communities/:communityId/posts/:postId/comments`            | Paginated comments for a published post.                                    |
+| POST   | `/api/v1/communities/:communityId/posts/:postId/comments`            | Comment or reply as an active member.                                       |
+| PATCH  | `/api/v1/communities/:communityId/posts/:postId/comments/:commentId` | Edit an owned comment.                                                      |
+| DELETE | `/api/v1/communities/:communityId/posts/:postId/comments/:commentId` | Soft-delete an owned comment.                                               |
+| GET    | `/api/v1/articles`                                                   | Paginated persisted feed; `category` (slug), `search`, `page`, `limit`.     |
+| GET    | `/api/v1/articles/categories`                                        | Article categories ordered by name.                                         |
+| GET    | `/api/v1/articles/bookmarks`                                         | The caller's server-backed bookmarks; requires authentication.              |
+| GET    | `/api/v1/articles/:id`                                               | Published article detail with categories, tags, source, and viewer state.   |
+| GET    | `/api/v1/articles/:id/comments`                                      | Paginated comments for a published article.                                 |
+| POST   | `/api/v1/articles/:id/comments`                                      | Create a comment or reply; requires authentication.                         |
+| PATCH  | `/api/v1/articles/:id/comments/:commentId`                           | Edit an owned comment.                                                      |
+| DELETE | `/api/v1/articles/:id/comments/:commentId`                           | Soft-delete an owned comment.                                               |
+| PUT    | `/api/v1/articles/:id/vote`                                          | Create or replace the caller's vote (`UPVOTE`/`DOWNVOTE`).                  |
+| DELETE | `/api/v1/articles/:id/vote`                                          | Remove the caller's vote.                                                   |
+| PUT    | `/api/v1/articles/:id/bookmark`                                      | Add a bookmark idempotently.                                                |
+| DELETE | `/api/v1/articles/:id/bookmark`                                      | Remove a bookmark idempotently.                                             |
+| POST   | `/api/v1/articles/submissions`                                       | Submit an external article URL for review.                                  |
+| GET    | `/api/v1/articles/submissions/mine`                                  | Paginated submissions created by the caller.                                |
 
 Responses: `{ "success": true, "data": ... }` and `{ "success": false, "error": { "code", "message", "details" } }`.
 
@@ -256,12 +266,24 @@ Messaging behavior is covered by `backend/tests/messaging.test.ts` (12 tests), i
 
 Accepting a request updates the request status and inserts the friendship in one Prisma transaction, and send, accept, decline, cancel, and remove share the `FRIEND_WRITE_RATE_LIMIT_*` in-process limiter. Remaining gap: the single-pending-request invariant is service-enforced and has no database unique constraint of its own, because a constraint on `(sender_id, receiver_id)` cannot cover both directions of an unordered pair.
 
+## Daily challenges and gamification
+
+Phase 7 is complete. It adds `challenge_categories`, `challenge_templates`, `daily_challenges`, `user_challenge_completions`, `challenge_proofs`, `user_points`, `point_transactions`, `badges`, `user_badges`, and `user_streaks`.
+
+- `GET /challenges` returns a paginated list for a UTC date (today by default). When today has no rows, the first read creates the shared selection; generation is stable per date and picks a date-seeded subset when more than five active templates exist. Concurrent generation conflicts are absorbed so retries return the already-created rows through the next read.
+- Completion validates the challenge, writes the completion and optional proof, creates a `CHALLENGE_COMPLETED` transaction with the deterministic key `challenge:<userId>:<dailyChallengeId>`, increments the point balance, and updates the streak in one transaction. Sequential and concurrent duplicates return the stored completion with `alreadyCompleted: true` and no extra points.
+- Revocation marks the completion `REVOKED`, deletes its reward transaction, recomputes the point total from the remaining transactions, and recomputes the streak. Totals cannot go negative.
+- `GET /challenges/me/gamification` returns points, current and longest streak, earned badges, and recent completions; `GET /challenges/me/completions` paginates the full history.
+- Proof links accept absolute HTTP/HTTPS URLs only. Challenge writes share the `CHALLENGE_WRITE_RATE_LIMIT_*` in-process limiter.
+
+The daily selection is generated lazily rather than by a scheduler, generation is not yet restricted to an admin role, and no badge award rule engine exists; those are documented Phase 7 limitations. Badge rows already present in `user_badges` are returned. Challenge behavior is covered by `backend/tests/challenges.test.ts` (19 tests).
+
 ## Scripts
 
 - `npm run dev` — tsx watch mode
 - `npm run build` — compile to `dist/`
 - `npm start` — run compiled output
-- `npm run typecheck` — TypeScript check
+- `npm run typecheck` — TypeScript check for `src`, tests, `prisma/seed.ts`, and the Vitest config
 - `npm test` — run the Vitest integration suite
 - `npm run test:watch` — watch mode for tests
 - `npm run prisma:generate` — regenerate Prisma Client
@@ -273,8 +295,8 @@ Accepting a request updates the request status and inserts the friendship in one
 
 Tests run against a separate database named `econews_test`, derived from `DATABASE_URL`. Set `TEST_DATABASE_URL` to override it. The global setup creates the database if needed and applies all migrations with `prisma migrate deploy`; each test clears every migrated table in foreign-key-safe order.
 
-Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, canonical-URL uniqueness, vote uniqueness and replacement, bookmark idempotency and ownership isolation, comment pagination/replies/ownership, submission URL normalization, duplication, and invalid-URL rejection, and profile/friendship behavior: public-profile field privacy, block-hidden profiles, profile updates and empty payloads, self/duplicate/reverse-direction requests, decline and cancel reopening a pair, receiver/sender ownership, friendship creation and listing from both sides, removal, friendship status, community owner insertion, slug conflicts, join and ban rules, sent-invitation listing and owner/admin authorization, approval and rejection logging, moderation authorization, vote replacement, community comment replies, edits, and ownership, source-link validation, moderator auto-publish, and self-approval refusal. Messaging coverage adds direct-conversation friendship rules, sorted direct keys, community conversation reuse and ban enforcement, non-participant read/write refusal, duplicate `clientMessageId` replay, read receipts and unread counts, unauthenticated socket rejection, socket delivery after persistence, and typing/read broadcasts.
+Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, canonical-URL uniqueness, vote uniqueness and replacement, bookmark idempotency and ownership isolation, comment pagination/replies/ownership, submission URL normalization, duplication, and invalid-URL rejection, and profile/friendship behavior: public-profile field privacy, block-hidden profiles, profile updates and empty payloads, self/duplicate/reverse-direction requests, decline and cancel reopening a pair, receiver/sender ownership, friendship creation and listing from both sides, removal, friendship status, community owner insertion, slug conflicts, join and ban rules, sent-invitation listing and owner/admin authorization, approval and rejection logging, moderation authorization, vote replacement, community comment replies, edits, and ownership, source-link validation, moderator auto-publish, and self-approval refusal. Messaging coverage adds direct-conversation friendship rules, sorted direct keys, community conversation reuse and ban enforcement, non-participant read/write refusal, duplicate `clientMessageId` replay, read receipts and unread counts, unauthenticated socket rejection, socket delivery after persistence, and typing/read broadcasts. Challenge coverage adds authentication, lazy and repeated generation, completion and proof storage, duplicate and concurrent completion, revocation and derived totals, invalid dates, unknown identifiers, and HTTP(S)-only proof links.
 
 ## Status
 
-Phases 1-6 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, profiles/mutual friendships, communities/community posts, and messaging/realtime delivery. The six identity tables, seven news read-model tables, four interaction tables, two social tables, eight community tables, and five messaging tables are migrated. Auth/users, article, interaction, friend, community, and messaging endpoints are tested, category seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile, friend, community, and messaging flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance and community creation are transactional, friendship, community, and messaging writes are rate-limited, and the mobile screens have not been run on a device. PostgreSQL migration, shared rate limiting, email verification, password reset, submission approval tooling, ingestion, article-view recording, and push/email providers are deferred to later phases.
+Phases 1-7 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, profiles/mutual friendships, communities/community posts, messaging/realtime delivery, and daily challenges/gamification. The six identity tables, seven news read-model tables, four interaction tables, two social tables, eight community tables, five messaging tables, and ten challenge/gamification tables are migrated. Auth/users, article, interaction, friend, community, messaging, and challenge endpoints are tested, category and challenge-template seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile, friend, community, messaging, and challenge flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance, community creation, and challenge completion are transactional, friendship, community, messaging, and challenge writes are rate-limited, and the mobile screens have not been run on a device. PostgreSQL migration, shared rate limiting, email verification, password reset, submission approval tooling, ingestion, article-view recording, badge award rules, scheduled challenge generation, and push/email providers are deferred to later phases.

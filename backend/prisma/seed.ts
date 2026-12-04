@@ -143,8 +143,155 @@ async function seedDemoArticles(): Promise<void> {
   console.log(`Seeded ${DEMO_ARTICLES.length} demo articles.`);
 }
 
+interface SeedChallengeCategory {
+  name: string;
+  slug: string;
+  description: string;
+}
+
+interface SeedChallengeTemplate {
+  categorySlug: string;
+  title: string;
+  description: string;
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD';
+  pointsReward: number;
+}
+
+const CHALLENGE_CATEGORIES: SeedChallengeCategory[] = [
+  {
+    name: 'Climate Action',
+    slug: 'climate-action',
+    description: 'Reduce emissions and support climate solutions.',
+  },
+  {
+    name: 'Waste Reduction',
+    slug: 'waste-reduction',
+    description: 'Cut single-use waste and compost organic matter.',
+  },
+  {
+    name: 'Biodiversity',
+    slug: 'biodiversity',
+    description: 'Protect and restore wildlife and habitats.',
+  },
+  {
+    name: 'Sustainable Living',
+    slug: 'sustainable-living',
+    description: 'Everyday choices with a smaller footprint.',
+  },
+];
+
+const CHALLENGE_TEMPLATES: SeedChallengeTemplate[] = [
+  {
+    categorySlug: 'waste-reduction',
+    title: 'Carry a reusable water bottle',
+    description: 'Skip single-use plastic bottles for a full day.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+  },
+  {
+    categorySlug: 'waste-reduction',
+    title: 'Use a reusable shopping bag',
+    description: 'Bring your own bags when grocery shopping.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+  },
+  {
+    categorySlug: 'climate-action',
+    title: 'Eat one plant-based meal',
+    description: 'Prepare and enjoy a fully plant-based meal.',
+    difficulty: 'EASY',
+    pointsReward: 15,
+  },
+  {
+    categorySlug: 'climate-action',
+    title: 'Walk or bike instead of driving',
+    description: 'Choose active transport for a trip under 3 km.',
+    difficulty: 'MEDIUM',
+    pointsReward: 20,
+  },
+  {
+    categorySlug: 'biodiversity',
+    title: 'Plant a native plant or tree',
+    description: 'Add a native plant to support local pollinators.',
+    difficulty: 'MEDIUM',
+    pointsReward: 25,
+  },
+  {
+    categorySlug: 'sustainable-living',
+    title: 'Air-dry your laundry',
+    description: 'Skip the dryer and hang clothes to dry.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+  },
+  {
+    categorySlug: 'climate-action',
+    title: 'Switch to LED lighting',
+    description: 'Replace an incandescent bulb with an LED.',
+    difficulty: 'MEDIUM',
+    pointsReward: 20,
+  },
+];
+
+async function seedChallenges(): Promise<void> {
+  for (const category of CHALLENGE_CATEGORIES) {
+    await prisma.challengeCategory.upsert({
+      where: { slug: category.slug },
+      update: {
+        name: category.name,
+        description: category.description,
+      },
+      create: category,
+    });
+  }
+
+  const categories = await prisma.challengeCategory.findMany({
+    select: { id: true, slug: true },
+  });
+  const categoryBySlug = new Map(categories.map((category) => [category.slug, category.id]));
+
+  for (const template of CHALLENGE_TEMPLATES) {
+    const categoryId = categoryBySlug.get(template.categorySlug);
+    if (!categoryId) {
+      throw new Error(`Unknown challenge category slug: ${template.categorySlug}`);
+    }
+
+    const existing = await prisma.challengeTemplate.findFirst({
+      where: { title: template.title },
+    });
+
+    if (existing) {
+      await prisma.challengeTemplate.update({
+        where: { id: existing.id },
+        data: {
+          categoryId,
+          description: template.description,
+          difficulty: template.difficulty,
+          pointsReward: template.pointsReward,
+          isActive: true,
+        },
+      });
+    } else {
+      await prisma.challengeTemplate.create({
+        data: {
+          categoryId,
+          title: template.title,
+          description: template.description,
+          difficulty: template.difficulty,
+          pointsReward: template.pointsReward,
+          isActive: true,
+        },
+      });
+    }
+  }
+
+  console.log(
+    `Seeded ${CHALLENGE_CATEGORIES.length} challenge categories and ${CHALLENGE_TEMPLATES.length} challenge templates.`,
+  );
+}
+
 async function main(): Promise<void> {
   await seedCategories();
+  await seedChallenges();
   await seedDemoArticles();
 
   const identity = readSeedIdentity();

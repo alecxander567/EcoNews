@@ -84,6 +84,7 @@ type PostRecord = Prisma.CommunityPostGetPayload<{
 
 const commentInclude = {
   user: { include: { profile: true } },
+  parent: { include: { user: { include: { profile: true } } } },
 } as const;
 
 type CommentRecord = Prisma.CommunityPostCommentGetPayload<{
@@ -92,6 +93,7 @@ type CommentRecord = Prisma.CommunityPostCommentGetPayload<{
 
 const invitationInclude = {
   inviter: { include: { profile: true } },
+  invitee: { include: { profile: true } },
   community: {
     include: {
       _count: { select: { members: { where: { status: 'ACTIVE' } } } },
@@ -111,6 +113,7 @@ function toInvitationDto(record: InvitationRecord): CommunityInvitationDto {
     createdAt: record.createdAt.toISOString(),
     respondedAt: record.respondedAt?.toISOString() ?? null,
     inviter: toMemberSummary(record.inviter),
+    invitee: toMemberSummary(record.invitee),
     community: {
       id: record.community.id,
       name: record.community.name,
@@ -185,6 +188,7 @@ function toCommentDto(record: CommentRecord): CommunityPostCommentDto {
     id: record.id,
     postId: record.postId,
     parentCommentId: record.parentCommentId,
+    parentAuthor: record.parent?.user ? toMemberSummary(record.parent.user) : null,
     content: record.content,
     createdAt: record.createdAt.toISOString(),
     author: record.user ? toMemberSummary(record.user) : null,
@@ -688,6 +692,16 @@ export const communitiesRepository = {
     return toCommentDto(record);
   },
 
+  async updateComment(commentId: string, content: string): Promise<CommunityPostCommentDto> {
+    const record = await prisma.communityPostComment.update({
+      where: { id: commentId },
+      data: { content },
+      include: commentInclude,
+    });
+
+    return toCommentDto(record);
+  },
+
   async softDeleteComment(commentId: string): Promise<void> {
     await prisma.communityPostComment.update({
       where: { id: commentId },
@@ -741,6 +755,30 @@ export const communitiesRepository = {
     return prisma.communityInvitation
       .findUnique({ where: { id: invitationId }, include: invitationInclude })
       .then((record) => (record ? toInvitationDto(record) : null));
+  },
+
+  async findInvitationPage(
+    communityId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginatedCommunityInvitations> {
+    const where = { communityId, status: 'PENDING' as CommunityInvitationStatus };
+
+    const [items, total] = await prisma.$transaction([
+      prisma.communityInvitation.findMany({
+        where,
+        include: invitationInclude,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.communityInvitation.count({ where }),
+    ]);
+
+    return {
+      items: items.map(toInvitationDto),
+      ...pageMeta(total, page, limit),
+    };
   },
 
   async findReceivedInvitations(

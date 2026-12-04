@@ -85,3 +85,9 @@ export const communityWriteRateLimiter = createRateLimiter({
   windowMs: env.COMMUNITY_WRITE_RATE_LIMIT_WINDOW_MS,
   max: env.COMMUNITY_WRITE_RATE_LIMIT_MAX,
 });
+
+/** Covers conversation creation, message sends, and read receipts. */
+export const messageWriteRateLimiter = createRateLimiter({
+  windowMs: env.MESSAGE_WRITE_RATE_LIMIT_WINDOW_MS,
+  max: env.MESSAGE_WRITE_RATE_LIMIT_MAX,
+});

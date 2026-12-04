@@ -2,7 +2,7 @@
 
 > **Document status:** Initial architecture baseline (v1.0)
 >
-> **Last updated:** 2026-12-03
+> **Last updated:** 2026-12-04
 >
 > **Status:** Proposed; subject to implementation validation and product decisions.
 >
@@ -958,20 +958,20 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 ### 14.2 Current status
 
-| Phase | Area                                              | Status                                            |
-| ----- | ------------------------------------------------- | ------------------------------------------------- |
-| 0     | Initial scaffold                                  | Complete                                          |
-| 1     | Database foundation, identity, and authentication | Complete                                          |
-| 2     | Persistent article read model                     | Complete                                          |
-| 3     | Article interactions and submissions              | Complete                                          |
-| 4     | Profiles and mutual friendships                   | Complete                                          |
-| 5     | Communities and community posts                   | Semi completed — must be completed before Phase 6 |
-| 6     | Messaging and real-time delivery                  | Planned                                           |
-| 7     | Daily challenges and gamification                 | Planned                                           |
-| 8     | In-app and push notifications                     | Planned                                           |
-| 9     | News ingestion and URL previews                   | Planned                                           |
-| 10    | Reporting, moderation, and administration         | Planned                                           |
-| 11    | Release hardening                                 | Planned                                           |
+| Phase | Area                                              | Status   |
+| ----- | ------------------------------------------------- | -------- |
+| 0     | Initial scaffold                                  | Complete |
+| 1     | Database foundation, identity, and authentication | Complete |
+| 2     | Persistent article read model                     | Complete |
+| 3     | Article interactions and submissions              | Complete |
+| 4     | Profiles and mutual friendships                   | Complete |
+| 5     | Communities and community posts                   | Complete |
+| 6     | Messaging and real-time delivery                  | Complete |
+| 7     | Daily challenges and gamification                 | Planned  |
+| 8     | In-app and push notifications                     | Planned  |
+| 9     | News ingestion and URL previews                   | Planned  |
+| 10    | Reporting, moderation, and administration         | Planned  |
+| 11    | Release hardening                                 | Planned  |
 
 ### Phase 0 — Initial scaffold (complete)
 
@@ -1136,9 +1136,9 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 - Self-requests, duplicate pending requests, reverse-direction requests, acceptance atomicity, and block behavior are tested. Backend coverage in `backend/tests/friends.test.ts` passes (27 tests) and acceptance uses one transaction, including a concurrent-accept test; the mobile screens are verified by typecheck only because they have not been run on a device.
 
-### Phase 5 — Communities and community posts (semi completed — must be completed before Phase 6)
+### Phase 5 — Communities and community posts (complete)
 
-**Status:** Semi completed — must be completed before Phase 6 starts. The delivered slices and the remaining continuation work are listed below.
+**Status:** Complete. The delivered slices are listed below; notifications and attachment uploads remain deferred to their provider phases.
 
 **Goal:** Deliver public communities with membership, roles, posts, and configurable approval.
 
@@ -1161,39 +1161,42 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Migrations `20261203120000_phase_5_communities` and `20261203140000_phase_5_community_invitations` add the eight community tables. The Prisma models use the full `PENDING`/`PUBLISHED`/`REJECTED`/`REMOVED` post status, explicit relation names, and explicit foreign-key names so the model graph validates.
 - `communities` module with create, discover/search, detail, join, member list, member role change, ban/unban, and invitation endpoints (send, received list, accept, decline, cancel). Creation inserts the community and its `OWNER` membership in one transaction, and generated slugs receive a numeric suffix on collision.
 - Post endpoints: create, read, update, soft-delete, published feed, moderator pending queue, approve, and reject with an optional reason. `requires_post_approval` decides whether a new post starts `PUBLISHED` or `PENDING`.
-- Vote endpoints create, replace, and remove one vote per member; comment endpoints create, paginate, validate the parent post, and soft-delete for the owner only. Attachments are stored as metadata on post creation.
+- Vote endpoints create, replace, and remove one vote per member; comment endpoints create replies, paginate, validate the parent post, edit or soft-delete for the owner only, and return the parent author on replies. Attachments are stored as metadata on post creation.
 - Joining is immediate for the owner's friends and creates an `ACTIVE` membership; anyone else becomes `PENDING` and is hidden from the member list until the owner approves or rejects the request. A pending request is idempotent, and approval switches it to `ACTIVE` while rejection deletes it so the user can ask again.
 - Active membership is required for posting, voting, and commenting; `OWNER`/`ADMIN`/`MODERATOR` is required for the approval queue and moderator removals; role changes and bans are limited to owners/admins, and the owner is immutable. Pending and rejected posts are visible only to their author and to moderators.
 - Approvals, rejections, moderator removals, role changes, bans, and unbans write `community_moderation_logs`. Community writes share the in-process `COMMUNITY_WRITE_RATE_LIMIT_*` bucket.
 - Posts accept an optional `sourceUrl` that must be an absolute HTTP/HTTPS link; it is stored on `community_posts.source_url` and returned in every post DTO.
 - Only owners and admins invite, and only their own friends. Invitations are unique while pending, accepting claims the invitation and inserts the `ACTIVE` membership in one transaction, banned users cannot accept, and decline/cancel keep the invitation record with `DECLINED` or `CANCELLED`.
+- Owners and admins can list the pending invitations they sent for a community (with invitee details) so they can review and cancel unanswered invitations.
 - Only regular `MEMBER` posts wait for approval. `OWNER`, `ADMIN`, and `MODERATOR` posts publish immediately, and a moderator cannot approve or reject a post they authored (`SELF_MODERATION`).
 - The owner lists pending join requests and approves or rejects them; both decisions write `community_moderation_logs`, and other roles get `OWNER_ONLY`.
-- `backend/tests/communities.test.ts` adds 26 tests, and the full backend suite passes against a freshly migrated test database.
+- `backend/tests/communities.test.ts` adds 29 tests, including sent-invitation listing and cancellation visibility, comment replies, and comment-edit ownership, and the full backend suite passes against a freshly migrated test database.
 
 **Delivered (mobile):**
 
-- `features/communities` with types, service, and TanStack Query hooks for discovery, detail, membership, members, published posts, the pending queue, post creation, approval, rejection, and votes.
-- `CommunitiesScreen` searches communities with a debounced input, creates communities from an inline form, and lists received invitations with accept/decline actions; `CommunityDetailScreen` joins, lists published posts, votes, opens each post's source link, deletes posts as an author or moderator, and links to members, the composer, the invite screen, and the moderator queue.
-- `CommunityMembersScreen` lists roles and banned state, `CommunityPostComposerScreen` mirrors the article sharing form with an optional source-link field and reports the pending or published outcome, and `CommunityPendingPostsScreen` shows the source link and approves or confirms rejection.
+- `features/communities` with types, service, and TanStack Query hooks for discovery, detail, membership, members, published posts, the pending queue, post creation, approval, rejection, sent invitations, post detail, and the comment thread.
+- `CommunitiesScreen` searches communities with a debounced input, creates communities from an inline form, and lists received invitations with accept/decline actions; `CommunityDetailScreen` joins, lists published posts, votes, opens each post's source link, navigates to the post's comment thread, deletes posts as an author or moderator, and links to members, the composer, invite, sent invitations, and the moderator queue.
+- `CommunityPostScreen` opens a single post with its vote state and a paginated comment thread. Active members can long-press any comment to reply with the target author highlighted, and comment authors can edit or soft-delete their own comments; comment controls are hidden until a post is published.
+- `CommunityInvitationsScreen` lists the pending invitations an owner or admin sent, shows the invitee, and lets the inviter cancel an unanswered invitation after confirmation.
+- `CommunityMembersScreen` lists roles and banned state, `CommunityPostComposerScreen` mirrors the article sharing form with an optional source-link field and reports the pending or published outcome, and `CommunityPendingPostsScreen` shows the source link, approves, and rejects with an optional reason captured in a modal.
 - `CommunityInviteFriendsScreen` lists the viewer's friends who are not yet members and invites them one at a time, and `CommunityJoinRequestsScreen` gives the owner a pending join queue with approve and reject actions.
 - A pending join shows a waiting-for-owner banner and a "Request pending" row state instead of the join action.
-- The `communities`, `communities/[communityId]`, `members`, `new-post`, `pending`, `invite`, and `join-requests` routes are registered in the protected root stack and linked from the profile tab.
+- The `communities`, `communities/[communityId]`, `members`, `new-post`, `pending`, `invite`, `join-requests`, `invitations`, and `posts/[postId]` routes are registered in the protected root stack and linked from the profile tab and community detail screen.
 
-**Known Phase 5 gaps:**
+**Known Phase 5 limitations:**
 
-- Phase 5 must be continued: sent-invitation management and the cancel action have API support but no mobile screen, invitations do not create notifications, the moderator queue rejects without capturing a reason, there is no mobile comment thread screen, and attachment uploads remain unimplemented.
-- The mobile screens typecheck and export but have not been exercised on a device or emulator.
-- The moderator queue rejects without capturing a reason, although the API accepts an optional one.
-- The composer sends text only; attachment metadata is accepted by the API but no upload provider exists yet.
-- There is no mobile comment thread screen; comments are covered by the API and its tests.
+- The mobile screens typecheck and bundle but have not been exercised on a device or emulator.
+- Invitations do not create in-app or push notifications; that wiring belongs to Phase 8, where notification providers and inbox delivery are introduced.
+- The composer sends text only. Attachment metadata is accepted by the API, but no media storage provider exists yet, so file uploads remain deferred until Cloudinary or compatible object storage is integrated.
 
 **Exit criteria:**
 
 - Non-members, banned members, and unauthorized moderators are tested.
 - Approval flow, ownership checks, and transaction behavior are tested.
 
-### Phase 6 — Messaging and real-time delivery
+### Phase 6 — Messaging and real-time delivery (complete)
+
+**Status:** Complete. The delivered slices and known limitations are listed below.
 
 **Goal:** Add durable messaging first, then Socket.IO as the delivery mechanism.
 
@@ -1211,6 +1214,29 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 - Add conversation list, chat screen, attachment display, and read receipt indicators.
 - Reconnect, offline, loading, and retry states are explicit.
+
+**Delivered (backend):**
+
+- Migration `20261204090000_phase_6_messaging` adds `conversations`, `conversation_members`, `messages`, `message_attachments`, and `message_read_receipts`. The Phase 6 Prisma models were already in the schema; the client id column and its per-conversation/per-sender unique constraint make sends retry-safe.
+- `messages` module with create/list detail, participant lists, paginated history, idempotent sends, and read receipts. Direct conversations use a sorted participant key, require an existing friendship, and refuse block-hidden pairs. Community conversations are created transactionally with active members and reused; access is re-derived from live `community_members` state so pending and banned users are refused.
+- Non-participants receive `CONVERSATION_FORBIDDEN` on reads, sends, and read receipts. `last_read_at` is monotonic and each read writes one `message_read_receipts` row per message from another sender.
+- Socket.IO is attached to the same HTTP server with access-token handshake authentication. Handlers cover join/leave, send, typing, presence, and read events; every join and read is authorized against the database. A message is persisted before `message:created` is broadcast. Typing and presence are process-local, ephemeral delivery state.
+- Messaging writes share the `MESSAGE_WRITE_RATE_LIMIT_*` in-process limiter. `backend/tests/messaging.test.ts` adds 12 tests for REST and sockets, including delivery only after persistence, duplicate socket replay, unauthenticated connections, non-participant joins and refused sends receiving no broadcasts, typing, and receipts.
+
+**Delivered (mobile):**
+
+- `features/messaging` with DTOs, API service, TanStack Query hooks, and `useConversationChat`, which owns socket connection, typing, read marking, and a REST fallback that reuses the same client message id after a socket failure.
+- `ConversationsScreen` lists direct and community conversations with unread badges, pull-to-refresh, and a friend picker for starting direct chats. `ChatScreen` renders an inverted paginated message list, sender labels, attachment links, read/sent indicators for the newest own message, typing state, and explicit connecting/offline/reconnect banners.
+- `messages/index` and `messages/[conversationId]` routes are registered behind authentication; the profile screen links to messages and an active community member can open the community chat from its detail screen.
+
+**Known Phase 6 limitations:**
+
+- The mobile screens typecheck but have not been exercised on a device or emulator.
+- Group conversations are representable in the schema but have no creation endpoint or UI yet.
+- A community conversation's participant list starts with the active members at creation time and adds later members when they open the chat. Membership authorization itself is always live.
+- Message attachments are metadata-only. No media storage provider exists, so there is no upload flow; attachment links are displayed when a URL is supplied.
+- Presence and typing are instance-local, and Socket.IO would need the Redis adapter before running more than one API instance.
+- There is no conversation-level notification, message deletion, or edit endpoint; those belong to later phases (notifications in Phase 8, moderation in Phase 10).
 
 **Exit criteria:**
 

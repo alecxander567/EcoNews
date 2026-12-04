@@ -27,6 +27,7 @@ import type {
   CreateCommunityInput,
   CreateCommunityPostInput,
   RejectCommunityPostInput,
+  UpdateCommunityCommentInput,
   UpdateCommunityPostInput,
   UpdateMemberRoleInput,
   UpdateMemberStatusInput,
@@ -647,6 +648,29 @@ export const communitiesService = {
     );
   },
 
+  async updateComment(
+    communityId: string,
+    userId: string,
+    postId: string,
+    commentId: string,
+    input: UpdateCommunityCommentInput,
+  ): Promise<CommunityPostCommentDto> {
+    await ensureCommunity(communityId, userId);
+    await getPublishedPost(communityId, postId);
+
+    const comment = await communitiesRepository.findComment(commentId);
+
+    if (!comment || comment.deletedAt || comment.postId !== postId) {
+      throw notFound('Comment not found.', 'COMMENT_NOT_FOUND');
+    }
+
+    if (comment.userId !== userId) {
+      throw forbidden('You can only edit your own comments.', 'COMMENT_FORBIDDEN');
+    }
+
+    return communitiesRepository.updateComment(commentId, input.content);
+  },
+
   async deleteComment(
     communityId: string,
     userId: string,
@@ -721,6 +745,16 @@ export const communitiesService = {
     limit: number,
   ): Promise<PaginatedCommunityInvitations> {
     return communitiesRepository.findReceivedInvitations(userId, page, limit);
+  },
+
+  async listCommunityInvitations(
+    communityId: string,
+    viewerId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginatedCommunityInvitations> {
+    await requireAdministrator(communityId, viewerId);
+    return communitiesRepository.findInvitationPage(communityId, page, limit);
   },
 
   async acceptInvitation(invitationId: string, userId: string): Promise<CommunityDto> {

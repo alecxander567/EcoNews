@@ -92,6 +92,7 @@ export interface CommunityInvitationDto {
   createdAt: string;
   respondedAt: string | null;
   inviter: CommunityMemberSummary;
+  invitee: CommunityMemberSummary;
   community: CommunityInvitationCommunityDto;
 }
 
@@ -107,6 +108,7 @@ export interface CommunityPostCommentDto {
   id: string;
   postId: string;
   parentCommentId: string | null;
+  parentAuthor: CommunityMemberSummary | null;
   content: string;
   createdAt: string;
   author: CommunityMemberSummary | null;

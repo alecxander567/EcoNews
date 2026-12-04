@@ -195,6 +195,25 @@ export function ProfileScreen() {
 
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Open your messages"
+            onPress={() => router.push("/messages")}
+            style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+          >
+            <Ionicons
+              name="chatbubbles-outline"
+              size={18}
+              color={colors.textMuted}
+            />
+            <Text style={styles.navLabel}>Messages</Text>
+            <Ionicons
+              name="chevron-forward-outline"
+              size={16}
+              color={colors.textMuted}
+            />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Open your friends"
             onPress={() => router.push("/friends")}
             style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}

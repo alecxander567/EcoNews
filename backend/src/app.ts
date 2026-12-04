@@ -8,6 +8,7 @@ import { authRouter } from './modules/auth/auth.routes';
 import { usersRouter } from './modules/users/users.routes';
 import { friendsRouter } from './modules/friends/friends.routes';
 import { communitiesRouter } from './modules/communities/communities.routes';
+import { messagesRouter } from './modules/messages/messages.routes';
 import { errorMiddleware } from './shared/middleware/error.middleware';
 import { notFoundMiddleware } from './shared/middleware/not-found.middleware';
 
@@ -25,6 +26,7 @@ export function createApp() {
   app.use(`${env.API_PREFIX}/users`, usersRouter);
   app.use(`${env.API_PREFIX}/friends`, friendsRouter);
   app.use(`${env.API_PREFIX}/communities`, communitiesRouter);
+  app.use(`${env.API_PREFIX}/conversations`, messagesRouter);
 
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);

@@ -112,6 +112,42 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="communities/[communityId]/invitations"
+          options={{
+            headerShown: true,
+            title: "Invitations",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="communities/[communityId]/posts/[postId]"
+          options={{
+            headerShown: true,
+            title: "Post",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="messages/index"
+          options={{
+            headerShown: true,
+            title: "Messages",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="messages/[conversationId]"
+          options={{
+            headerShown: true,
+            title: "Chat",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
           name="friends"
           options={{
             headerShown: true,

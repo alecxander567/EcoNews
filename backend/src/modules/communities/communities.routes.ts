@@ -22,6 +22,7 @@ import {
   listCommunityMembers,
   listJoinRequests,
   listReceivedInvitations,
+  listCommunityInvitations,
   listCommunityPostComments,
   listCommunityPosts,
   listPendingCommunityPosts,
@@ -29,6 +30,7 @@ import {
   rejectJoinRequest,
   removeCommunityPostVote,
   updateCommunityPost,
+  updateCommunityPostComment,
   updateMemberRole,
   updateMemberStatus,
   voteOnCommunityPost,
@@ -46,6 +48,7 @@ import {
   createCommunitySchema,
   inviteToCommunitySchema,
   rejectCommunityPostSchema,
+  updateCommunityCommentSchema,
   updateCommunityPostSchema,
   updateMemberRoleSchema,
   updateMemberStatusSchema,
@@ -108,6 +111,14 @@ communitiesRouter.post(
   validate(communityIdParamsSchema, 'params', 'params'),
   validate(inviteToCommunitySchema, 'body', 'body'),
   inviteToCommunity,
+);
+
+communitiesRouter.get(
+  '/:communityId/invitations',
+  authenticate,
+  validate(communityIdParamsSchema, 'params', 'params'),
+  validate(paginationQuerySchema, 'query', 'query'),
+  listCommunityInvitations,
 );
 
 communitiesRouter.get(
@@ -273,6 +284,15 @@ communitiesRouter.post(
   validate(communityPostParamsSchema, 'params', 'params'),
   validate(createCommunityCommentSchema, 'body', 'body'),
   createCommunityPostComment,
+);
+
+communitiesRouter.patch(
+  '/:communityId/posts/:postId/comments/:commentId',
+  authenticate,
+  communityWriteRateLimiter,
+  validate(communityCommentParamsSchema, 'params', 'params'),
+  validate(updateCommunityCommentSchema, 'body', 'body'),
+  updateCommunityPostComment,
 );
 
 communitiesRouter.delete(

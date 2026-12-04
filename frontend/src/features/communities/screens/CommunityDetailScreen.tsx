@@ -14,6 +14,7 @@ import {
 import { Screen } from "../../../components/ui/Screen";
 import { colors, radius, spacing } from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
+import { useOpenCommunityConversation } from "../../messaging/hooks/useMessaging";
 import {
   useCommunity,
   useCommunityPosts,
@@ -155,14 +156,28 @@ function PostRow({
           <Text style={styles.voteCount}>{post.stats.downvotes}</Text>
         </Pressable>
 
-        <View style={styles.commentCount}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open the discussion, ${post.stats.commentCount} comments`}
+          onPress={() =>
+            router.push({
+              pathname: "/communities/[communityId]/posts/[postId]",
+              params: { communityId: post.communityId, postId: post.id },
+            })
+          }
+          style={({ pressed }) => [
+            styles.commentCount,
+            pressed && styles.pressed,
+          ]}
+        >
           <Ionicons
             name="chatbubble-outline"
             size={15}
-            color={colors.textMuted}
+            color={colors.primary}
           />
           <Text style={styles.commentCountText}>{post.stats.commentCount}</Text>
-        </View>
+          <Text style={styles.commentCountLabel}>Comments</Text>
+        </Pressable>
 
         {canDelete ? (
           <Pressable
@@ -198,6 +213,7 @@ export function CommunityDetailScreen() {
   const community = useCommunity(communityId);
   const posts = useCommunityPosts(communityId);
   const join = useJoinCommunity(communityId);
+  const openChat = useOpenCommunityConversation();
   const { data: user } = useCurrentUser();
 
   if (community.isPending && !community.data) {
@@ -363,6 +379,46 @@ export function CommunityDetailScreen() {
               {isMember ? (
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel="Open the community chat"
+                  accessibilityState={{
+                    busy: openChat.isPending,
+                    disabled: openChat.isPending,
+                  }}
+                  disabled={openChat.isPending}
+                  onPress={() =>
+                    openChat.mutate(
+                      { communityId: data.id },
+                      {
+                        onSuccess: (conversation) =>
+                          router.push({
+                            pathname: "/messages/[conversationId]",
+                            params: { conversationId: conversation.id },
+                          }),
+                      },
+                    )
+                  }
+                  style={({ pressed }) => [
+                    styles.navButton,
+                    openChat.isPending && styles.disabled,
+                    pressed && !openChat.isPending && styles.pressed,
+                  ]}
+                >
+                  {openChat.isPending ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <Ionicons
+                      name="chatbubbles-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                  )}
+                  <Text style={styles.navLabel}>Community chat</Text>
+                </Pressable>
+              ) : null}
+
+              {isMember ? (
+                <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel="Write a community post"
                   onPress={() =>
                     router.push({
@@ -405,6 +461,30 @@ export function CommunityDetailScreen() {
                     color={colors.primary}
                   />
                   <Text style={styles.navLabel}>Invite</Text>
+                </Pressable>
+              ) : null}
+
+              {role === "OWNER" || role === "ADMIN" ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Manage pending community invitations"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/communities/[communityId]/invitations",
+                      params: { communityId: data.id },
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.navButton,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Ionicons
+                    name="mail-outline"
+                    size={18}
+                    color={colors.primary}
+                  />
+                  <Text style={styles.navLabel}>Invitations</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -637,20 +717,24 @@ const styles = StyleSheet.create({
   },
   navRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
   },
   navButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: "47%",
     minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.primary,
   },
   navLabel: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: "700",
     color: colors.primary,
@@ -761,9 +845,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
+    minHeight: 36,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   commentCountText: {
     fontSize: 13,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  commentCountLabel: {
+    fontSize: 12,
     color: colors.textMuted,
   },
   deleteButton: {

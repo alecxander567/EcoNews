@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { communitiesService } from "../services/communities.service";
 import type {
@@ -6,6 +11,7 @@ import type {
   CommunityInvitation,
   CommunityMember,
   CommunityPost,
+  CommunityPostComment,
   CommunityPostStats,
   CommunityVote,
   CreateCommunityInput,
@@ -19,9 +25,15 @@ const membersKey = (communityId: string) =>
   ["communities", communityId, "members"] as const;
 const postsKey = (communityId: string) =>
   ["communities", communityId, "posts"] as const;
+const postKey = (communityId: string, postId: string) =>
+  ["communities", communityId, "posts", postId] as const;
+const postCommentsKey = (communityId: string, postId: string) =>
+  ["communities", communityId, "posts", postId, "comments"] as const;
 const pendingKey = (communityId: string) =>
   ["communities", communityId, "pending"] as const;
 const invitationsReceivedKey = ["community-invitations", "received"] as const;
+const communityInvitationsKey = (communityId: string) =>
+  ["communities", communityId, "invitations"] as const;
 const joinRequestsKey = (communityId: string) =>
   ["communities", communityId, "join-requests"] as const;
 
@@ -67,6 +79,49 @@ export function useCommunityPosts(communityId: string | null) {
       communitiesService.listPosts(communityId!, { page: 1, limit: 25 }),
     enabled: !!communityId,
   });
+}
+
+/** Loads one post, including pending/rejected detail for its author or moderators. */
+export function useCommunityPost(
+  communityId: string | null,
+  postId: string | null,
+) {
+  return useQuery({
+    queryKey: postKey(communityId ?? "", postId ?? ""),
+    queryFn: () => communitiesService.getPost(communityId!, postId!),
+    enabled: !!communityId && !!postId,
+  });
+}
+
+/** Loads the paginated comment thread for one post. */
+export function useCommunityPostComments(
+  communityId: string | null,
+  postId: string | null,
+  limit = 20,
+  enabled = true,
+) {
+  const query = useInfiniteQuery({
+    queryKey: [...postCommentsKey(communityId ?? "", postId ?? ""), limit],
+    queryFn: ({ pageParam, signal }) =>
+      communitiesService.listPostComments(
+        communityId!,
+        postId!,
+        { page: pageParam, limit },
+        signal,
+      ),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
+    enabled: !!communityId && !!postId && enabled,
+  });
+
+  const comments = query.data?.pages.flatMap((page) => page.items) ?? [];
+
+  return {
+    ...query,
+    comments,
+    total: query.data?.pages[0]?.total ?? 0,
+  };
 }
 
 /** Loads the pending approval queue for moderators only. */
@@ -204,6 +259,38 @@ export function useReceivedCommunityInvitations() {
   });
 }
 
+/** Lists the pending invitations an owner or admin sent for one community. */
+export function useCommunityInvitations(communityId: string | null) {
+  return useQuery({
+    queryKey: communityInvitationsKey(communityId ?? ""),
+    queryFn: () =>
+      communitiesService.listCommunityInvitations(communityId!, {
+        page: 1,
+        limit: 50,
+      }),
+    enabled: !!communityId,
+  });
+}
+
+/** Cancels a pending invitation as its inviter. */
+export function useCancelCommunityInvitation(communityId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, { invitationId: string }>({
+    mutationFn: ({ invitationId }) =>
+      communitiesService.cancelInvitation(invitationId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: communityInvitationsKey(communityId),
+      });
+      void queryClient.invalidateQueries({ queryKey: membersKey(communityId) });
+      void queryClient.invalidateQueries({
+        queryKey: communityKey(communityId),
+      });
+    },
+  });
+}
+
 /** Invites one of the authenticated user's friends to a community. */
 export function useInviteToCommunity(communityId: string) {
   const queryClient = useQueryClient();
@@ -214,6 +301,9 @@ export function useInviteToCommunity(communityId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: invitationsReceivedKey,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: communityInvitationsKey(communityId),
       });
     },
   });
@@ -276,6 +366,80 @@ export function useVoteCommunityPost(communityId: string) {
   >({
     mutationFn: ({ postId, vote }) =>
       communitiesService.vote(communityId, postId, vote),
-    onSuccess: () => invalidatePosts(queryClient, communityId),
+    onSuccess: (_stats, variables) => {
+      invalidatePosts(queryClient, communityId);
+      void queryClient.invalidateQueries({
+        queryKey: postKey(communityId, variables.postId),
+      });
+    },
+  });
+}
+
+function invalidatePostComments(
+  queryClient: ReturnType<typeof useQueryClient>,
+  communityId: string,
+  postId: string,
+) {
+  void queryClient.invalidateQueries({
+    queryKey: postCommentsKey(communityId, postId),
+  });
+  void queryClient.invalidateQueries({
+    queryKey: postKey(communityId, postId),
+  });
+  void queryClient.invalidateQueries({ queryKey: postsKey(communityId) });
+}
+
+/** Adds a comment or reply as an active community member. */
+export function useCreateCommunityPostComment(
+  communityId: string,
+  postId: string,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    CommunityPostComment,
+    Error,
+    { content: string; parentCommentId?: string }
+  >({
+    mutationFn: (input) =>
+      communitiesService.createPostComment(communityId, postId, input),
+    onSuccess: () => invalidatePostComments(queryClient, communityId, postId),
+  });
+}
+
+/** Soft-deletes the viewer's own comment. */
+export function useDeleteCommunityPostComment(
+  communityId: string,
+  postId: string,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, { commentId: string }>({
+    mutationFn: ({ commentId }) =>
+      communitiesService.deletePostComment(communityId, postId, commentId),
+    onSuccess: () => invalidatePostComments(queryClient, communityId, postId),
+  });
+}
+
+/** Edits the viewer's own comment. */
+export function useUpdateCommunityPostComment(
+  communityId: string,
+  postId: string,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    CommunityPostComment,
+    Error,
+    { commentId: string; content: string }
+  >({
+    mutationFn: ({ commentId, content }) =>
+      communitiesService.updatePostComment(
+        communityId,
+        postId,
+        commentId,
+        content,
+      ),
+    onSuccess: () => invalidatePostComments(queryClient, communityId, postId),
   });
 }

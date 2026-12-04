@@ -9,9 +9,10 @@ src/
   app.ts                     # Express app factory
   server.ts                  # Process entrypoint and graceful shutdown
   config/                    # Validated environment variables
-  infrastructure/
+      infrastructure/
     database/                # Prisma client and connectivity check
     logging/                 # Structured logger
+  sockets/                   # Authenticated Socket.IO gateway and event contracts
   shared/
     errors/                  # Shared HTTP error type
     middleware/              # Validation, rate limiting, 404, error handling
@@ -22,6 +23,7 @@ src/
     auth/                    # signup, login, refresh rotation, logout
     friends/                 # friend requests, friendships, block-aware lookups
     health/                  # Health check, including database status
+    messages/                # conversations, message history, read receipts
     users/                   # current user, public profiles, profile updates
 prisma/
   schema.prisma              # Implementation source of truth
@@ -34,9 +36,10 @@ tests/
   article-interactions.test.ts # Phase 3 interaction and submission tests
   friends.test.ts            # Phase 4 profile and friendship tests
   communities.test.ts        # Phase 5 community, post, and moderation tests
+  messaging.test.ts          # Phase 6 REST and Socket.IO messaging tests
 ```
 
-Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Identity, articles, interactions, profiles/friendships, and communities are persisted; messaging and later domains remain deferred to later phases.
+Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Identity, articles, interactions, profiles/friendships, communities, and messaging are persisted; later domains remain deferred to later phases.
 
 ## Setup
 
@@ -73,6 +76,8 @@ npm run dev
 | `FRIEND_WRITE_RATE_LIMIT_MAX`             | `60`          | Maximum friend writes per window and client.                                            |
 | `COMMUNITY_WRITE_RATE_LIMIT_WINDOW_MS`    | `600000`      | Fixed-window size for community membership, post, vote, comment, and moderation writes. |
 | `COMMUNITY_WRITE_RATE_LIMIT_MAX`          | `120`         | Maximum community writes per window and client.                                         |
+| `MESSAGE_WRITE_RATE_LIMIT_WINDOW_MS`      | `60000`       | Fixed-window size for conversation, message, and read-receipt writes.                   |
+| `MESSAGE_WRITE_RATE_LIMIT_MAX`            | `120`         | Maximum messaging writes per window and client.                                         |
 | `SEED_ADMIN_EMAIL`                        | unset         | Optional local seed email. Seed is skipped when any seed value is missing.              |
 | `SEED_ADMIN_PASSWORD`                     | unset         | Local-only seed password, minimum 8 characters.                                         |
 | `SEED_ADMIN_USERNAME`                     | unset         | Local seed profile username.                                                            |
@@ -118,6 +123,14 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 | GET    | `/api/v1/friends`                                                    | Paginated friend list for the caller.                                     |
 | DELETE | `/api/v1/friends/:userId`                                            | Remove a friendship.                                                      |
 | GET    | `/api/v1/friends/:userId/status`                                     | Friendship and pending-request state with another user.                   |
+| GET    | `/api/v1/conversations`                                              | Paginated conversations for the caller with unread counts.                |
+| POST   | `/api/v1/conversations/direct`                                       | Start or reopen a direct conversation with a friend.                      |
+| POST   | `/api/v1/conversations/communities/:communityId`                     | Open or create the shared conversation of an active community membership. |
+| GET    | `/api/v1/conversations/:conversationId`                              | Conversation detail, participants, last message, and unread count.        |
+| GET    | `/api/v1/conversations/:conversationId/participants`                 | Participant list with each member's last read time.                       |
+| GET    | `/api/v1/conversations/:conversationId/messages`                     | Paginated message history, newest first.                                  |
+| POST   | `/api/v1/conversations/:conversationId/messages`                     | Send a message idempotently with a `clientMessageId`.                     |
+| POST   | `/api/v1/conversations/:conversationId/read`                         | Advance the caller's read cursor and write read receipts.                 |
 | POST   | `/api/v1/communities`                                                | Create a community; the creator becomes `OWNER` in one transaction.       |
 | GET    | `/api/v1/communities`                                                | Paginated discovery; optional `search`, `page`, `limit`.                  |
 | GET    | `/api/v1/communities/:communityId`                                   | Community detail with the viewer's role and status.                       |
@@ -126,6 +139,7 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 | POST   | `/api/v1/communities/:communityId/join-requests/:userId/approve`     | Approve a join request and activate the member (owner only).              |
 | POST   | `/api/v1/communities/:communityId/join-requests/:userId/reject`      | Reject a join request and remove it (owner only).                         |
 | POST   | `/api/v1/communities/:communityId/invitations`                       | Invite one of the caller's friends (owner/admin only).                    |
+| GET    | `/api/v1/communities/:communityId/invitations`                       | Paginated pending invitations sent for a community (owner/admin only).    |
 | GET    | `/api/v1/communities/invitations/received`                           | Paginated pending invitations for the caller.                             |
 | POST   | `/api/v1/communities/invitations/:invitationId/accept`               | Accept an invitation and join as an `ACTIVE` member.                      |
 | POST   | `/api/v1/communities/invitations/:invitationId/decline`              | Decline an invitation as its invitee.                                     |
@@ -144,7 +158,8 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 | POST   | `/api/v1/communities/:communityId/posts/:postId/vote`                | Create or replace the caller's vote (active members).                     |
 | DELETE | `/api/v1/communities/:communityId/posts/:postId/vote`                | Remove the caller's vote.                                                 |
 | GET    | `/api/v1/communities/:communityId/posts/:postId/comments`            | Paginated comments for a published post.                                  |
-| POST   | `/api/v1/communities/:communityId/posts/:postId/comments`            | Comment as an active member.                                              |
+| POST   | `/api/v1/communities/:communityId/posts/:postId/comments`            | Comment or reply as an active member.                                     |
+| PATCH  | `/api/v1/communities/:communityId/posts/:postId/comments/:commentId` | Edit an owned comment.                                                    |
 | DELETE | `/api/v1/communities/:communityId/posts/:postId/comments/:commentId` | Soft-delete an owned comment.                                             |
 | GET    | `/api/v1/articles`                                                   | Paginated persisted feed; `category` (slug), `search`, `page`, `limit`.   |
 | GET    | `/api/v1/articles/categories`                                        | Article categories ordered by name.                                       |
@@ -191,18 +206,48 @@ Phase 4 adds the social identity layer.
 
 ## Communities and community posts
 
-Phase 5 is semi completed and must be completed before Phase 6. It adds the eight community tables and their roles, invitations, posts, and moderation; the remaining gaps are tracked in `architecture.md`.
+Phase 5 is complete. It adds the eight community tables and their roles, invitations, posts, and moderation; notifications and attachment uploads remain deferred to their provider phases.
 
 - Community creation inserts the community and its `OWNER` membership in one transaction. Explicit slugs must be unique; generated slugs get a numeric suffix.
 - Joining creates an `ACTIVE` membership for the owner's friends and a `PENDING` request for everyone else; the owner approves or rejects pending requests from a dedicated queue, and `PENDING` members are excluded from the member list and writes. Duplicate active joins return `ALREADY_MEMBER`, and `BANNED` members get `MEMBERSHIP_BANNED` on join, posts, votes, and comments.
-- Posting, voting, and commenting require an `ACTIVE` membership. Only regular `MEMBER` posts wait for approval; `OWNER`, `ADMIN`, and `MODERATOR` posts publish immediately, and a moderator cannot approve or reject their own post (`SELF_MODERATION`).
+- Posting, voting, and commenting require an `ACTIVE` membership. Only regular `MEMBER` posts wait for approval; `OWNER`, `ADMIN`, and `MODERATOR` posts publish immediately, and a moderator cannot approve or reject their own post (`SELF_MODERATION`). Rejection accepts an optional reason of up to 500 characters.
 - Posts may include an optional `sourceUrl`, validated as an absolute HTTP/HTTPS link and returned in every post DTO.
-- Invitations are sent only by owners/admins to their own friends who are not already members. A pending invitation is unique per community and invitee; acceptance claims the invitation and inserts the `ACTIVE` membership in one transaction, banned users cannot accept, and decline/cancel keep the invitation with `DECLINED` or `CANCELLED`.
+- Invitations are sent only by owners/admins to their own friends who are not already members. A pending invitation is unique per community and invitee; acceptance claims the invitation and inserts the `ACTIVE` membership in one transaction, banned users cannot accept, and decline/cancel keep the invitation with `DECLINED` or `CANCELLED`. Owners and admins can list a community's unanswered invitations with invitee details before cancelling one.
 - Moderation requires an `ACTIVE` `OWNER`, `ADMIN`, or `MODERATOR`. Role changes and bans are limited to owners/admins, cannot target the owner, and record a moderation log. Approvals, rejections, and moderator post removals are logged too.
 - Pending and rejected posts are visible to their author and to moderators, and hidden from other members.
-- Members, posts, votes, comments, and the approval queue are paginated, and community writes share the `COMMUNITY_WRITE_RATE_LIMIT_*` in-process limiter.
+- Comments support replies through `parentCommentId`; each reply carries the parent author for context, and only the comment owner can edit or soft-delete it.
+- Members, posts, votes, comments, the sent-invitation list, and the approval queue are paginated, and community writes share the `COMMUNITY_WRITE_RATE_LIMIT_*` in-process limiter.
 
-Community behavior is covered by `backend/tests/communities.test.ts` (26 tests).
+Community behavior is covered by `backend/tests/communities.test.ts` (29 tests).
+
+## Messaging and real-time delivery
+
+Phase 6 adds `conversations`, `conversation_members`, `messages`, `message_attachments`, and `message_read_receipts`.
+
+- Direct conversations are keyed by the sorted participant pair, so either participant reopens the same conversation. Starting one requires an existing friendship and a clear block state (`NOT_FRIENDS`, `CONVERSATION_BLOCKED`).
+- A community conversation is created on first use inside a transaction with its active members, then reused. Access is always derived from live `community_members` state: pending members get `COMMUNITY_NOT_MEMBER` and banned members get `MEMBERSHIP_BANNED`, so a ban also removes chat access.
+- Non-participants cannot read a conversation, list its messages, send, or mark it read (`CONVERSATION_FORBIDDEN`).
+- Every send requires a `clientMessageId`. The unique `(conversation_id, sender_id, client_message_id)` constraint plus a pre-check make retries return the original message instead of creating a duplicate.
+- Read state advances `conversation_members.last_read_at` without moving backwards and writes one `message_read_receipts` row per message from another sender. Conversation DTOs expose the viewer's unread count and each participant's `lastReadAt` for receipt indicators.
+- Writes share the `MESSAGE_WRITE_RATE_LIMIT_*` in-process limiter.
+
+Socket.IO is attached to the same HTTP server in `src/server.ts` and authenticated with the same access token as REST (`handshake.auth.token`). Event contracts live in `src/sockets/messaging.events.ts`:
+
+| Direction        | Event                 | Behavior                                                        |
+| ---------------- | --------------------- | --------------------------------------------------------------- |
+| client -> server | `conversation:join`   | Re-checks database access, joins the room, broadcasts presence. |
+| client -> server | `conversation:leave`  | Leaves the room and updates presence.                           |
+| client -> server | `message:send`        | Persists first, then broadcasts `message:created`; idempotent.  |
+| client -> server | `conversation:typing` | Ephemeral, accepted only after an authorized join.              |
+| client -> server | `conversation:read`   | Persists read state, then broadcasts `conversation:read`.       |
+| server -> client | `message:created`     | The durable message DTO emitted after the database write.       |
+| server -> client | `typing:update`       | Typing state for a participant, never persisted.                |
+| server -> client | `presence:update`     | Online user ids in a conversation room; process-local.          |
+| server -> client | `conversation:read`   | The participant and read time after a persisted receipt.        |
+
+The socket gateway never trusts a client-supplied user id, conversation membership, or message content. Typing and presence are disposable delivery state; PostgreSQL remains the source of truth. Group conversations are representable in the schema but have no creation endpoint yet.
+
+Messaging behavior is covered by `backend/tests/messaging.test.ts` (12 tests), including sibling-socket delivery after persistence, idempotent socket replays, unauthenticated connections, non-participant joins, refused sends receiving no broadcasts, typing, and read receipts.
 
 - `user_friends` stores one sorted `(user_id_low, user_id_high)` row per friendship, so both participants read the same record; removal deletes that row.
 - Friend-request DTOs embed the sender and receiver public summaries (`userId`, `username`, `displayName`, `avatarUrl`), so clients do not need extra profile lookups.
@@ -228,8 +273,8 @@ Accepting a request updates the request status and inserts the friendship in one
 
 Tests run against a separate database named `econews_test`, derived from `DATABASE_URL`. Set `TEST_DATABASE_URL` to override it. The global setup creates the database if needed and applies all migrations with `prisma migrate deploy`; each test clears every migrated table in foreign-key-safe order.
 
-Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, canonical-URL uniqueness, vote uniqueness and replacement, bookmark idempotency and ownership isolation, comment pagination/replies/ownership, submission URL normalization, duplication, and invalid-URL rejection, and profile/friendship behavior: public-profile field privacy, block-hidden profiles, profile updates and empty payloads, self/duplicate/reverse-direction requests, decline and cancel reopening a pair, receiver/sender ownership, friendship creation and listing from both sides, removal, friendship status, community owner insertion, slug conflicts, join and ban rules, approval and rejection logging, moderation authorization, vote replacement, comment ownership, source-link validation, moderator auto-publish, and self-approval refusal.
+Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, canonical-URL uniqueness, vote uniqueness and replacement, bookmark idempotency and ownership isolation, comment pagination/replies/ownership, submission URL normalization, duplication, and invalid-URL rejection, and profile/friendship behavior: public-profile field privacy, block-hidden profiles, profile updates and empty payloads, self/duplicate/reverse-direction requests, decline and cancel reopening a pair, receiver/sender ownership, friendship creation and listing from both sides, removal, friendship status, community owner insertion, slug conflicts, join and ban rules, sent-invitation listing and owner/admin authorization, approval and rejection logging, moderation authorization, vote replacement, community comment replies, edits, and ownership, source-link validation, moderator auto-publish, and self-approval refusal. Messaging coverage adds direct-conversation friendship rules, sorted direct keys, community conversation reuse and ban enforcement, non-participant read/write refusal, duplicate `clientMessageId` replay, read receipts and unread counts, unauthenticated socket rejection, socket delivery after persistence, and typing/read broadcasts.
 
 ## Status
 
-Phases 1-5 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, profiles/mutual friendships, and communities/community posts. The six identity tables, seven news read-model tables, four interaction tables, two social tables, and seven community tables are migrated. Auth/users, article, interaction, friend, and community endpoints are tested, category seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile, friend, and community flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance and community creation are transactional, friendship and community writes are rate-limited, and the mobile screens have not been run on a device. PostgreSQL migration, shared rate limiting, email verification, password reset, submission approval tooling, ingestion, article-view recording, and push/email providers are deferred to later phases.
+Phases 1-6 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, profiles/mutual friendships, communities/community posts, and messaging/realtime delivery. The six identity tables, seven news read-model tables, four interaction tables, two social tables, eight community tables, and five messaging tables are migrated. Auth/users, article, interaction, friend, community, and messaging endpoints are tested, category seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile, friend, community, and messaging flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance and community creation are transactional, friendship, community, and messaging writes are rate-limited, and the mobile screens have not been run on a device. PostgreSQL migration, shared rate limiting, email verification, password reset, submission approval tooling, ingestion, article-view recording, and push/email providers are deferred to later phases.

@@ -16,6 +16,7 @@ import type {
   CreateCommunityInput,
   CreateCommunityPostInput,
   RejectCommunityPostInput,
+  UpdateCommunityCommentInput,
   UpdateCommunityPostInput,
   UpdateMemberRoleInput,
   UpdateMemberStatusInput,
@@ -211,6 +212,17 @@ export const createCommunityPostComment = asyncHandler(async (_req, res) => {
   sendSuccess(res, await communitiesService.createComment(communityId, userId, postId, input), 201);
 });
 
+export const updateCommunityPostComment = asyncHandler(async (_req, res) => {
+  const { communityId, postId, commentId } = params<CommunityCommentParamsInput>(res);
+  const userId = authenticatedUserId(res);
+  const input = body<UpdateCommunityCommentInput>(res);
+
+  sendSuccess(
+    res,
+    await communitiesService.updateComment(communityId, userId, postId, commentId, input),
+  );
+});
+
 export const deleteCommunityPostComment = asyncHandler(async (_req, res) => {
   const { communityId, postId, commentId } = params<CommunityCommentParamsInput>(res);
   const userId = authenticatedUserId(res);
@@ -236,6 +248,17 @@ export const listReceivedInvitations = asyncHandler(async (_req, res) => {
   const { page, limit } = query<{ page: number; limit: number }>(res);
 
   sendSuccess(res, await communitiesService.listReceivedInvitations(userId, page, limit));
+});
+
+export const listCommunityInvitations = asyncHandler(async (_req, res) => {
+  const { communityId } = params<CommunityIdParamsInput>(res);
+  const userId = authenticatedUserId(res);
+  const { page, limit } = query<{ page: number; limit: number }>(res);
+
+  sendSuccess(
+    res,
+    await communitiesService.listCommunityInvitations(communityId, userId, page, limit),
+  );
 });
 
 export const acceptCommunityInvitation = asyncHandler(async (_req, res) => {

@@ -97,6 +97,12 @@ export const createCommunityCommentSchema = z
   })
   .strict();
 
+export const updateCommunityCommentSchema = z
+  .object({
+    content: z.string().trim().min(1).max(2000),
+  })
+  .strict();
+
 export const updateMemberRoleSchema = z
   .object({
     role: z.enum(['ADMIN', 'MODERATOR', 'MEMBER']),
@@ -127,6 +133,7 @@ export type CreateCommunityPostInput = z.infer<typeof createCommunityPostSchema>
 export type UpdateCommunityPostInput = z.infer<typeof updateCommunityPostSchema>;
 export type CommunityPostVoteInput = z.infer<typeof communityPostVoteSchema>;
 export type CreateCommunityCommentInput = z.infer<typeof createCommunityCommentSchema>;
+export type UpdateCommunityCommentInput = z.infer<typeof updateCommunityCommentSchema>;
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 export type UpdateMemberStatusInput = z.infer<typeof updateMemberStatusSchema>;
 export type RejectCommunityPostInput = z.infer<typeof rejectCommunityPostSchema>;

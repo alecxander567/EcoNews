@@ -1,13 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Linking,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 
@@ -130,22 +132,33 @@ export function CommunityPendingPostsScreen() {
   const pending = useCommunityPendingPosts(communityId, true);
   const approve = useApproveCommunityPost(communityId);
   const reject = useRejectCommunityPost(communityId);
+  const [rejecting, setRejecting] = useState<CommunityPost | null>(null);
+  const [reason, setReason] = useState("");
 
   const posts = pending.data?.items ?? [];
   const isBusy = approve.isPending || reject.isPending;
 
+  const closeReject = () => {
+    setRejecting(null);
+    setReason("");
+  };
+
   const confirmReject = (post: CommunityPost) => {
-    Alert.alert(
-      "Reject post",
-      "The author will see that this post was rejected.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Reject",
-          style: "destructive",
-          onPress: () => reject.mutate({ postId: post.id }),
-        },
-      ],
+    reject.reset();
+    setRejecting(post);
+    setReason("");
+  };
+
+  const submitReject = () => {
+    if (!rejecting) {
+      return;
+    }
+
+    const trimmed = reason.trim();
+
+    reject.mutate(
+      { postId: rejecting.id, ...(trimmed ? { reason: trimmed } : {}) },
+      { onSuccess: closeReject },
     );
   };
 
@@ -184,7 +197,7 @@ export function CommunityPendingPostsScreen() {
               </View>
             ) : null}
 
-            {approve.isError || reject.isError ? (
+            {approve.isError || (reject.isError && rejecting === null) ? (
               <Text style={styles.error}>
                 That moderation action failed. Please try again.
               </Text>
@@ -214,6 +227,76 @@ export function CommunityPendingPostsScreen() {
           />
         )}
       />
+
+      <Modal
+        visible={rejecting !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeReject}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Reject post</Text>
+            <Text style={styles.modalSubtitle}>
+              The author will see the post was rejected. You can include an
+              optional reason.
+            </Text>
+
+            <TextInput
+              value={reason}
+              onChangeText={setReason}
+              placeholder="Reason (optional)"
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel="Rejection reason"
+              multiline
+              maxLength={500}
+              style={styles.reasonInput}
+            />
+
+            {reject.isError ? (
+              <Text style={styles.error}>
+                That post could not be rejected. Please try again.
+              </Text>
+            ) : null}
+
+            <View style={styles.modalActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cancel rejection"
+                onPress={closeReject}
+                style={({ pressed }) => [
+                  styles.modalCancel,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.modalCancelLabel}>Cancel</Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Confirm rejection"
+                accessibilityState={{
+                  busy: reject.isPending,
+                  disabled: reject.isPending,
+                }}
+                disabled={reject.isPending}
+                onPress={submitReject}
+                style={({ pressed }) => [
+                  styles.modalReject,
+                  reject.isPending && styles.disabled,
+                  pressed && !reject.isPending && styles.pressed,
+                ]}
+              >
+                {reject.isPending ? (
+                  <ActivityIndicator size="small" color={colors.surface} />
+                ) : (
+                  <Text style={styles.modalRejectLabel}>Reject post</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -365,5 +448,75 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.lg,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    gap: spacing.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    padding: spacing.lg,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textMuted,
+  },
+  reasonInput: {
+    minHeight: 88,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.text,
+    textAlignVertical: "top",
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  modalCancel: {
+    flex: 1,
+    minHeight: 46,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modalCancelLabel: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  modalReject: {
+    flex: 1,
+    minHeight: 46,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.md,
+    backgroundColor: colors.danger,
+  },
+  modalRejectLabel: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.surface,
   },
 });

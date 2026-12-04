@@ -653,11 +653,22 @@ describe('communities', () => {
     expect(created.status).toBe(201);
     expect(created.body.data.author.userId).toBe(member.id);
 
+    const reply = await request(app)
+      .post(`${API}/communities/${community.id}/posts/${post.id}/comments`)
+      .set(owner.auth)
+      .send({ content: 'Thanks for reading.', parentCommentId: created.body.data.id });
+    expect(reply.status).toBe(201);
+    expect(reply.body.data.parentAuthor).toMatchObject({
+      userId: member.id,
+      username: 'river_member',
+    });
+
     const listed = await request(app)
       .get(`${API}/communities/${community.id}/posts/${post.id}/comments`)
       .set(owner.auth);
     expect(listed.status).toBe(200);
-    expect(listed.body.data.items).toHaveLength(1);
+    expect(listed.body.data.items).toHaveLength(2);
+    expect(listed.body.data.items[1].parentAuthor.username).toBe('river_member');
 
     const refused = await request(app)
       .post(`${API}/communities/${community.id}/posts/${post.id}/comments`)
@@ -704,6 +715,50 @@ describe('communities', () => {
       .get(`${API}/communities/${community.id}/posts/${post.id}/comments`)
       .set(member.auth);
     expect(listed.body.data.items).toHaveLength(0);
+  });
+
+  it('only allows comment owners to edit their comments', async () => {
+    const owner = await createUser();
+    const member = await createUser('member@example.com', 'river_member', 'River Member');
+    const community = await createCommunity(owner);
+    await addMember(community.id, member);
+    const post = await createPost(community.id, owner);
+
+    const comment = await request(app)
+      .post(`${API}/communities/${community.id}/posts/${post.id}/comments`)
+      .set(member.auth)
+      .send({ content: 'Original wording.' });
+    expect(comment.status).toBe(201);
+    const commentId = comment.body.data.id as string;
+
+    const refused = await request(app)
+      .patch(`${API}/communities/${community.id}/posts/${post.id}/comments/${commentId}`)
+      .set(owner.auth)
+      .send({ content: 'Moderator rewrite.' });
+    expect(refused.status).toBe(403);
+    expect(refused.body.error.code).toBe('COMMENT_FORBIDDEN');
+
+    const updated = await request(app)
+      .patch(`${API}/communities/${community.id}/posts/${post.id}/comments/${commentId}`)
+      .set(member.auth)
+      .send({ content: 'Edited wording.' });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data).toMatchObject({
+      id: commentId,
+      content: 'Edited wording.',
+      author: { userId: member.id },
+    });
+
+    const listed = await request(app)
+      .get(`${API}/communities/${community.id}/posts/${post.id}/comments`)
+      .set(member.auth);
+    expect(listed.body.data.items[0].content).toBe('Edited wording.');
+
+    const empty = await request(app)
+      .patch(`${API}/communities/${community.id}/posts/${post.id}/comments/${commentId}`)
+      .set(member.auth)
+      .send({ content: '   ' });
+    expect(empty.status).toBe(400);
   });
 
   it('removes a post for its author and for moderators', async () => {
@@ -888,6 +943,86 @@ describe('communities', () => {
       .set(other.auth);
     expect(acceptCanceled.status).toBe(409);
     expect(acceptCanceled.body.error.code).toBe('INVITATION_NOT_PENDING');
+  });
+
+  it('lists pending invitations for owners and admins only', async () => {
+    const owner = await createUser();
+    const admin = await createUser('admin@example.com', 'river_admin', 'River Admin');
+    const member = await createUser('member@example.com', 'river_member', 'River Member');
+    const friend = await createUser('friend@example.com', 'friend_user', 'Friend');
+    const otherFriend = await createUser('other@example.com', 'other_friend', 'Other Friend');
+    const community = await createCommunity(owner);
+    await addMember(community.id, admin);
+    await prisma.communityMember.update({
+      where: { communityId_userId: { communityId: community.id, userId: admin.id } },
+      data: { role: 'ADMIN' },
+    });
+    await addMember(community.id, member);
+    await makeFriends(owner, friend);
+    await makeFriends(owner, otherFriend);
+
+    const first = await request(app)
+      .post(`${API}/communities/${community.id}/invitations`)
+      .set(owner.auth)
+      .send({ inviteeId: friend.id });
+    expect(first.status).toBe(201);
+
+    const second = await request(app)
+      .post(`${API}/communities/${community.id}/invitations`)
+      .set(owner.auth)
+      .send({ inviteeId: otherFriend.id });
+    expect(second.status).toBe(201);
+
+    const ownerList = await request(app)
+      .get(`${API}/communities/${community.id}/invitations`)
+      .set(owner.auth);
+    expect(ownerList.status).toBe(200);
+    expect(ownerList.body.data.items).toHaveLength(2);
+    expect(
+      ownerList.body.data.items.map((item: { invitee: { userId: string } }) => item.invitee.userId),
+    ).toEqual(expect.arrayContaining([friend.id, otherFriend.id]));
+    expect(ownerList.body.data.items[0].status).toBe('PENDING');
+
+    const adminList = await request(app)
+      .get(`${API}/communities/${community.id}/invitations`)
+      .set(admin.auth);
+    expect(adminList.status).toBe(200);
+    expect(adminList.body.data.items).toHaveLength(2);
+
+    const memberList = await request(app)
+      .get(`${API}/communities/${community.id}/invitations`)
+      .set(member.auth);
+    expect(memberList.status).toBe(403);
+    expect(memberList.body.error.code).toBe('MODERATION_FORBIDDEN');
+  });
+
+  it('removes a canceled invitation from the community pending list', async () => {
+    const owner = await createUser();
+    const friend = await createUser('friend@example.com', 'friend_user', 'Friend');
+    const community = await createCommunity(owner);
+    await makeFriends(owner, friend);
+
+    const invitation = await request(app)
+      .post(`${API}/communities/${community.id}/invitations`)
+      .set(owner.auth)
+      .send({ inviteeId: friend.id });
+    expect(invitation.status).toBe(201);
+
+    const pending = await request(app)
+      .get(`${API}/communities/${community.id}/invitations`)
+      .set(owner.auth);
+    expect(pending.body.data.items).toHaveLength(1);
+
+    const canceled = await request(app)
+      .delete(`${API}/communities/invitations/${invitation.body.data.id}`)
+      .set(owner.auth);
+    expect(canceled.status).toBe(204);
+
+    const emptied = await request(app)
+      .get(`${API}/communities/${community.id}/invitations`)
+      .set(owner.auth);
+    expect(emptied.status).toBe(200);
+    expect(emptied.body.data.items).toHaveLength(0);
   });
 
   it('rejects malformed community payloads', async () => {

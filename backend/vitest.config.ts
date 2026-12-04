@@ -14,6 +14,7 @@ export default defineConfig({
     globalSetup: ['./tests/global-setup.ts'],
     env: {
       NODE_ENV: 'test',
+      PORT: '3000',
       DATABASE_URL: testDatabaseUrl,
       ACCESS_TOKEN_SECRET: 'test-access-token-secret-at-least-32-characters',
       ACCESS_TOKEN_TTL_SECONDS: '900',

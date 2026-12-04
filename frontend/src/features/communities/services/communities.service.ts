@@ -4,6 +4,7 @@ import type {
   CommunityInvitation,
   CommunityMember,
   CommunityPost,
+  CommunityPostComment,
   CommunityPostStats,
   CommunityVote,
   CreateCommunityInput,
@@ -11,6 +12,7 @@ import type {
   PaginatedCommunities,
   PaginatedCommunityInvitations,
   PaginatedCommunityMembers,
+  PaginatedCommunityPostComments,
   PaginatedCommunityPosts,
 } from "../types/communities";
 
@@ -72,6 +74,14 @@ export const communitiesService = {
     return request<PaginatedCommunityPosts>(
       `/communities/${encodeURIComponent(communityId)}/posts/pending`,
       { query: { ...query } },
+    );
+  },
+
+  getPost(communityId: string, postId: string): Promise<CommunityPost> {
+    return request<CommunityPost>(
+      `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
+        postId,
+      )}`,
     );
   },
 
@@ -182,6 +192,23 @@ export const communitiesService = {
     );
   },
 
+  listCommunityInvitations(
+    communityId: string,
+    query: { page?: number; limit?: number } = {},
+  ): Promise<PaginatedCommunityInvitations> {
+    return request<PaginatedCommunityInvitations>(
+      `/communities/${encodeURIComponent(communityId)}/invitations`,
+      { query: { ...query } },
+    );
+  },
+
+  cancelInvitation(invitationId: string): Promise<void> {
+    return request<void>(
+      `/communities/invitations/${encodeURIComponent(invitationId)}`,
+      { method: "DELETE" },
+    );
+  },
+
   acceptInvitation(invitationId: string): Promise<Community> {
     return request<Community>(
       `/communities/invitations/${encodeURIComponent(invitationId)}/accept`,
@@ -201,6 +228,60 @@ export const communitiesService = {
       `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
         postId,
       )}/vote`,
+      { method: "DELETE" },
+    );
+  },
+
+  listPostComments(
+    communityId: string,
+    postId: string,
+    query: { page?: number; limit?: number } = {},
+    signal?: AbortSignal,
+  ): Promise<PaginatedCommunityPostComments> {
+    return request<PaginatedCommunityPostComments>(
+      `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
+        postId,
+      )}/comments`,
+      { query: { ...query }, signal },
+    );
+  },
+
+  createPostComment(
+    communityId: string,
+    postId: string,
+    input: { content: string; parentCommentId?: string },
+  ): Promise<CommunityPostComment> {
+    return request<CommunityPostComment>(
+      `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
+        postId,
+      )}/comments`,
+      { method: "POST", body: input },
+    );
+  },
+
+  updatePostComment(
+    communityId: string,
+    postId: string,
+    commentId: string,
+    content: string,
+  ): Promise<CommunityPostComment> {
+    return request<CommunityPostComment>(
+      `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
+        postId,
+      )}/comments/${encodeURIComponent(commentId)}`,
+      { method: "PATCH", body: { content } },
+    );
+  },
+
+  deletePostComment(
+    communityId: string,
+    postId: string,
+    commentId: string,
+  ): Promise<void> {
+    return request<void>(
+      `/communities/${encodeURIComponent(communityId)}/posts/${encodeURIComponent(
+        postId,
+      )}/comments/${encodeURIComponent(commentId)}`,
       { method: "DELETE" },
     );
   },

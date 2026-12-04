@@ -72,6 +72,10 @@ model User {
   communityPostVotes       CommunityPostVote[]      @relation("CommunityPostVoteUser")
   communityPostComments    CommunityPostComment[]   @relation("CommunityPostCommentUser")
   moderationLogs           CommunityModerationLog[] @relation("CommunityModeratorLog")
+  createdConversations     Conversation[]           @relation("ConversationCreator")
+  conversationMemberships  ConversationMember[]     @relation("ConversationMemberUser")
+  sentMessages             Message[]                @relation("MessageSender")
+  messageReadReceipts      MessageReadReceipt[]     @relation("MessageReadReceiptUser")
 
   @@map("users")
 }
@@ -460,6 +464,7 @@ model Community {
   posts          CommunityPost[]          @relation("CommunityPosts")
   invitations    CommunityInvitation[]    @relation("CommunityInvitations")
   moderationLogs CommunityModerationLog[] @relation("CommunityModerationLogs")
+  conversation   Conversation?            @relation("CommunityConversation")
 
   @@index([slug])
   @@map("communities")
@@ -592,4 +597,100 @@ model CommunityModerationLog {
 
   @@index([communityId, createdAt])
   @@map("community_moderation_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6 — Messaging and real-time delivery
+// ---------------------------------------------------------------------------
+
+enum ConversationType {
+  DIRECT
+  COMMUNITY
+  GROUP
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  SYSTEM
+}
+
+model Conversation {
+  id               String           @id @default(uuid()) @db.VarChar(36)
+  conversationType ConversationType @map("conversation_type")
+  communityId      String?          @unique @map("community_id") @db.VarChar(36)
+  directKey        String?          @unique @map("direct_key") @db.VarChar(100)
+  createdBy        String?          @map("created_by") @db.VarChar(36)
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  community Community?           @relation("CommunityConversation", fields: [communityId], references: [id], onDelete: Cascade, map: "conversations_community_id_fkey")
+  creator   User?                @relation("ConversationCreator", fields: [createdBy], references: [id], onDelete: SetNull, map: "conversations_created_by_fkey")
+  members   ConversationMember[] @relation("ConversationMembers")
+  messages  Message[]            @relation("ConversationMessages")
+
+  @@index([conversationType])
+  @@map("conversations")
+}
+
+model ConversationMember {
+  conversationId String    @map("conversation_id") @db.VarChar(36)
+  userId         String    @map("user_id") @db.VarChar(36)
+  joinedAt       DateTime  @default(now()) @map("joined_at")
+  lastReadAt     DateTime? @map("last_read_at")
+
+  conversation Conversation @relation("ConversationMembers", fields: [conversationId], references: [id], onDelete: Cascade, map: "conversation_members_conversation_id_fkey")
+  user         User         @relation("ConversationMemberUser", fields: [userId], references: [id], onDelete: Cascade, map: "conversation_members_user_id_fkey")
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_members")
+}
+
+model Message {
+  id              String      @id @default(uuid()) @db.VarChar(36)
+  conversationId  String      @map("conversation_id") @db.VarChar(36)
+  senderId        String?     @map("sender_id") @db.VarChar(36)
+  clientMessageId String?     @map("client_message_id") @db.VarChar(80)
+  content         String?     @db.Text
+  messageType     MessageType @default(TEXT) @map("message_type")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  editedAt        DateTime?   @map("edited_at")
+  deletedAt       DateTime?   @map("deleted_at")
+
+  conversation Conversation         @relation("ConversationMessages", fields: [conversationId], references: [id], onDelete: Cascade, map: "messages_conversation_id_fkey")
+  sender       User?                @relation("MessageSender", fields: [senderId], references: [id], onDelete: SetNull, map: "messages_sender_id_fkey")
+  attachments  MessageAttachment[]  @relation("MessageAttachments")
+  readReceipts MessageReadReceipt[] @relation("MessageReadReceipts")
+
+  @@unique([conversationId, senderId, clientMessageId])
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@map("messages")
+}
+
+model MessageAttachment {
+  id        String  @id @default(uuid()) @db.VarChar(36)
+  messageId String  @map("message_id") @db.VarChar(36)
+  fileUrl   String  @map("file_url") @db.Text
+  mediaType String  @map("media_type") @db.VarChar(80)
+  fileSize  BigInt? @map("file_size")
+
+  message Message @relation("MessageAttachments", fields: [messageId], references: [id], onDelete: Cascade, map: "message_attachments_message_id_fkey")
+
+  @@index([messageId])
+  @@map("message_attachments")
+}
+
+model MessageReadReceipt {
+  messageId String   @map("message_id") @db.VarChar(36)
+  userId    String   @map("user_id") @db.VarChar(36)
+  readAt    DateTime @default(now()) @map("read_at")
+
+  message Message @relation("MessageReadReceipts", fields: [messageId], references: [id], onDelete: Cascade, map: "message_read_receipts_message_id_fkey")
+  user    User    @relation("MessageReadReceiptUser", fields: [userId], references: [id], onDelete: Cascade, map: "message_read_receipts_user_id_fkey")
+
+  @@id([messageId, userId])
+  @@index([userId])
+  @@map("message_read_receipts")
 }

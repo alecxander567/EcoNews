@@ -68,6 +68,16 @@ export interface CommunityPost {
   viewer: { vote: CommunityVote | null };
 }
 
+export interface CommunityPostComment {
+  id: string;
+  postId: string;
+  parentCommentId: string | null;
+  parentAuthor: CommunityMemberSummary | null;
+  content: string;
+  createdAt: string;
+  author: CommunityMemberSummary | null;
+}
+
 export interface CommunityInvitation {
   id: string;
   communityId: string;
@@ -75,6 +85,7 @@ export interface CommunityInvitation {
   createdAt: string;
   respondedAt: string | null;
   inviter: CommunityMemberSummary;
+  invitee: CommunityMemberSummary;
   community: {
     id: string;
     name: string;
@@ -101,3 +112,4 @@ export interface PaginatedCommunities extends Paginated<Community> {}
 export interface PaginatedCommunityMembers extends Paginated<CommunityMember> {}
 export interface PaginatedCommunityPosts extends Paginated<CommunityPost> {}
 export interface PaginatedCommunityInvitations extends Paginated<CommunityInvitation> {}
+export interface PaginatedCommunityPostComments extends Paginated<CommunityPostComment> {}

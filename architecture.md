@@ -1327,23 +1327,23 @@ Emitted events: friend requests and acceptances; article comments (author and pa
 - Token ownership, provider failure, retry, and deduplicated notification delivery are tested.
 - In-app inbox works even when push is unavailable.
 
-### Phase 9 — News ingestion and URL previews
+### Phase 9 — News ingestion and URL previews (complete)
 
 **Goal:** Populate articles from external sources safely and predictably.
 
-**Schema/models:** reuse Phase 2 article/source models; no new core tables expected.
+**Schema/models:** reused the Phase 2 `articles` and `article_sources` tables; no new core tables. Migration `20261205140000_phase_9_ingestion_health` adds source-health columns (`last_fetched_at`, `last_success_at`, `last_failure_at`, `consecutive_failures`, `last_error`) and `articles.editorially_managed`.
 
-**Backend:**
+**Delivered:** a replaceable `NewsProvider` boundary in `src/infrastructure/news` with an RSS 2.0/Atom adapter (parsed without a new dependency) and a JSON news API adapter keyed by `NEWS_API_KEY` in the environment; an opt-in in-process scheduler (`INGESTION_ENABLED`, `INGESTION_INTERVAL_MINUTES`) that skips overlapping runs and is cleared on shutdown; `POST /api/v1/articles/ingestion/run` and `GET /api/v1/articles/ingestion/sources` behind the `INGESTION_TRIGGER_TOKEN` shared secret; canonical-URL normalization and unique-constraint deduplication with a create-race fallback to update; malformed-item skipping; per-source health persistence; and `POST /api/v1/articles/url-preview`, which returns Open Graph/HTML metadata plus an `alreadyOnEcoNews` flag. Submission validation and previews reject non-HTTP(S) schemes, embedded credentials, and private, loopback, link-local, metadata, multicast, and documentation addresses, including public hostnames whose DNS answers are private. Preview fetches revalidate every redirect hop, cap redirects, require HTML, and limit bytes and time. Ingestion writes only feed-managed fields and skips any article with `editorially_managed = true`.
 
-- Add provider interfaces and adapters for selected news APIs and RSS feeds.
-- Implement scheduled ingestion, canonical URL normalization, deduplication, malformed-item handling, and source health tracking.
-- Implement URL preview/submission validation with SSRF and unsafe-redirect protection.
-- Keep all provider keys in environment variables.
+**Known Phase 9 limitations:**
 
-**Exit criteria:**
-
-- Malformed provider data, duplicate articles, redirects, private-network URLs, and provider failures are tested.
-- Ingestion is idempotent and does not overwrite editorially managed fields.
+- The scheduler is in-process and runs on every API instance; a durable job queue and leader election are deferred to release hardening.
+- Only one JSON API shape family and RSS/Atom are supported. No provider-specific adapters (for example NewsAPI or GNews) exist yet.
+- Ingestion uses `sourceType` to pick the adapter, so a single source cannot be polled through two providers.
+- Source health is stored but not alerted on; there is no automatic disable after repeated failures.
+- The ingestion endpoints are protected by a shared token rather than a platform admin role, which belongs to Phase 10.
+- URL preview is a server-side fetch with SSRF checks but no caching layer, so repeated previews refetch the page.
+- There is no image download or media storage; previewed and ingested image URLs are stored as external links.
 
 ### Phase 10 — Reporting, moderation, and administration
 

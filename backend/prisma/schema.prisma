@@ -204,6 +204,12 @@ model ArticleSource {
   externalSourceKey String?           @map("external_source_key") @db.VarChar(300)
   isActive          Boolean           @default(true) @map("is_active")
   createdAt         DateTime          @default(now()) @map("created_at")
+  // Phase 9 source health. Updated by the ingestion runner, never by clients.
+  lastFetchedAt       DateTime? @map("last_fetched_at")
+  lastSuccessAt       DateTime? @map("last_success_at")
+  lastFailureAt       DateTime? @map("last_failure_at")
+  consecutiveFailures Int       @default(0) @map("consecutive_failures")
+  lastError           String?   @map("last_error") @db.Text
 
   articles Article[]
 
@@ -225,6 +231,8 @@ model Article {
   publisherName  String?       @map("publisher_name") @db.VarChar(200)
   publishedAt    DateTime?     @map("published_at")
   status         ArticleStatus @default(PUBLISHED)
+  // Editors may lock an ingested article; ingestion then never overwrites it.
+  editoriallyManaged Boolean  @default(false) @map("editorially_managed")
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
 

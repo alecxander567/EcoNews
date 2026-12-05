@@ -19,6 +19,7 @@ import type {
   VoteInput,
 } from './articles.interactions.validation';
 import { hashArticleUrl, normalizeArticleUrl } from './articles.url';
+import { assertSafeHttpUrl, UrlSafetyError } from '../../infrastructure/news/url-safety';
 
 async function assertPublishedArticle(articleId: string): Promise<void> {
   if (!(await articlesRepository.existsPublishedById(articleId))) {
@@ -178,6 +179,16 @@ export const articleInteractionsService = {
 
     if (!normalized || normalized.length > 2048) {
       throw new HttpError(400, 'Enter a valid HTTP or HTTPS article URL.', 'INVALID_ARTICLE_URL');
+    }
+
+    // Reject private-network and local destinations before a submission is stored.
+    try {
+      assertSafeHttpUrl(new URL(normalized));
+    } catch (error) {
+      if (error instanceof UrlSafetyError) {
+        throw new HttpError(400, error.message, 'UNSAFE_ARTICLE_URL');
+      }
+      throw error;
     }
 
     const sourceUrlHash = hashArticleUrl(normalized);

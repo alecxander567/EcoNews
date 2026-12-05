@@ -5,16 +5,19 @@ import { env } from './config/env';
 import { disconnectDatabase } from './infrastructure/database/prisma';
 import { logger } from './infrastructure/logging/logger';
 import { createSocketServer } from './sockets/socket.server';
+import { startNewsIngestionScheduler } from './scheduler/news-ingestion.scheduler';
 
 const app = createApp();
 const server = createServer(app);
 const io = createSocketServer(server);
+const stopIngestionScheduler = startNewsIngestionScheduler();
 
 server.listen(env.PORT, () => {
   logger.info('EcoNews API started', { port: env.PORT, prefix: env.API_PREFIX });
 });
 
 async function shutdown(signal: string): Promise<void> {
+  stopIngestionScheduler();
   await new Promise<void>((resolve) => {
     io.close(() => resolve());
   });

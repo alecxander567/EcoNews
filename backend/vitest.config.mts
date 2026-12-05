@@ -22,6 +22,7 @@ export default defineConfig({
       AUTH_RATE_LIMIT_WINDOW_MS: '900000',
       AUTH_RATE_LIMIT_MAX: '30',
       LOG_LEVEL: 'error',
+      INGESTION_TRIGGER_TOKEN: 'test-ingestion-trigger-token-123456',
     },
     testTimeout: 20_000,
     hookTimeout: 30_000,

@@ -28,6 +28,13 @@ import {
   voteSchema,
 } from './articles.interactions.validation';
 import { articleQuerySchema, paginationQuerySchema } from './articles.validation';
+import {
+  listArticleSourceHealth,
+  previewArticleUrl,
+  runArticleIngestion,
+} from './articles.ingestion.controller';
+import { requireIngestionToken } from './articles.ingestion.middleware';
+import { ingestionRunSchema, urlPreviewSchema } from './articles.ingestion.validation';
 
 export const articlesRouter = Router();
 
@@ -38,6 +45,20 @@ articlesRouter.get(
   listArticles,
 );
 articlesRouter.get('/categories', listCategories);
+articlesRouter.post(
+  '/url-preview',
+  authenticate,
+  articleSubmissionRateLimiter,
+  validate(urlPreviewSchema, 'body', 'body'),
+  previewArticleUrl,
+);
+articlesRouter.post(
+  '/ingestion/run',
+  requireIngestionToken,
+  validate(ingestionRunSchema, 'body', 'body'),
+  runArticleIngestion,
+);
+articlesRouter.get('/ingestion/sources', requireIngestionToken, listArticleSourceHealth);
 articlesRouter.get(
   '/bookmarks',
   authenticate,

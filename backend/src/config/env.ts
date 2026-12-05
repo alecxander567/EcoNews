@@ -32,6 +32,16 @@ const envSchema = z.object({
   // Challenge completions and daily-selection generation writes.
   CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   CHALLENGE_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
+
+  // Notification read state and push-token registration writes.
+  NOTIFICATION_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+  NOTIFICATION_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+  PUSH_DELIVERY_MAX_ATTEMPTS: z.coerce.number().int().positive().max(5).default(2),
+
+  // Firebase Cloud Messaging service account. Push is disabled when any value is missing.
+  FIREBASE_PROJECT_ID: z.string().optional(),
+  FIREBASE_CLIENT_EMAIL: z.string().optional(),
+  FIREBASE_PRIVATE_KEY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

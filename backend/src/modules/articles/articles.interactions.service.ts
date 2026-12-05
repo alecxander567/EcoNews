@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { HttpError } from '../../shared/errors/http-error';
 import { articlesRepository } from './articles.repository';
 import { articleInteractionsRepository } from './articles.interactions.repository';
+import { notificationsService } from '../notifications/notifications.service';
 import { toArticleCommentDto, toArticleSubmissionDto } from './articles.interactions.mapper';
 import type {
   ArticleCommentDto,
@@ -33,6 +34,19 @@ export const articleInteractionsService = {
   async vote(articleId: string, userId: string, input: VoteInput): Promise<VoteSummaryDto> {
     await assertPublishedArticle(articleId);
     await articleInteractionsRepository.upsertVote(articleId, userId, input.vote);
+
+    const authorId = await articleInteractionsRepository.findArticleAuthorId(articleId);
+
+    if (authorId && authorId !== userId) {
+      await notificationsService.notify({
+        userId: authorId,
+        type: input.vote === 'UPVOTE' ? 'ARTICLE_UPVOTE' : 'ARTICLE_DOWNVOTE',
+        actorId: userId,
+        referenceType: 'ARTICLE',
+        referenceId: articleId,
+        dedupeKey: `article_vote:${articleId}:${userId}:${input.vote}`,
+      });
+    }
 
     return articleInteractionsRepository.voteSummary(articleId, userId);
   },
@@ -79,6 +93,8 @@ export const articleInteractionsService = {
   ): Promise<ArticleCommentDto> {
     await assertPublishedArticle(articleId);
 
+    let parentAuthorId: string | null = null;
+
     if (input.parentCommentId) {
       const parent = await articleInteractionsRepository.findParentComment(
         input.parentCommentId,
@@ -88,6 +104,8 @@ export const articleInteractionsService = {
       if (!parent) {
         throw new HttpError(400, 'Parent comment was not found.', 'INVALID_PARENT_COMMENT');
       }
+
+      parentAuthorId = parent.userId;
     }
 
     const comment = await articleInteractionsRepository.createComment({
@@ -96,6 +114,26 @@ export const articleInteractionsService = {
       content: input.content,
       parentCommentId: input.parentCommentId,
     });
+
+    const articleAuthorId = await articleInteractionsRepository.findArticleAuthorId(articleId);
+    const recipients = new Set(
+      [articleAuthorId, parentAuthorId].filter(
+        (recipientId): recipientId is string => Boolean(recipientId) && recipientId !== userId,
+      ),
+    );
+
+    await Promise.all(
+      [...recipients].map((recipientId) =>
+        notificationsService.notify({
+          userId: recipientId,
+          type: 'ARTICLE_COMMENT',
+          actorId: userId,
+          referenceType: 'ARTICLE',
+          referenceId: articleId,
+          dedupeKey: `article_comment:${comment.id}:${recipientId}`,
+        }),
+      ),
+    );
 
     return toArticleCommentDto(comment);
   },

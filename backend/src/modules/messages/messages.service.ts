@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { HttpError } from '../../shared/errors/http-error';
 import { communitiesRepository } from '../communities/communities.repository';
 import { friendsRepository } from '../friends/friends.repository';
+import { notificationsService } from '../notifications/notifications.service';
 import { usersRepository } from '../users/users.repository';
 import { messagesRepository } from './messages.repository';
 import type {
@@ -106,6 +107,29 @@ async function loadConversation(conversationId: string, userId: string): Promise
   }
 
   return conversation;
+}
+
+async function notifyMessageRecipients(
+  conversationId: string,
+  senderId: string,
+  messageId: string,
+): Promise<void> {
+  const participantIds = await messagesRepository.findParticipantIds(conversationId);
+
+  await Promise.all(
+    participantIds
+      .filter((participantId) => participantId !== senderId)
+      .map((participantId) =>
+        notificationsService.notify({
+          userId: participantId,
+          type: 'NEW_MESSAGE',
+          actorId: senderId,
+          referenceType: 'CONVERSATION',
+          referenceId: conversationId,
+          dedupeKey: `message:${messageId}:${participantId}`,
+        }),
+      ),
+  );
 }
 
 export const messagesService = {
@@ -242,13 +266,17 @@ export const messagesService = {
     }
 
     try {
-      return await messagesRepository.createMessage({
+      const message = await messagesRepository.createMessage({
         conversationId,
         senderId: userId,
         content: input.content,
         clientMessageId: input.clientMessageId,
         attachments: input.attachments,
       });
+
+      await notifyMessageRecipients(conversationId, userId, message.id);
+
+      return message;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         const raced = await messagesRepository.findMessageByClientId(

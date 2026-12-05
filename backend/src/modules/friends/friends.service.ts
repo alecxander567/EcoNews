@@ -1,6 +1,7 @@
 import { HttpError } from '../../shared/errors/http-error';
 import { Prisma } from '@prisma/client';
 import { friendsRepository } from './friends.repository';
+import { notificationsService } from '../notifications/notifications.service';
 import { usersRepository } from '../users/users.repository';
 import type { FriendRequestDto, PaginatedFriendRequests, PaginatedFriends } from './friends.types';
 import type { PaginationQueryInput, SendFriendRequestInput } from './friends.validation';
@@ -57,7 +58,18 @@ export const friendsService = {
     }
 
     try {
-      return await friendsRepository.createFriendRequest(senderId, receiverId);
+      const request = await friendsRepository.createFriendRequest(senderId, receiverId);
+
+      await notificationsService.notify({
+        userId: receiverId,
+        type: 'FRIEND_REQUEST',
+        actorId: senderId,
+        referenceType: 'FRIEND_REQUEST',
+        referenceId: request.id,
+        dedupeKey: `friend_request:${request.id}`,
+      });
+
+      return request;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw conflict(
@@ -90,6 +102,15 @@ export const friendsService = {
         'FRIEND_REQUEST_NOT_FOUND',
       );
     }
+
+    await notificationsService.notify({
+      userId: responded.senderId,
+      type: 'FRIEND_ACCEPTED',
+      actorId: userId,
+      referenceType: 'USER',
+      referenceId: userId,
+      dedupeKey: `friend_accepted:${requestId}`,
+    });
 
     return responded;
   },

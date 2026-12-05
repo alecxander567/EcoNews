@@ -302,6 +302,16 @@ export const messagesRepository = {
     });
   },
 
+  findParticipantIds(conversationId: string): Promise<string[]> {
+    return prisma.conversationMember
+      .findMany({
+        where: { conversationId },
+        select: { userId: true },
+        orderBy: { joinedAt: 'asc' },
+      })
+      .then((members) => members.map((member) => member.userId));
+  },
+
   findMember(conversationId: string, userId: string): Promise<ConversationMemberRecord | null> {
     return prisma.conversationMember.findUnique({
       where: { conversationId_userId: { conversationId, userId } },

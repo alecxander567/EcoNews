@@ -16,6 +16,7 @@ import { useSignOut } from "../../auth/hooks/useSignOut";
 import { authErrorMessage } from "../../auth/utils/errors";
 import type { AccountStatus, AuthUserSettings } from "../../auth/types/auth";
 import { useBookmarks } from "../../news/hooks/useBookmarks";
+import { useUnreadNotificationCount } from "../../notifications/hooks/useNotifications";
 import { colors, radius, spacing } from "../../../theme";
 
 const accountStatusLabels: Record<AccountStatus, string> = {
@@ -50,6 +51,8 @@ function formatMemberSince(createdAt: string | undefined): string {
 export function ProfileScreen() {
   const { data: bookmarks } = useBookmarks({ limit: 1 });
   const bookmarkCount = bookmarks?.total ?? 0;
+  const unreadNotifications = useUnreadNotificationCount();
+  const unreadCount = unreadNotifications.data?.count ?? 0;
   const { signOut, isSigningOut } = useSignOut();
   const { data: user, error, isError, isLoading, refetch } = useCurrentUser();
 
@@ -186,6 +189,32 @@ export function ProfileScreen() {
           >
             <Ionicons name="globe-outline" size={18} color={colors.textMuted} />
             <Text style={styles.navLabel}>Communities</Text>
+            <Ionicons
+              name="chevron-forward-outline"
+              size={16}
+              color={colors.textMuted}
+            />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open notifications"
+            onPress={() => router.push("/notifications")}
+            style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={18}
+              color={colors.textMuted}
+            />
+            <Text style={styles.navLabel}>Notifications</Text>
+            {unreadCount > 0 ? (
+              <View style={styles.countPill}>
+                <Text style={styles.countPillLabel}>
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </Text>
+              </View>
+            ) : null}
             <Ionicons
               name="chevron-forward-outline"
               size={16}
@@ -528,6 +557,20 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: colors.text,
+  },
+  countPill: {
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    backgroundColor: colors.danger,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countPillLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.surface,
   },
   detailRow: {
     flexDirection: "row",

@@ -16,6 +16,7 @@ export const colors = {
   accent: palette.mint,
   background: palette.mist,
   surface: "#FFFFFF",
+  surfaceMuted: "#F4FBF6",
   text: "#14231C",
   textMuted: "#3F5A4F",
   border: palette.mint,

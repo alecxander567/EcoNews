@@ -353,6 +353,21 @@ export const communitiesRepository = {
     });
   },
 
+  /** Active member ids used to fan out community activity notifications. */
+  findActiveMemberIds(communityId: string, excludedUserIds: string[] = []): Promise<string[]> {
+    return prisma.communityMember
+      .findMany({
+        where: {
+          communityId,
+          status: 'ACTIVE',
+          ...(excludedUserIds.length > 0 ? { userId: { notIn: excludedUserIds } } : {}),
+        },
+        select: { userId: true },
+        orderBy: { userId: 'asc' },
+      })
+      .then((members) => members.map((member) => member.userId));
+  },
+
   async findMember(communityId: string, userId: string): Promise<CommunityMemberDto | null> {
     const record = await prisma.communityMember.findUnique({
       where: { communityId_userId: { communityId, userId } },

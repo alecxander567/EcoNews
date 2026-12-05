@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 
 import { HttpError } from '../../shared/errors/http-error';
 import { friendsRepository } from '../friends/friends.repository';
+import { notificationsService } from '../notifications/notifications.service';
 import { usersRepository } from '../users/users.repository';
 import { communitiesRepository } from './communities.repository';
 import type {
@@ -175,12 +176,42 @@ async function getPostHeader(communityId: string, postId: string) {
   return post;
 }
 
-async function getPublishedPost(communityId: string, postId: string): Promise<void> {
+async function getPublishedPost(communityId: string, postId: string) {
   const post = await getPostHeader(communityId, postId);
 
   if (post.status !== 'PUBLISHED') {
     throw notFound('Post not found.', 'POST_NOT_FOUND');
   }
+
+  return post;
+}
+
+/**
+ * Fans a newly visible post out to the community. The dedupe key is identical
+ * for the direct-publish and post-approval paths, so a post cannot notify the
+ * same member twice.
+ */
+async function notifyPublishedPost(
+  communityId: string,
+  postId: string,
+  authorId: string,
+  excludedUserIds: string[] = [],
+): Promise<void> {
+  const recipientIds = await communitiesRepository.findActiveMemberIds(communityId, [
+    authorId,
+    ...excludedUserIds,
+  ]);
+
+  await notificationsService.notifyMany(
+    recipientIds.map((userId) => ({
+      userId,
+      type: 'COMMUNITY_POST_CREATED' as const,
+      actorId: authorId,
+      referenceType: 'COMMUNITY',
+      referenceId: communityId,
+      dedupeKey: `community_post:${postId}:${userId}`,
+    })),
+  );
 }
 
 async function canModerate(communityId: string, userId: string): Promise<boolean> {
@@ -250,13 +281,27 @@ export const communitiesService = {
       return ensureCommunity(communityId, userId);
     }
 
+    const status = areFriends ? 'ACTIVE' : 'PENDING';
+
     try {
-      await communitiesRepository.join(communityId, userId, areFriends ? 'ACTIVE' : 'PENDING');
+      await communitiesRepository.join(communityId, userId, status);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw conflict('You are already a member of this community.', 'ALREADY_MEMBER');
       }
       throw error;
+    }
+
+    // Only the owner can review join requests, so only the owner needs to hear
+    // about a new pending membership.
+    if (status === 'PENDING') {
+      await notificationsService.notify({
+        userId: ownerId,
+        type: 'COMMUNITY_JOIN_REQUEST',
+        actorId: userId,
+        referenceType: 'COMMUNITY',
+        referenceId: communityId,
+      });
     }
 
     return ensureCommunity(communityId, userId);
@@ -300,6 +345,15 @@ export const communitiesService = {
     if (!member) {
       throw notFound('Join request not found.', 'JOIN_REQUEST_NOT_FOUND');
     }
+
+    await notificationsService.notify({
+      userId: memberId,
+      type: 'COMMUNITY_JOIN_APPROVED',
+      actorId,
+      referenceType: 'COMMUNITY',
+      referenceId: communityId,
+      dedupeKey: `community_join_approved:${communityId}:${memberId}`,
+    });
 
     return member;
   },
@@ -418,7 +472,7 @@ export const communitiesService = {
     // publish immediately so they never need to approve their own post.
     const requiresReview = community.requiresPostApproval && membership.role === 'MEMBER';
 
-    return communitiesRepository.createPost({
+    const post = await communitiesRepository.createPost({
       communityId,
       authorId,
       title: input.title,
@@ -427,6 +481,12 @@ export const communitiesService = {
       status: requiresReview ? 'PENDING' : 'PUBLISHED',
       attachments: input.attachments,
     });
+
+    if (post.status === 'PUBLISHED') {
+      await notifyPublishedPost(communityId, post.id, authorId);
+    }
+
+    return post;
   },
 
   async listPosts(
@@ -543,6 +603,20 @@ export const communitiesService = {
       { postId },
     );
 
+    if (header.authorId && header.authorId !== actorId) {
+      await notificationsService.notify({
+        userId: header.authorId,
+        type: 'COMMUNITY_POST_APPROVED',
+        actorId,
+        referenceType: 'COMMUNITY',
+        referenceId: communityId,
+        dedupeKey: `community_post_approved:${postId}`,
+      });
+    }
+
+    // The post now appears in the community feed, so members learn about it too.
+    await notifyPublishedPost(communityId, postId, header.authorId ?? actorId, [actorId]);
+
     return this.getPost(communityId, actorId, postId);
   },
 
@@ -580,6 +654,17 @@ export const communitiesService = {
       { postId, reason: input.reason },
     );
 
+    if (header.authorId && header.authorId !== actorId) {
+      await notificationsService.notify({
+        userId: header.authorId,
+        type: 'COMMUNITY_POST_REJECTED',
+        actorId,
+        referenceType: 'COMMUNITY',
+        referenceId: communityId,
+        dedupeKey: `community_post_rejected:${postId}`,
+      });
+    }
+
     return this.getPost(communityId, actorId, postId);
   },
 
@@ -589,10 +674,23 @@ export const communitiesService = {
     postId: string,
     vote: 'UPVOTE' | 'DOWNVOTE',
   ): Promise<CommunityPostStatsDto> {
-    await getPublishedPost(communityId, postId);
+    const post = await getPublishedPost(communityId, postId);
     await requireActiveMember(communityId, userId);
 
-    return communitiesRepository.upsertVote(postId, userId, vote);
+    const stats = await communitiesRepository.upsertVote(postId, userId, vote);
+
+    if (post.authorId && post.authorId !== userId) {
+      await notificationsService.notify({
+        userId: post.authorId,
+        type: vote === 'UPVOTE' ? 'COMMUNITY_POST_UPVOTE' : 'COMMUNITY_POST_DOWNVOTE',
+        actorId: userId,
+        referenceType: 'COMMUNITY',
+        referenceId: communityId,
+        dedupeKey: `community_post_vote:${postId}:${userId}:${vote}`,
+      });
+    }
+
+    return stats;
   },
 
   async removeVote(
@@ -625,8 +723,10 @@ export const communitiesService = {
     postId: string,
     input: CreateCommunityCommentInput,
   ): Promise<CommunityPostCommentDto> {
-    await getPublishedPost(communityId, postId);
+    const post = await getPublishedPost(communityId, postId);
     await requireActiveMember(communityId, userId);
+
+    let parentAuthorId: string | null = null;
 
     if (input.parentCommentId) {
       const parent = await communitiesRepository.findComment(input.parentCommentId);
@@ -638,14 +738,35 @@ export const communitiesService = {
           'INVALID_PARENT_COMMENT',
         );
       }
+
+      parentAuthorId = parent.userId;
     }
 
-    return communitiesRepository.createComment(
+    const comment = await communitiesRepository.createComment(
       postId,
       userId,
       input.content,
       input.parentCommentId,
     );
+
+    const recipientIds = new Set(
+      [post.authorId, parentAuthorId].filter(
+        (recipientId): recipientId is string => Boolean(recipientId) && recipientId !== userId,
+      ),
+    );
+
+    await notificationsService.notifyMany(
+      [...recipientIds].map((recipientId) => ({
+        userId: recipientId,
+        type: 'COMMUNITY_POST_COMMENT' as const,
+        actorId: userId,
+        referenceType: 'COMMUNITY',
+        referenceId: communityId,
+        dedupeKey: `community_post_comment:${comment.id}:${recipientId}`,
+      })),
+    );
+
+    return comment;
   },
 
   async updateComment(
@@ -736,7 +857,22 @@ export const communitiesService = {
       throw conflict('This user already has a pending invitation.', 'INVITATION_ALREADY_EXISTS');
     }
 
-    return communitiesRepository.createInvitation(communityId, inviterId, inviteeId);
+    const invitation = await communitiesRepository.createInvitation(
+      communityId,
+      inviterId,
+      inviteeId,
+    );
+
+    await notificationsService.notify({
+      userId: inviteeId,
+      type: 'COMMUNITY_INVITATION',
+      actorId: inviterId,
+      referenceType: 'COMMUNITY',
+      referenceId: communityId,
+      dedupeKey: `community_invitation:${invitation.id}`,
+    });
+
+    return invitation;
   },
 
   async listReceivedInvitations(

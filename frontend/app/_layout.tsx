@@ -9,11 +9,18 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthLoadingScreen } from "../src/features/auth/screens/AuthLoadingScreen";
 import { useAuthBootstrap } from "../src/features/auth/hooks/useAuthBootstrap";
+import {
+  useNotificationDeepLinks,
+  usePushRegistration,
+} from "../src/features/notifications/hooks/usePushNotifications";
 import { createQueryClient } from "../src/lib/query/queryClient";
 import { colors } from "../src/theme";
 
 function RootNavigator() {
   const status = useAuthBootstrap();
+
+  usePushRegistration(status === "authenticated");
+  useNotificationDeepLinks(status === "authenticated");
 
   if (status === "booting") {
     return <AuthLoadingScreen />;
@@ -152,6 +159,15 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Challenges",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="notifications"
+          options={{
+            headerShown: true,
+            title: "Notifications",
             headerTintColor: colors.surface,
             headerStyle: { backgroundColor: colors.primary },
           }}

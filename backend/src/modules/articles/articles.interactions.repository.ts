@@ -89,8 +89,17 @@ export const articleInteractionsRepository = {
   findParentComment(parentCommentId: string, articleId: string) {
     return prisma.articleComment.findFirst({
       where: { id: parentCommentId, articleId, deletedAt: null },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
+  },
+
+  findArticleAuthorId(articleId: string): Promise<string | null> {
+    return prisma.article
+      .findUnique({
+        where: { id: articleId },
+        select: { submittedById: true },
+      })
+      .then((article) => article?.submittedById ?? null);
   },
 
   createComment(input: {

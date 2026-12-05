@@ -328,8 +328,8 @@ CREATE TYPE challenge_completion_status AS ENUM ('COMPLETED', 'REVOKED');
 CREATE TYPE point_transaction_type AS ENUM ('CHALLENGE_COMPLETED', 'BADGE_REWARD', 'ADMIN_ADJUSTMENT');
 CREATE TYPE notification_type AS ENUM (
   'FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'ARTICLE_VOTE', 'ARTICLE_COMMENT',
-  'COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED', 'NEW_MESSAGE',
-  'CHALLENGE_AVAILABLE', 'CHALLENGE_COMPLETED', 'BADGE_EARNED', 'SYSTEM'
+  'COMMUNITY_INVITATION', 'COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED',
+  'NEW_MESSAGE', 'CHALLENGE_AVAILABLE', 'CHALLENGE_COMPLETED', 'BADGE_EARNED', 'SYSTEM'
 );
 CREATE TYPE platform_role AS ENUM ('USER', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN');
 CREATE TYPE report_status AS ENUM ('PENDING', 'REVIEWING', 'RESOLVED', 'DISMISSED');
@@ -744,6 +744,7 @@ CREATE TABLE notifications (
   notification_type notification_type NOT NULL,
   reference_type VARCHAR(60),
   reference_id UUID,
+  dedupe_key VARCHAR(200) UNIQUE,
   is_read BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -819,11 +820,12 @@ The DDL is intentionally an initial baseline. Before production, implement and t
 7. **Article source types:** keep source metadata and external provider identifiers; never store API keys in source rows.
 8. **Challenge generation:** run once per platform date in the chosen product timezone; use a transaction and the unique constraints to make retries safe.
 9. **Challenge completion and points:** create completion, point transaction, update point balance, and update streak atomically. Enforce one reward per completion with a deterministic idempotency key.
-10. **Content reports:** `target_type` + `target_id` is polymorphic and cannot use a normal foreign key. Validate target existence/type in the service layer; consider dedicated report tables if strict FK enforcement is required.
-11. **Views and analytics:** avoid recording every repeated refresh as a meaningful unique view. Define a view-counting window and consider partitioning/aggregation if volume grows.
-12. **Soft deletion and retention:** define account deletion, article removal, message deletion, and audit retention policies before launch.
-13. **Updated timestamps:** Prisma `@updatedAt` handles application writes; raw SQL/background writes must also maintain timestamps or use triggers consistently.
-14. **Privacy:** do not expose email, token hashes, session data, private messages, or internal moderation metadata in public API responses.
+10. **Notification emission:** persist the inbox row before attempting push, and derive `dedupe_key` from the source event (for example `message:<messageId>:<recipientId>`) so retries cannot duplicate notifications. Push delivery is best-effort and must never fail the originating domain operation. Token values are provider secrets: store them only in `user_push_tokens`, reassign them to the latest authenticated owner, and delete them when the provider reports them invalid.
+11. **Content reports:** `target_type` + `target_id` is polymorphic and cannot use a normal foreign key. Validate target existence/type in the service layer; consider dedicated report tables if strict FK enforcement is required.
+12. **Views and analytics:** avoid recording every repeated refresh as a meaningful unique view. Define a view-counting window and consider partitioning/aggregation if volume grows.
+13. **Soft deletion and retention:** define account deletion, article removal, message deletion, and audit retention policies before launch.
+14. **Updated timestamps:** Prisma `@updatedAt` handles application writes; raw SQL/background writes must also maintain timestamps or use triggers consistently.
+15. **Privacy:** do not expose email, token hashes, session data, private messages, or internal moderation metadata in public API responses.
 
 The original entity inventory includes `user_roles` as platform roles. Community roles remain in `community_members.role`; these are separate authorization domains.
 
@@ -968,7 +970,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 | 5     | Communities and community posts                   | Complete |
 | 6     | Messaging and real-time delivery                  | Complete |
 | 7     | Daily challenges and gamification                 | Complete |
-| 8     | In-app and push notifications                     | Planned  |
+| 8     | In-app and push notifications                     | Complete |
 | 9     | News ingestion and URL previews                   | Planned  |
 | 10    | Reporting, moderation, and administration         | Planned  |
 | 11    | Release hardening                                 | Planned  |
@@ -1138,7 +1140,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 ### Phase 5 — Communities and community posts (complete)
 
-**Status:** Complete. The delivered slices are listed below; notifications and attachment uploads remain deferred to their provider phases.
+**Status:** Complete. The delivered slices are listed below; attachment uploads remain deferred, and community notifications were wired into the Phase 8 pipeline.
 
 **Goal:** Deliver public communities with membership, roles, posts, and configurable approval.
 
@@ -1186,7 +1188,6 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 **Known Phase 5 limitations:**
 
 - The mobile screens typecheck and bundle but have not been exercised on a device or emulator.
-- Invitations do not create in-app or push notifications; that wiring belongs to Phase 8, where notification providers and inbox delivery are introduced.
 - The composer sends text only. Attachment metadata is accepted by the API, but no media storage provider exists yet, so file uploads remain deferred until Cloudinary or compatible object storage is integrated.
 
 **Exit criteria:**
@@ -1236,7 +1237,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - A community conversation's participant list starts with the active members at creation time and adds later members when they open the chat. Membership authorization itself is always live.
 - Message attachments are metadata-only. No media storage provider exists, so there is no upload flow; attachment links are displayed when a URL is supplied.
 - Presence and typing are instance-local, and Socket.IO would need the Redis adapter before running more than one API instance.
-- There is no conversation-level notification, message deletion, or edit endpoint; those belong to later phases (notifications in Phase 8, moderation in Phase 10).
+- Each new message creates a `NEW_MESSAGE` notification for the other participants (Phase 8). There is no per-conversation mute, and no message deletion or edit endpoint; moderation belongs to Phase 10.
 
 **Exit criteria:**
 
@@ -1292,11 +1293,22 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Repeated generation, duplicate completion, revoked completion, and repeated reward requests are tested.
 - Point totals cannot go negative and are derived from point transactions.
 
-### Phase 8 — In-app and push notifications
+### Phase 8 - In-app and push notifications (complete)
 
 **Goal:** Add notification inbox and provider-backed delivery without putting provider logic in feature code.
 
 **Schema/models:** `notifications`, `user_push_tokens`.
+
+**Delivered:** the inbox and token registry, ownership-checked read state, unique `dedupe_key` emission from friend, article-interaction, community, messaging, and challenge services, a replaceable push boundary with an FCM HTTP v1 adapter and a disabled fallback, bounded retry and invalid-token cleanup, a mobile notification center with unread badges, permission states, token registration, and deep links.
+
+Emitted events: friend requests and acceptances; article comments (author and parent comment author, never self); article upvotes and downvotes (article submitter); community invitations; new community posts (active members); community post comments and replies (post author and parent comment author, never self); community post upvotes and downvotes (post author); post approval and rejection (post author); incoming join requests (community owner only, since only owners review them); approved join requests (requester); new messages; and challenge generation and completion. `NotificationType` gained `COMMUNITY_JOIN_APPROVED`, `COMMUNITY_POST_CREATED`, `ARTICLE_UPVOTE`, `ARTICLE_DOWNVOTE`, `COMMUNITY_POST_UPVOTE`, `COMMUNITY_POST_DOWNVOTE`, `COMMUNITY_POST_COMMENT`, and `COMMUNITY_JOIN_REQUEST` across migrations `20261205100000_phase_8_community_challenge_notifications` and `20261205120000_phase_8_social_interaction_notifications`; new enum values are appended so existing rows stay valid.
+
+**Known Phase 8 limitations:**
+
+- Push delivery is attempted in-process after the inbox write; there is no durable queue or delivery tracking yet.
+- Badge award rules do not exist, so `BADGE_EARNED` is only reachable through the emission helper.
+- Live push delivery has not been exercised against Firebase or APNs credentials; the mobile screens typecheck but have not been run on a device.
+- iOS receives an APNs token, which the FCM HTTP v1 adapter cannot address directly and needs an APNs bridge or the Expo Push Service.
 
 **Backend:**
 

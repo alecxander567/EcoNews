@@ -81,6 +81,9 @@ model User {
   userPoints               UserPoints?
   userStreak               UserStreak?
   badges                   UserBadge[]
+  notificationsReceived    Notification[]           @relation("NotificationRecipient")
+  notificationsActed       Notification[]           @relation("NotificationActor")
+  pushTokens               UserPushToken[]
 
   @@map("users")
 }
@@ -843,4 +846,73 @@ model UserStreak {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_streaks")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 8 — In-app and push notifications
+// ---------------------------------------------------------------------------
+
+enum NotificationType {
+  FRIEND_REQUEST
+  FRIEND_ACCEPTED
+  ARTICLE_VOTE
+  ARTICLE_COMMENT
+  COMMUNITY_INVITATION
+  COMMUNITY_JOIN_APPROVED
+  COMMUNITY_POST_CREATED
+  COMMUNITY_POST_APPROVED
+  COMMUNITY_POST_REJECTED
+  NEW_MESSAGE
+  CHALLENGE_AVAILABLE
+  CHALLENGE_COMPLETED
+  BADGE_EARNED
+  SYSTEM
+  ARTICLE_UPVOTE
+  ARTICLE_DOWNVOTE
+  COMMUNITY_POST_UPVOTE
+  COMMUNITY_POST_DOWNVOTE
+  COMMUNITY_POST_COMMENT
+  COMMUNITY_JOIN_REQUEST
+}
+
+enum PushPlatform {
+  ANDROID
+  IOS
+}
+
+model Notification {
+  id               String           @id @default(uuid()) @db.VarChar(36)
+  userId           String           @map("user_id") @db.VarChar(36)
+  actorId          String?          @map("actor_id") @db.VarChar(36)
+  notificationType NotificationType @map("notification_type")
+  referenceType    String?          @map("reference_type") @db.VarChar(60)
+  referenceId      String?          @map("reference_id") @db.VarChar(36)
+  // A deterministic event key makes repeated domain-service calls idempotent.
+  dedupeKey        String?          @unique @map("dedupe_key") @db.VarChar(200)
+  isRead           Boolean          @default(false) @map("is_read")
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  recipient User  @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor     User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+  @@index([actorId])
+  @@map("notifications")
+}
+
+model UserPushToken {
+  id         String       @id @default(uuid()) @db.VarChar(36)
+  userId     String       @map("user_id") @db.VarChar(36)
+  // Provider device tokens are short in practice; a bounded unique column keeps
+  // the index portable to both MySQL and PostgreSQL.
+  token      String       @unique @db.VarChar(512)
+  platform   PushPlatform
+  deviceId   String?      @map("device_id") @db.VarChar(200)
+  lastUsedAt DateTime?    @map("last_used_at")
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_push_tokens")
 }

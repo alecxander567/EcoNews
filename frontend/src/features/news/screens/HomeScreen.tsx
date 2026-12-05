@@ -11,6 +11,7 @@ import {
   LoadingState,
 } from "../../../components/ui/StateViews";
 import { colors, radius, spacing } from "../../../theme";
+import { useUnreadNotificationCount } from "../../notifications/hooks/useNotifications";
 import { ArticleCard } from "../components/ArticleCard";
 import { useToggleBookmark } from "../hooks/useBookmarks";
 import { articleErrorMessage, useArticles } from "../hooks/useArticles";
@@ -19,6 +20,7 @@ import { useCategories } from "../hooks/useCategories";
 export function HomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const toggleBookmark = useToggleBookmark();
+  const unreadNotifications = useUnreadNotificationCount();
   const { data: categories = [] } = useCategories();
   const { data, isPending, isFetching, isError, error, refetch } = useArticles({
     category: selectedCategory ?? undefined,
@@ -89,6 +91,35 @@ export function HomeScreen() {
                 <Text style={styles.eyebrow}>ECO - CONSCIOUS LIVING</Text>
                 <Text style={styles.headline}>EcoNews</Text>
               </View>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  unreadNotifications.data?.count
+                    ? `Open notifications, ${unreadNotifications.data.count} unread`
+                    : "Open notifications"
+                }
+                onPress={() => router.push("/notifications")}
+                style={({ pressed }) => [
+                  styles.bellButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name="notifications-outline"
+                  size={22}
+                  color={colors.primary}
+                />
+                {unreadNotifications.data?.count ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeLabel}>
+                      {unreadNotifications.data.count > 99
+                        ? "99+"
+                        : unreadNotifications.data.count}
+                    </Text>
+                  </View>
+                ) : null}
+              </Pressable>
             </View>
             <Text style={styles.subtitle}>Stories for a greener tomorrow.</Text>
 
@@ -192,6 +223,33 @@ const styles = StyleSheet.create({
   brandText: {
     flex: 1,
     gap: spacing.xs,
+  },
+  bellButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    backgroundColor: colors.danger,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.surface,
   },
   eyebrow: {
     fontSize: 10,

@@ -97,3 +97,9 @@ export const challengeWriteRateLimiter = createRateLimiter({
   windowMs: env.CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS,
   max: env.CHALLENGE_WRITE_RATE_LIMIT_MAX,
 });
+
+/** Covers notification read-state changes and push-token registration. */
+export const notificationWriteRateLimiter = createRateLimiter({
+  windowMs: env.NOTIFICATION_WRITE_RATE_LIMIT_WINDOW_MS,
+  max: env.NOTIFICATION_WRITE_RATE_LIMIT_MAX,
+});

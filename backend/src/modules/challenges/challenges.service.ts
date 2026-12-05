@@ -1,6 +1,8 @@
 import { Prisma } from '@prisma/client';
 
 import { HttpError } from '../../shared/errors/http-error';
+import { notificationsRepository } from '../notifications/notifications.repository';
+import { notificationsService } from '../notifications/notifications.service';
 import {
   challengesRepository,
   toUserChallengeCompletionDto,
@@ -28,6 +30,24 @@ function conflict(message: string, code: string): HttpError {
 }
 
 const DAILY_CHALLENGE_COUNT = 5;
+
+/**
+ * One "challenges are ready" notification per user per day. Generation can run
+ * from a request or a future scheduler, so the dedupe key keeps it idempotent.
+ */
+async function notifyDailyChallengesAvailable(date: string): Promise<void> {
+  const userIds = await notificationsRepository.findActiveUserIds();
+
+  await notificationsService.notifyMany(
+    userIds.map((userId) => ({
+      userId,
+      type: 'CHALLENGE_AVAILABLE' as const,
+      referenceType: 'DAILY_CHALLENGE',
+      referenceId: null,
+      dedupeKey: `challenge_available:${date}:${userId}`,
+    })),
+  );
+}
 
 function todayDateString(): string {
   return new Date().toISOString().split('T')[0];
@@ -151,6 +171,10 @@ export const challengesService = {
       throw error;
     }
 
+    if (created.length > 0) {
+      await notifyDailyChallengesAvailable(targetDate);
+    }
+
     return created;
   },
   async completeChallenge(
@@ -179,7 +203,7 @@ export const challengesService = {
     }
 
     try {
-      return await prisma.$transaction(async (tx) => {
+      const result = await prisma.$transaction(async (tx) => {
         // Re-check inside the transaction so concurrent completes cannot double-reward.
         const claimed = await challengesRepository.findUserCompletion(tx, userId, dailyChallengeId);
         if (claimed && claimed.status !== 'REVOKED') {
@@ -221,6 +245,18 @@ export const challengesService = {
           alreadyCompleted: false,
         };
       });
+
+      if (!result.alreadyCompleted) {
+        await notificationsService.notify({
+          userId,
+          type: 'CHALLENGE_COMPLETED',
+          referenceType: 'DAILY_CHALLENGE',
+          referenceId: dailyChallengeId,
+          dedupeKey: `challenge_completed:${result.completion.id}`,
+        });
+      }
+
+      return result;
     } catch (error) {
       if (isRetryableWriteConflict(error)) {
         // A concurrent retry committed first; report the stored completion so

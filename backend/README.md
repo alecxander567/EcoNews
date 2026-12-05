@@ -1,6 +1,6 @@
 # EcoNews — Express backend
 
-REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model, Phase 3 adds votes, comments, bookmarks, and user submissions, and Phase 4 adds public profiles, profile updates, and mutual friendships, and Phase 7 adds daily challenges and gamification.
+REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model, Phase 3 adds votes, comments, bookmarks, and user submissions, Phase 4 adds public profiles, profile updates, and mutual friendships, Phase 7 adds daily challenges and gamification, and Phase 8 adds the notification inbox and push-token registry.
 
 ## Structure
 
@@ -12,6 +12,7 @@ src/
       infrastructure/
     database/                # Prisma client and connectivity check
     logging/                 # Structured logger
+    push/                    # Replaceable push provider + FCM HTTP v1 adapter
   sockets/                   # Authenticated Socket.IO gateway and event contracts
   shared/
     errors/                  # Shared HTTP error type
@@ -25,6 +26,7 @@ src/
     friends/                 # friend requests, friendships, block-aware lookups
     health/                  # Health check, including database status
     messages/                # conversations, message history, read receipts
+    notifications/           # inbox, read state, push-token registry, emission
     users/                   # current user, public profiles, profile updates
 prisma/
   schema.prisma              # Implementation source of truth
@@ -39,9 +41,10 @@ tests/
   communities.test.ts        # Phase 5 community, post, and moderation tests
   messaging.test.ts          # Phase 6 REST and Socket.IO messaging tests
   challenges.test.ts         # Phase 7 challenge, points, streak, and retry tests
+  notifications.test.ts      # Phase 8 inbox, token ownership, dedupe, and push tests
 ```
 
-Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Identity, articles, interactions, profiles/friendships, communities, messaging, and challenges/gamification are persisted; later domains remain deferred to later phases.
+Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Identity, articles, interactions, profiles/friendships, communities, messaging, challenges/gamification, and notifications are persisted; later domains remain deferred to later phases.
 
 ## Setup
 
@@ -82,6 +85,12 @@ npm run dev
 | `MESSAGE_WRITE_RATE_LIMIT_MAX`            | `120`         | Maximum messaging writes per window and client.                                         |
 | `CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS`    | `60000`       | Fixed-window size for challenge generation, completion, and revocation writes.          |
 | `CHALLENGE_WRITE_RATE_LIMIT_MAX`          | `60`          | Maximum challenge writes per window and client.                                         |
+| `NOTIFICATION_WRITE_RATE_LIMIT_WINDOW_MS` | `60000`       | Fixed-window size for notification read-state and push-token writes.                    |
+| `NOTIFICATION_WRITE_RATE_LIMIT_MAX`       | `120`         | Maximum notification writes per window and client.                                      |
+| `PUSH_DELIVERY_MAX_ATTEMPTS`              | `2`           | Best-effort provider attempts per device token (maximum 5).                             |
+| `FIREBASE_PROJECT_ID`                     | unset         | FCM project id; push is disabled when any Firebase value is missing.                    |
+| `FIREBASE_CLIENT_EMAIL`                   | unset         | FCM service-account client email.                                                       |
+| `FIREBASE_PRIVATE_KEY`                    | unset         | FCM service-account private key; escape newlines as `\n` in a single-line env value.    |
 | `SEED_ADMIN_EMAIL`                        | unset         | Optional local seed email. Seed is skipped when any seed value is missing.              |
 | `SEED_ADMIN_PASSWORD`                     | unset         | Local-only seed password, minimum 8 characters.                                         |
 | `SEED_ADMIN_USERNAME`                     | unset         | Local seed profile username.                                                            |
@@ -141,6 +150,12 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 | POST   | `/api/v1/challenges/daily-challenges/:dailyChallengeId/revoke`       | Revoke the caller's completion and recompute rewards.                       |
 | GET    | `/api/v1/challenges/me/gamification`                                 | Points, streak, badges, and recent completions for the caller.              |
 | GET    | `/api/v1/challenges/me/completions`                                  | Paginated completion history for the caller.                                |
+| GET    | `/api/v1/notifications`                                              | Paginated inbox; optional `unreadOnly`, `page`, `limit`.                    |
+| GET    | `/api/v1/notifications/unread-count`                                 | Unread notification count for the caller.                                   |
+| POST   | `/api/v1/notifications/:notificationId/read`                         | Mark one owned notification as read.                                        |
+| POST   | `/api/v1/notifications/read-all`                                     | Mark every unread notification as read.                                     |
+| POST   | `/api/v1/notifications/push-tokens`                                  | Register or reassign a device push token for the caller.                    |
+| DELETE | `/api/v1/notifications/push-tokens`                                  | Remove an owned device push token.                                          |
 | POST   | `/api/v1/communities`                                                | Create a community; the creator becomes `OWNER` in one transaction.         |
 | GET    | `/api/v1/communities`                                                | Paginated discovery; optional `search`, `page`, `limit`.                    |
 | GET    | `/api/v1/communities/:communityId`                                   | Community detail with the viewer's role and status.                         |
@@ -216,7 +231,7 @@ Phase 4 adds the social identity layer.
 
 ## Communities and community posts
 
-Phase 5 is complete. It adds the eight community tables and their roles, invitations, posts, and moderation; notifications and attachment uploads remain deferred to their provider phases.
+Phase 5 is complete. It adds the eight community tables and their roles, invitations, posts, and moderation; attachment uploads remain deferred, and community notifications were wired in Phase 8.
 
 - Community creation inserts the community and its `OWNER` membership in one transaction. Explicit slugs must be unique; generated slugs get a numeric suffix.
 - Joining creates an `ACTIVE` membership for the owner's friends and a `PENDING` request for everyone else; the owner approves or rejects pending requests from a dedicated queue, and `PENDING` members are excluded from the member list and writes. Duplicate active joins return `ALREADY_MEMBER`, and `BANNED` members get `MEMBERSHIP_BANNED` on join, posts, votes, and comments.
@@ -278,6 +293,20 @@ Phase 7 is complete. It adds `challenge_categories`, `challenge_templates`, `dai
 
 The daily selection is generated lazily rather than by a scheduler, generation is not yet restricted to an admin role, and no badge award rule engine exists; those are documented Phase 7 limitations. Badge rows already present in `user_badges` are returned. Challenge behavior is covered by `backend/tests/challenges.test.ts` (19 tests).
 
+## Notifications
+
+Phase 8 is complete. It adds `notifications` and `user_push_tokens` plus a notifications module and a replaceable push provider in `src/infrastructure/push`.
+
+- `GET /notifications` paginates newest-first, can filter to unread rows, and returns the current unread count alongside the page. `GET /notifications/unread-count` is the lightweight badge query.
+- `POST /notifications/:id/read` and `POST /notifications/read-all` only affect rows owned by the authenticated user; another user's id returns `NOTIFICATION_NOT_FOUND`.
+- Push tokens are unique per device. Registering the same token again updates its platform/device metadata and assigns it to the latest authenticated owner; deletion only succeeds for the current owner. Token and notification writes share the `NOTIFICATION_WRITE_RATE_LIMIT_*` limiter.
+- Notifications are emitted by the owning domain services for friend requests and acceptances; article comments and replies; article upvotes and downvotes to the submitter; community invitations; new community posts to active members; community post comments and replies to the post author and parent comment author; community post upvotes and downvotes to the post author; post approval/rejection; incoming join requests to the community owner; approved join requests to the requester; new messages; and challenge generation and completion. Self-interactions are never notified. A nullable unique `dedupe_key` makes repeated service calls idempotent, including vote changes in either direction, while `ARTICLE_UPVOTE`/`ARTICLE_DOWNVOTE` and `COMMUNITY_POST_UPVOTE`/`COMMUNITY_POST_DOWNVOTE` keep the direction visible to the client. A badge emission helper is available for a future award rule engine.
+- The inbox row is written before push delivery is attempted. The FCM HTTP v1 adapter signs a service-account assertion with Node crypto, sends one request per token, retries transient failures up to `PUSH_DELIVERY_MAX_ATTEMPTS`, and deletes tokens the provider reports as unregistered. Provider errors never fail the original domain operation.
+- Push payload copy is generic and contains no message, comment, or post content. `UserSettings.pushEnabled` gates push only; the in-app inbox always persists. When Firebase configuration is absent, a disabled provider reports delivery as skipped, so local development and the inbox work without push credentials.
+- Push delivery is currently attempted in-process after the inbox write rather than through a durable queue; a queue and delivery tracking remain the documented scale path.
+
+Notification behavior is covered by `backend/tests/notifications.test.ts` (25 tests), including ownership isolation, deduplication, recipient selection for comments, replies, votes, join requests, and messages, self-notification suppression, token reassignment, retry, invalid-token cleanup, disabled-provider behavior, and push-disabled settings. The adapter expects FCM registration tokens. The mobile client obtains a native device token through Expo Notifications: Android yields an FCM token, while iOS yields an APNs token that FCM HTTP v1 cannot address directly. Production iOS delivery therefore needs an APNs bridge or the Expo Push Service, and live delivery has not been exercised on a device.
+
 ## Scripts
 
 - `npm run dev` — tsx watch mode
@@ -295,8 +324,8 @@ The daily selection is generated lazily rather than by a scheduler, generation i
 
 Tests run against a separate database named `econews_test`, derived from `DATABASE_URL`. Set `TEST_DATABASE_URL` to override it. The global setup creates the database if needed and applies all migrations with `prisma migrate deploy`; each test clears every migrated table in foreign-key-safe order.
 
-Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, canonical-URL uniqueness, vote uniqueness and replacement, bookmark idempotency and ownership isolation, comment pagination/replies/ownership, submission URL normalization, duplication, and invalid-URL rejection, and profile/friendship behavior: public-profile field privacy, block-hidden profiles, profile updates and empty payloads, self/duplicate/reverse-direction requests, decline and cancel reopening a pair, receiver/sender ownership, friendship creation and listing from both sides, removal, friendship status, community owner insertion, slug conflicts, join and ban rules, sent-invitation listing and owner/admin authorization, approval and rejection logging, moderation authorization, vote replacement, community comment replies, edits, and ownership, source-link validation, moderator auto-publish, and self-approval refusal. Messaging coverage adds direct-conversation friendship rules, sorted direct keys, community conversation reuse and ban enforcement, non-participant read/write refusal, duplicate `clientMessageId` replay, read receipts and unread counts, unauthenticated socket rejection, socket delivery after persistence, and typing/read broadcasts. Challenge coverage adds authentication, lazy and repeated generation, completion and proof storage, duplicate and concurrent completion, revocation and derived totals, invalid dates, unknown identifiers, and HTTP(S)-only proof links.
+Coverage includes duplicate email/username, invalid email and password, refresh rotation and old-token reuse, expired and revoked sessions, suspended-account access, missing/invalid bearer tokens, absence of password/refresh hashes from responses, article pagination and ordering, slug category filtering, title/summary/excerpt search, malformed article queries, missing/archived article details, category ordering, DTO shape, canonical-URL uniqueness, vote uniqueness and replacement, bookmark idempotency and ownership isolation, comment pagination/replies/ownership, submission URL normalization, duplication, and invalid-URL rejection, and profile/friendship behavior: public-profile field privacy, block-hidden profiles, profile updates and empty payloads, self/duplicate/reverse-direction requests, decline and cancel reopening a pair, receiver/sender ownership, friendship creation and listing from both sides, removal, friendship status, community owner insertion, slug conflicts, join and ban rules, sent-invitation listing and owner/admin authorization, approval and rejection logging, moderation authorization, vote replacement, community comment replies, edits, and ownership, source-link validation, moderator auto-publish, and self-approval refusal. Messaging coverage adds direct-conversation friendship rules, sorted direct keys, community conversation reuse and ban enforcement, non-participant read/write refusal, duplicate `clientMessageId` replay, read receipts and unread counts, unauthenticated socket rejection, socket delivery after persistence, and typing/read broadcasts. Challenge coverage adds authentication, lazy and repeated generation, completion and proof storage, duplicate and concurrent completion, revocation and derived totals, invalid dates, unknown identifiers, and HTTP(S)-only proof links. Notification coverage adds inbox ownership and pagination, unread counts, mark-all, friend/comment/message/approval emission, dedupe-key idempotency, token registration and reassignment, owner-only removal, transient retry, invalid-token cleanup, disabled-provider behavior, and push-disabled settings.
 
 ## Status
 
-Phases 1-7 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, profiles/mutual friendships, communities/community posts, messaging/realtime delivery, and daily challenges/gamification. The six identity tables, seven news read-model tables, four interaction tables, two social tables, eight community tables, five messaging tables, and ten challenge/gamification tables are migrated. Auth/users, article, interaction, friend, community, messaging, and challenge endpoints are tested, category and challenge-template seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile, friend, community, messaging, and challenge flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance, community creation, and challenge completion are transactional, friendship, community, messaging, and challenge writes are rate-limited, and the mobile screens have not been run on a device. PostgreSQL migration, shared rate limiting, email verification, password reset, submission approval tooling, ingestion, article-view recording, badge award rules, scheduled challenge generation, and push/email providers are deferred to later phases.
+Phases 1-8 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, profiles/mutual friendships, communities/community posts, messaging/realtime delivery, daily challenges/gamification, and the notification inbox with push delivery. The six identity tables, seven news read-model tables, four interaction tables, two social tables, eight community tables, five messaging tables, ten challenge/gamification tables, and two notification tables are migrated. Auth/users, article, interaction, friend, community, messaging, challenge, and notification endpoints are tested, category and challenge-template seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile, friend, community, messaging, challenge, and notification flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance, community creation, and challenge completion are transactional, friendship, community, messaging, challenge, and notification writes are rate-limited, and the mobile screens have not been run on a device. Push delivery uses FCM when credentials are configured and degrades to inbox-only when they are absent; provider delivery has not been exercised against live Firebase/APNs credentials. PostgreSQL migration, shared rate limiting, email verification, password reset, submission approval tooling, ingestion, article-view recording, badge award rules, scheduled challenge generation, a durable push queue, and email providers are deferred to later phases.

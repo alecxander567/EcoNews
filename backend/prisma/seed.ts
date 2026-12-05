@@ -1,6 +1,7 @@
+/// <reference types="node" />
 import 'dotenv/config';
 
-import { PrismaClient, type PlatformRole } from '@prisma/client';
+import { PrismaClient, type ArticleSourceType, type PlatformRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
 import { ARTICLE_CATEGORIES, DEMO_ARTICLES, DEMO_SOURCE } from './seed-data';
@@ -79,6 +80,113 @@ async function seedAdmin(identity: SeedIdentity): Promise<void> {
   console.log(`Seed admin created (${identity.email}).`);
 }
 
+interface SeedIngestionSource {
+  externalSourceKey: string;
+  name: string;
+  sourceType: ArticleSourceType;
+  websiteUrl: string;
+  feedUrl: string | null;
+  requiresValue: string;
+}
+
+function envValue(name: string): string | null {
+  return process.env[name]?.trim() || null;
+}
+
+/**
+ * Provider rows are seeded from environment configuration only. A source is
+ * skipped when its key or feed URL is missing, so a fresh checkout still seeds.
+ */
+function buildIngestionSources(): SeedIngestionSource[] {
+  const definitions: SeedIngestionSource[] = [
+    {
+      externalSourceKey: 'gnews',
+      name: 'GNews',
+      sourceType: 'API',
+      websiteUrl: 'https://gnews.io',
+      feedUrl: null,
+      requiresValue: 'GNEWS_API_KEY',
+    },
+    {
+      externalSourceKey: 'newsdata',
+      name: 'NewsData.io',
+      sourceType: 'API',
+      websiteUrl: 'https://newsdata.io',
+      feedUrl: null,
+      requiresValue: 'NEWS_DATA_IO_API_KEY',
+    },
+    {
+      externalSourceKey: 'guardian',
+      name: 'The Guardian',
+      sourceType: 'API',
+      websiteUrl: 'https://www.theguardian.com',
+      feedUrl: null,
+      requiresValue: 'THE_GUARDIAN_KEY',
+    },
+    {
+      externalSourceKey: 'nasa',
+      name: 'NASA APOD',
+      sourceType: 'API',
+      websiteUrl: 'https://apod.nasa.gov',
+      feedUrl: null,
+      requiresValue: 'NASA_API_KEY',
+    },
+    {
+      externalSourceKey: 'mongabay',
+      name: 'Mongabay',
+      sourceType: 'RSS',
+      websiteUrl: 'https://news.mongabay.com',
+      feedUrl: envValue('MONGABAY_RSS_URL'),
+      requiresValue: 'MONGABAY_RSS_URL',
+    },
+    {
+      externalSourceKey: 'gdelt',
+      name: 'GDELT Project',
+      sourceType: 'RSS',
+      websiteUrl: 'https://blog.gdeltproject.org',
+      feedUrl: envValue('GDELT_PROJECT_RSS_URL'),
+      requiresValue: 'GDELT_PROJECT_RSS_URL',
+    },
+  ];
+
+  return definitions.filter((definition) =>
+    definition.feedUrl ? true : Boolean(envValue(definition.requiresValue)),
+  );
+}
+
+async function seedIngestionSources(): Promise<void> {
+  const definitions = buildIngestionSources();
+
+  if (definitions.length === 0) {
+    console.log('Ingestion sources skipped: set provider API keys or RSS feed URLs to seed them.');
+    return;
+  }
+
+  for (const definition of definitions) {
+    const existing = await prisma.articleSource.findFirst({
+      where: { externalSourceKey: definition.externalSourceKey },
+      select: { id: true },
+    });
+
+    const data = {
+      name: definition.name,
+      sourceType: definition.sourceType,
+      websiteUrl: definition.websiteUrl,
+      feedUrl: definition.feedUrl,
+      externalSourceKey: definition.externalSourceKey,
+      isActive: true,
+    };
+
+    if (existing) {
+      await prisma.articleSource.update({ where: { id: existing.id }, data });
+    } else {
+      await prisma.articleSource.create({ data });
+    }
+  }
+
+  console.log(`Seeded ${definitions.length} ingestion sources.`);
+}
+
 async function seedCategories(): Promise<void> {
   for (const category of ARTICLE_CATEGORIES) {
     await prisma.articleCategory.upsert({
@@ -105,7 +213,8 @@ async function seedDemoArticles(): Promise<void> {
       where: { name: DEMO_SOURCE.name },
     })) ??
     (await prisma.articleSource.create({
-      data: DEMO_SOURCE,
+      // Editorial demo content is never polled by ingestion.
+      data: { ...DEMO_SOURCE, isActive: false },
     }));
 
   for (const article of DEMO_ARTICLES) {
@@ -293,6 +402,7 @@ async function main(): Promise<void> {
   await seedCategories();
   await seedChallenges();
   await seedDemoArticles();
+  await seedIngestionSources();
 
   const identity = readSeedIdentity();
 

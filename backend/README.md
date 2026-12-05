@@ -92,11 +92,18 @@ npm run dev
 | `NOTIFICATION_WRITE_RATE_LIMIT_MAX`       | `120`         | Maximum notification writes per window and client.                                      |
 | `PUSH_DELIVERY_MAX_ATTEMPTS`              | `2`           | Best-effort provider attempts per device token (maximum 5).                             |
 | `INGESTION_ENABLED`                       | `false`       | Enable the in-process news ingestion scheduler on startup.                              |
-| `INGESTION_INTERVAL_MINUTES`              | `30`          | Minutes between scheduled ingestion runs (maximum 1440).                                |
-| `INGESTION_TIMEOUT_MS`                    | `10000`       | Per-provider fetch timeout in milliseconds.                                             |
+| `INGESTION_INTERVAL_MINUTES`              | `30`          | Minutes between scheduled ingestion runs (maximum 10080, one week).                     |
+| `INGESTION_TIMEOUT_MS`                    | `10000`       | Per-provider fetch timeout in milliseconds; GDELT's DOC API needs about `30000`.        |
 | `INGESTION_MAX_ITEMS_PER_SOURCE`          | `50`          | Maximum provider items processed per source and run.                                    |
 | `INGESTION_TRIGGER_TOKEN`                 | unset         | Shared token for the operational ingestion endpoints; they are disabled when unset.     |
-| `NEWS_API_KEY`                            | unset         | Key sent to JSON news API sources as `x-api-key`; RSS sources need no key.              |
+| `NEWS_API_KEY`                            | unset         | Key sent to generic JSON news API sources as `x-api-key`; RSS sources need no key.      |
+| `GNEWS_API_KEY`                           | unset         | GNews v4 key; disables the GNews source when unset.                                     |
+| `NEWS_DATA_IO_API_KEY`                    | unset         | NewsData.io key; disables the NewsData.io source when unset.                            |
+| `THE_GUARDIAN_KEY`                        | unset         | Guardian Open Platform key; disables the Guardian source when unset.                    |
+| `NASA_API_KEY`                            | unset         | NASA API key used for the APOD source; disabled when unset.                             |
+| `GDELT_PROJECT_RSS_URL`                   | unset         | GDELT feed URL seeded as an RSS source (use `https://blog.gdeltproject.org/feed/`).     |
+| `MONGABAY_RSS_URL`                        | unset         | Mongabay feed URL seeded as an RSS source.                                              |
+| `NOAA_RSS_URL` / `UNEP_RSS_URL`           | unset         | Optional RSS feed URLs seeded as sources; leave unset until a real feed URL is known.   |
 | `URL_PREVIEW_TIMEOUT_MS`                  | `5000`        | URL preview fetch timeout in milliseconds.                                              |
 | `URL_PREVIEW_MAX_BYTES`                   | `1048576`     | Maximum HTML bytes read for a preview (5 MiB maximum).                                  |
 | `URL_PREVIEW_MAX_REDIRECTS`               | `3`           | Maximum revalidated redirects per preview (10 maximum).                                 |
@@ -228,11 +235,12 @@ Phase 2 persists the news domain: sources, articles, categories, tags, category/
 
 Phase 9 populates the Phase 2 article read model from external sources and validates user-submitted links.
 
-- Provider contracts live in `src/infrastructure/news`. `RssNewsProvider` parses RSS 2.0 and Atom without a new dependency, and `JsonNewsApiProvider` accepts a JSON list under the root, `articles`, `results`, `data`, or `items`. Sources with `sourceType: API` use the JSON adapter and every other type uses RSS; `NEWS_API_KEY` is sent as an `x-api-key` header and is never stored in the database.
+- Provider contracts live in `src/infrastructure/news`. `NewsSource.externalSourceKey` selects the adapter: `gnews`, `newsdata`, `guardian`, and `nasa` have provider-specific adapters, while any other key falls back to `RssNewsProvider` (RSS 2.0/Atom, no new dependency) or the generic `JsonNewsApiProvider` for `sourceType: API`. Each adapter reads its key from the environment, so no key is ever stored in the database; a missing key makes that source fail with a clear health error.
+- `npm run db:seed` upserts one source per configured provider or feed URL (`externalSourceKey` is the stable identity), and `npm run ingest` runs a single ingestion pass outside the server process. `INGESTION_INTERVAL_MINUTES=10080` refreshes articles weekly. The RSS adapter retries once on `429`/`503`, and GDELT's DOC API needs the longer `INGESTION_TIMEOUT_MS=30000`.
 - `startNewsIngestionScheduler()` runs once on startup and then every `INGESTION_INTERVAL_MINUTES` when `INGESTION_ENABLED=true`. Overlapping runs are skipped, a failing source never aborts the remaining sources, and the timer is unref'd and cleared on shutdown. `POST /articles/ingestion/run` triggers a run on demand with the shared `INGESTION_TRIGGER_TOKEN`.
 - Ingestion normalizes each link with the Phase 3 canonicalizer, so tracking parameters, fragments, trailing slashes, and default ports collapse into one article. `Article.canonicalUrl` stays the unique dedupe key, and a unique-constraint race falls back to an update.
 - Malformed items (missing title, unsupported scheme, or a canonical URL longer than the 768-character index limit) are counted and skipped instead of failing the source.
-- Ingestion only writes feed-managed fields. `Article.editoriallyManaged` locks an article so later runs leave its title, summary, excerpt, image, publisher, status, and publication date untouched.
+- Ingestion only writes feed-managed fields. `Article.editoriallyManaged` locks an article so later runs leave its title, summary, excerpt, image, publisher, status, and publication date untouched. Repeated weekly runs therefore refresh provider content without duplicating rows.
 - Source health is persisted on `article_sources` (`lastFetchedAt`, `lastSuccessAt`, `lastFailureAt`, `consecutiveFailures`, `lastError`). A successful run resets the failure count and clears the error; `GET /articles/ingestion/sources` exposes the health for operators.
 - `POST /articles/url-preview` fetches a page through the SSRF guard and returns Open Graph/HTML metadata plus an `alreadyOnEcoNews` flag. Submission validation rejects private, loopback, link-local, metadata, and single-label hosts before a submission is stored.
 - SSRF protection rejects non-HTTP(S) schemes, embedded credentials, and IPv4/IPv6 private, loopback, link-local, unique-local, multicast, and documentation ranges. DNS answers are checked too, so a public hostname resolving to a private address is refused; every redirect hop is revalidated, redirects are capped, and responses are https-only, HTML-only, size-limited, and time-limited.

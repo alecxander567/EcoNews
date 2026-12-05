@@ -48,12 +48,19 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
-  INGESTION_INTERVAL_MINUTES: z.coerce.number().int().positive().max(1440).default(30),
+  // 10080 minutes is one week, so a weekly refresh is expressible directly.
+  INGESTION_INTERVAL_MINUTES: z.coerce.number().int().positive().max(10_080).default(30),
   INGESTION_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(10_000),
   INGESTION_MAX_ITEMS_PER_SOURCE: z.coerce.number().int().positive().max(200).default(50),
   // Shared secret for the manual ingestion trigger. The endpoint is disabled when unset.
   INGESTION_TRIGGER_TOKEN: z.string().min(16).optional(),
   NEWS_API_KEY: z.string().optional(),
+  // Per-provider keys. Each adapter stays disabled (and its source fails with a
+  // clear health error) while the corresponding key is unset.
+  GNEWS_API_KEY: z.string().optional(),
+  NEWS_DATA_IO_API_KEY: z.string().optional(),
+  THE_GUARDIAN_KEY: z.string().optional(),
+  NASA_API_KEY: z.string().optional(),
 
   // Phase 9 SSRF-safe URL previews.
   URL_PREVIEW_TIMEOUT_MS: z.coerce.number().int().positive().max(30_000).default(5_000),

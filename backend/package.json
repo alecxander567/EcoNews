@@ -13,6 +13,7 @@
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
+    "ingest": "tsx prisma/run-ingestion.ts",
     "db:studio": "prisma studio",
     "test": "vitest run",
     "test:watch": "vitest",

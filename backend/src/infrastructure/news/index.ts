@@ -1,8 +1,12 @@
 import type { ArticleSourceType } from '@prisma/client';
 
 import { env } from '../../config/env';
+import { GNewsProvider } from './gnews.provider';
+import { GuardianProvider } from './guardian.provider';
 import { JsonNewsApiProvider } from './json-api.provider';
+import { NasaApodProvider } from './nasa.provider';
 import type { NewsProvider, NewsSourceConfig } from './news.types';
+import { NewsDataProvider } from './newsdata.provider';
 import { RssNewsProvider } from './rss.provider';
 import {
   fetchUrlPreview,
@@ -12,7 +16,25 @@ import {
 
 export type { NewsProvider, NewsSourceConfig } from './news.types';
 
+/**
+ * Provider selection. `externalSourceKey` names the adapter so one database row
+ * maps to exactly one provider; sources without a known adapter fall back to
+ * the generic JSON/RSS behaviour.
+ */
 export function defaultNewsProvider(source: NewsSourceConfig): NewsProvider {
+  switch (source.externalSourceKey) {
+    case 'gnews':
+      return new GNewsProvider(env.GNEWS_API_KEY?.trim() || null);
+    case 'newsdata':
+      return new NewsDataProvider(env.NEWS_DATA_IO_API_KEY?.trim() || null);
+    case 'guardian':
+      return new GuardianProvider(env.THE_GUARDIAN_KEY?.trim() || null);
+    case 'nasa':
+      return new NasaApodProvider(env.NASA_API_KEY?.trim() || null);
+    default:
+      break;
+  }
+
   if (source.sourceType === ('API' as ArticleSourceType)) {
     return new JsonNewsApiProvider(env.NEWS_API_KEY?.trim() || null);
   }

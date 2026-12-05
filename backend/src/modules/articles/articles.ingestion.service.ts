@@ -123,10 +123,8 @@ export const articlesIngestionService = {
       };
 
       try {
-        if (!source.feedUrl) {
-          throw new HttpError(400, 'Source has no feed URL.', 'SOURCE_FEED_MISSING');
-        }
-
+        // Provider adapters either use their documented default endpoint or
+        // require the source's feedUrl, so a missing URL is their error to report.
         const provider = getNewsProvider(toSourceConfig(source));
         const items = await provider.fetchLatest(toSourceConfig(source), {
           timeoutMs: env.INGESTION_TIMEOUT_MS,

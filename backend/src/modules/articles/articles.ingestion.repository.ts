@@ -31,6 +31,9 @@ export const articleIngestionRepository = {
     return prisma.articleSource.findMany({
       where: {
         isActive: true,
+        // Editorial-only sources (for example the demo desk) have neither a feed
+        // URL nor a provider adapter and must never be polled.
+        OR: [{ feedUrl: { not: null } }, { externalSourceKey: { not: null } }],
         ...(sourceIds && sourceIds.length > 0 ? { id: { in: sourceIds } } : {}),
       },
       select: {

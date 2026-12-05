@@ -34,13 +34,10 @@ export function useCompleteChallenge() {
   return useMutation<
     ChallengeCompletionResult,
     Error,
-    { dailyChallengeId: string; proofUrl?: string }
+    { dailyChallengeId: string }
   >({
-    mutationFn: ({ dailyChallengeId, proofUrl }) =>
-      challengesService.completeChallenge(
-        dailyChallengeId,
-        proofUrl ? { proofUrl } : {},
-      ),
+    mutationFn: ({ dailyChallengeId }) =>
+      challengesService.completeChallenge(dailyChallengeId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: challengeKeys.all });
     },

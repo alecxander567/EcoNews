@@ -21,11 +21,10 @@ export const challengesService = {
 
   completeChallenge(
     dailyChallengeId: string,
-    input: { proofUrl?: string } = {},
   ): Promise<ChallengeCompletionResult> {
     return request<ChallengeCompletionResult>(
       `/challenges/daily-challenges/${encodeURIComponent(dailyChallengeId)}/complete`,
-      { method: "POST", body: input },
+      { method: "POST", body: {} },
     );
   },
 };

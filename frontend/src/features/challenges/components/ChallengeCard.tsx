@@ -14,21 +14,17 @@ import { formatChallengeDate } from "../utils/format";
 interface ChallengeCardProps {
   challenge: DailyChallenge;
   completed: boolean;
-  proofUrl: string | null;
   busy: boolean;
   disabled: boolean;
   onComplete: () => void;
-  onAddProof: () => void;
 }
 
 export function ChallengeCard({
   challenge,
   completed,
-  proofUrl,
   busy,
   disabled,
   onComplete,
-  onAddProof,
 }: ChallengeCardProps) {
   const { template } = challenge;
 
@@ -55,14 +51,6 @@ export function ChallengeCard({
           <Ionicons name="leaf-outline" size={13} color={colors.primary} />
           <Text style={styles.chipText}>+{template.pointsReward} pts</Text>
         </View>
-        {proofUrl ? (
-          <View style={styles.chip}>
-            <Ionicons name="link-outline" size={13} color={colors.primary} />
-            <Text style={styles.chipText} numberOfLines={1}>
-              Proof attached
-            </Text>
-          </View>
-        ) : null}
       </View>
 
       {completed ? (
@@ -71,42 +59,24 @@ export function ChallengeCard({
           <Text style={styles.completedText}>Completed today</Text>
         </View>
       ) : (
-        <View style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Mark ${template.title} complete`}
-            accessibilityState={{ disabled, busy }}
-            disabled={disabled}
-            onPress={onComplete}
-            style={({ pressed }) => [
-              styles.completeButton,
-              disabled && styles.disabled,
-              pressed && !disabled && styles.pressed,
-            ]}
-          >
-            {busy ? (
-              <ActivityIndicator size="small" color={colors.surface} />
-            ) : (
-              <Text style={styles.completeLabel}>Mark complete</Text>
-            )}
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Add proof link for ${template.title}`}
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            onPress={onAddProof}
-            style={({ pressed }) => [
-              styles.proofButton,
-              disabled && styles.disabled,
-              pressed && !disabled && styles.pressed,
-            ]}
-          >
-            <Ionicons name="attach-outline" size={16} color={colors.primary} />
-            <Text style={styles.proofLabel}>Add proof</Text>
-          </Pressable>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Mark ${template.title} complete`}
+          accessibilityState={{ disabled, busy }}
+          disabled={disabled}
+          onPress={onComplete}
+          style={({ pressed }) => [
+            styles.completeButton,
+            disabled && styles.disabled,
+            pressed && !disabled && styles.pressed,
+          ]}
+        >
+          {busy ? (
+            <ActivityIndicator size="small" color={colors.surface} />
+          ) : (
+            <Text style={styles.completeLabel}>Mark complete</Text>
+          )}
+        </Pressable>
       )}
     </View>
   );
@@ -169,15 +139,9 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.text,
   },
-  actions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
   completeButton: {
-    flex: 1,
     minHeight: 42,
+    marginTop: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     alignItems: "center",
@@ -188,22 +152,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
     color: colors.surface,
-  },
-  proofButton: {
-    minHeight: 42,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  proofLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
   },
   completedRow: {
     flexDirection: "row",

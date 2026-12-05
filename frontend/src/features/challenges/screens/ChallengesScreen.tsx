@@ -20,14 +20,12 @@ import { colors, radius, spacing } from "../../../theme";
 import { BadgeList } from "../components/BadgeList";
 import { ChallengeCard } from "../components/ChallengeCard";
 import { GamificationSummary } from "../components/GamificationSummary";
-import { ProofLinkModal } from "../components/ProofLinkModal";
 import {
   useCompleteChallenge,
   useDailyChallenges,
   useGamificationProfile,
 } from "../hooks/useChallenges";
 import type { DailyChallenge } from "../types/challenges";
-import { isHttpUrl } from "../utils/format";
 
 export function ChallengesScreen() {
   const daily = useDailyChallenges();
@@ -36,11 +34,6 @@ export function ChallengesScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const [completingId, setCompletingId] = useState<string | null>(null);
-  const [proofChallenge, setProofChallenge] = useState<DailyChallenge | null>(
-    null,
-  );
-  const [proofUrl, setProofUrl] = useState("");
-  const [proofError, setProofError] = useState<string | null>(null);
 
   const completionByChallenge = useMemo(
     () =>
@@ -59,28 +52,13 @@ export function ChallengesScreen() {
     setRefreshing(false);
   };
 
-  const reportError = (error: Error, fromProof: boolean) => {
-    setCompletingId(null);
-    if (fromProof) {
-      setProofError(error.message);
-      return;
-    }
-    Alert.alert("Could not complete challenge", error.message);
-  };
-
-  const complete = (challenge: DailyChallenge, proof?: string) => {
+  const complete = (challenge: DailyChallenge) => {
     setCompletingId(challenge.id);
     completeChallenge.mutate(
-      {
-        dailyChallengeId: challenge.id,
-        proofUrl: proof,
-      },
+      { dailyChallengeId: challenge.id },
       {
         onSuccess: (result) => {
           setCompletingId(null);
-          setProofChallenge(null);
-          setProofUrl("");
-          setProofError(null);
           Alert.alert(
             result.alreadyCompleted
               ? "Already completed"
@@ -90,39 +68,12 @@ export function ChallengesScreen() {
               : `You earned ${result.pointsAwarded} points.`,
           );
         },
-        onError: (error) => reportError(error, Boolean(proofChallenge)),
+        onError: (error) => {
+          setCompletingId(null);
+          Alert.alert("Could not complete challenge", error.message);
+        },
       },
     );
-  };
-
-  const openProof = (challenge: DailyChallenge) => {
-    setProofChallenge(challenge);
-    setProofUrl("");
-    setProofError(null);
-  };
-
-  const closeProof = () => {
-    if (completeChallenge.isPending) {
-      return;
-    }
-    setProofChallenge(null);
-    setProofUrl("");
-    setProofError(null);
-  };
-
-  const submitProof = () => {
-    if (!proofChallenge) {
-      return;
-    }
-
-    const trimmed = proofUrl.trim();
-    if (trimmed && !isHttpUrl(trimmed)) {
-      setProofError("Enter a full http:// or https:// link.");
-      return;
-    }
-
-    setProofError(null);
-    complete(proofChallenge, trimmed || undefined);
   };
 
   if (daily.isPending && !daily.data) {
@@ -210,11 +161,9 @@ export function ChallengesScreen() {
             <ChallengeCard
               challenge={item}
               completed={completed}
-              proofUrl={completion?.proofUrl ?? null}
               busy={completingId === item.id}
               disabled={completeChallenge.isPending}
               onComplete={() => complete(item)}
-              onAddProof={() => openProof(item)}
             />
           );
         }}
@@ -228,22 +177,6 @@ export function ChallengesScreen() {
             />
           )
         }
-      />
-
-      <ProofLinkModal
-        visible={Boolean(proofChallenge)}
-        challengeTitle={proofChallenge?.template.title ?? ""}
-        value={proofUrl}
-        error={proofError}
-        submitting={completeChallenge.isPending}
-        onChangeValue={(value) => {
-          setProofUrl(value);
-          if (proofError) {
-            setProofError(null);
-          }
-        }}
-        onCancel={closeProof}
-        onSubmit={submitProof}
       />
     </Screen>
   );

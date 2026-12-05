@@ -1275,7 +1275,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 **Delivered (mobile):**
 
 - `features/challenges` with DTOs, API service, TanStack Query hooks, and pure formatting helpers. `ChallengesScreen` shows points, current and longest streak, earned badges, and today's challenge cards with completed state, per-card busy state, and explicit loading, empty, error, and retry states.
-- A challenge can be completed directly or with an optional proof link through a modal. The client only checks the apparent URL shape; the server validates and enforces one reward. Completed challenges hide their actions, and every action is disabled while a completion is in flight.
+- A challenge is completed with a single mark-complete action on its card; the app no longer collects a proof link, though the API continues to accept an optional `proofUrl` for existing data. The server validates it and enforces one reward. Completed challenges hide their actions, and every action is disabled while a completion is in flight.
 - The `/challenges` route is registered behind authentication, and the profile screen links to it from a Progress section.
 
 **Known Phase 7 limitations:**

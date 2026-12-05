@@ -15,12 +15,3 @@ export function formatChallengeDate(value: string): string {
 export function formatPoints(value: number): string {
   return value.toLocaleString();
 }
-
-export function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}

@@ -19,6 +19,11 @@ export const getCurrentUser = asyncHandler(async (_req, res) => {
   sendSuccess(res, usersService.getCurrentUser(user));
 });
 
+export const getMyAnalytics = asyncHandler(async (_req, res) => {
+  const userId = (res.locals.authUser as UserResponse).id;
+  sendSuccess(res, await usersService.getMyAnalytics(userId));
+});
+
 export const getPublicProfile = asyncHandler(async (_req, res) => {
   const { userId } = params<{ userId: string }>(res);
   const viewerId = (res.locals.authUser as UserResponse).id;

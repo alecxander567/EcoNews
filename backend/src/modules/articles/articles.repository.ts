@@ -10,6 +10,8 @@ import {
   type ArticleListRecord,
   type ArticleQuery,
   type Paginated,
+  type UserInterestArticleRecord,
+  type UserInterestViewRecord,
 } from './articles.types';
 
 function buildWhere(query: ArticleQuery): Prisma.ArticleWhereInput {
@@ -122,5 +124,75 @@ export const articlesRepository = {
     return prisma.articleCategory.findMany({
       orderBy: { name: 'asc' },
     });
+  },
+
+  async recordAuthenticatedView(
+    articleId: string,
+    userId: string,
+    dedupeWindowMs: number,
+  ): Promise<void> {
+    const windowStart = new Date(Date.now() - dedupeWindowMs);
+    const existing = await prisma.articleView.findFirst({
+      where: {
+        articleId,
+        userId,
+        viewedAt: { gte: windowStart },
+      },
+      select: { id: true },
+    });
+
+    if (existing) {
+      return;
+    }
+
+    await prisma.articleView.create({
+      data: { articleId, userId },
+    });
+  },
+
+  async findUserInterestSources(userId: string): Promise<{
+    views: UserInterestViewRecord[];
+    bookmarks: UserInterestArticleRecord[];
+  }> {
+    const publishedWhere = { userId, article: { status: 'PUBLISHED' as const } };
+    const categorySelect = {
+      categoryAssignments: {
+        select: {
+          category: {
+            select: { id: true, name: true, slug: true },
+          },
+        },
+      },
+    } as const;
+
+    const [views, bookmarks] = await prisma.$transaction([
+      prisma.articleView.findMany({
+        where: publishedWhere,
+        select: {
+          articleId: true,
+          viewedAt: true,
+          article: { select: categorySelect },
+        },
+      }),
+      prisma.articleBookmark.findMany({
+        where: publishedWhere,
+        select: {
+          articleId: true,
+          article: { select: categorySelect },
+        },
+      }),
+    ]);
+
+    return {
+      views: views.map((view) => ({
+        articleId: view.articleId,
+        viewedAt: view.viewedAt,
+        categories: view.article.categoryAssignments.map((assignment) => assignment.category),
+      })),
+      bookmarks: bookmarks.map((bookmark) => ({
+        articleId: bookmark.articleId,
+        categories: bookmark.article.categoryAssignments.map((assignment) => assignment.category),
+      })),
+    };
   },
 };

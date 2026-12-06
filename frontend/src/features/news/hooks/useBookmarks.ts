@@ -127,6 +127,9 @@ export function useToggleBookmark() {
       void queryClient.invalidateQueries({
         queryKey: ["article", variables.articleId],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ["profile", "analytics"],
+      });
     },
   });
 }

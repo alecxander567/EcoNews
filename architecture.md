@@ -822,7 +822,7 @@ The DDL is intentionally an initial baseline. Before production, implement and t
 9. **Challenge completion and points:** create completion, point transaction, update point balance, and update streak atomically. Enforce one reward per completion with a deterministic idempotency key.
 10. **Notification emission:** persist the inbox row before attempting push, and derive `dedupe_key` from the source event (for example `message:<messageId>:<recipientId>`) so retries cannot duplicate notifications. Push delivery is best-effort and must never fail the originating domain operation. Token values are provider secrets: store them only in `user_push_tokens`, reassign them to the latest authenticated owner, and delete them when the provider reports them invalid.
 11. **Content reports:** `target_type` + `target_id` is polymorphic and cannot use a normal foreign key. Validate target existence/type in the service layer; consider dedicated report tables if strict FK enforcement is required.
-12. **Views and analytics:** avoid recording every repeated refresh as a meaningful unique view. Define a view-counting window and consider partitioning/aggregation if volume grows.
+12. **Views and analytics:** avoid recording every repeated refresh as a meaningful unique view. Authenticated article reads are deduplicated within a 30-minute window; consider partitioning or pre-aggregation if view volume grows.
 13. **Soft deletion and retention:** define account deletion, article removal, message deletion, and audit retention policies before launch.
 14. **Updated timestamps:** Prisma `@updatedAt` handles application writes; raw SQL/background writes must also maintain timestamps or use triggers consistently.
 15. **Privacy:** do not expose email, token hashes, session data, private messages, or internal moderation metadata in public API responses.
@@ -1045,7 +1045,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Idempotent category seed data plus optional local demo articles behind `SEED_DEMO_ARTICLES=true`.
 - Mobile feed, search, and article detail screens wired to the persisted DTOs, with local bookmarks unchanged and an external "Read full story" action.
 - Integration tests for pagination, category filtering, search, malformed queries, missing/archived detail, category ordering, DTO shape, and canonical-URL uniqueness.
-- `article_views` is migrated but view recording is deferred until analytics/deduplication rules are defined.
+- `article_views` is migrated; authenticated view recording and the analytics aggregation shipped with the profile analytics work described under Phase 4.
 
 **Mobile:**
 
@@ -1120,6 +1120,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Acceptance is a single Prisma transaction: a conditional update claims the pending request and the sorted friendship row is upserted in the same transaction, so a failure cannot leave an accepted request without its friendship and concurrent accepts are idempotent.
 - Friend-request and friendship writes (send, accept, decline, cancel, remove) are rate-limited with the in-process `FRIEND_WRITE_RATE_LIMIT_*` bucket.
 - Integration tests in `backend/tests/friends.test.ts` cover public-profile shape and field privacy, block-hidden profiles, profile updates and empty payloads, user search and its relationship states, self-requests, duplicate and reverse-direction requests, decline/cancel reopening the pair, receiver/sender ownership, friendship creation and listing from both sides, removal, and friendship status.
+- Profile analytics: `GET /users/me/analytics` returns unique articles read, all recorded views, unique bookmarked articles, unique articles read in the last 30 days, the top interest category, and a per-category breakdown with reads, bookmarks, total interactions, and a rounded share percentage. Authenticated article detail reads write an `article_views` row and deduplicate repeated reads of the same article within a 30-minute window; anonymous reads are never recorded. Only published articles contribute to totals and categories, and rows are aggregated on read rather than from a rollup table. `backend/tests/profile-analytics.test.ts` covers authentication, suspended accounts, the empty state, view deduplication, per-user isolation, published-only aggregation, and bookmark removal.
 
 **Delivered (mobile):**
 
@@ -1128,6 +1129,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - `FriendsScreen` lists friends with loading, empty, and error states plus a confirmed remove action; `FriendRequestsScreen` shows received and sent requests with counterpart names, per-row busy states, accept/decline/cancel, and inline retry states.
 - `FindFriendsScreen` searches members by username or display name with a debounced input, shows each result's handle, location, and relationship state, and sends a friend request from the row (`Add`, `Request sent`, `Respond`, or `Friends`).
 - The `friends`, `friend-requests`, `find-friends`, and `profile/edit` routes are registered in the protected root stack, the profile screen links to friends, requests, and editing, and the friends screen links to discovery and requests.
+- Profile analytics: `features/profile` adds the analytics DTOs, an API service, and a TanStack Query hook for `GET /users/me/analytics`, plus a presentational `ProfileAnalyticsCard` under a "Reading & interests" section. The card shows unique articles read, bookmarks, reads in the last 30 days, the top interest category, and a per-category bar breakdown with loading, error/retry, and empty states. It refetches when the profile regains focus, and toggling a bookmark invalidates `["profile", "analytics"]`. The profile's separate bookmark and email-verification tiles were removed as redundant.
 
 **Known Phase 4 gaps:**
 
@@ -1167,7 +1169,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Joining is immediate for the owner's friends and creates an `ACTIVE` membership; anyone else becomes `PENDING` and is hidden from the member list until the owner approves or rejects the request. A pending request is idempotent, and approval switches it to `ACTIVE` while rejection deletes it so the user can ask again.
 - Active membership is required for posting, voting, and commenting; `OWNER`/`ADMIN`/`MODERATOR` is required for the approval queue and moderator removals; role changes and bans are limited to owners/admins, and the owner is immutable. Pending and rejected posts are visible only to their author and to moderators.
 - Approvals, rejections, moderator removals, role changes, bans, and unbans write `community_moderation_logs`. Community writes share the in-process `COMMUNITY_WRITE_RATE_LIMIT_*` bucket.
-- Posts accept an optional `sourceUrl` that must be an absolute HTTP/HTTPS link; it is stored on `community_posts.source_url` and returned in every post DTO.
+- Posts accept an optional `sourceUrl` and an optional preview `imageUrl`. Both must be absolute HTTP/HTTPS links, are normalized and checked against private/reserved hosts, are stored on `community_posts.source_url` and `community_posts.image_url`, and are returned in every post DTO.
 - Only owners and admins invite, and only their own friends. Invitations are unique while pending, accepting claims the invitation and inserts the `ACTIVE` membership in one transaction, banned users cannot accept, and decline/cancel keep the invitation record with `DECLINED` or `CANCELLED`.
 - Owners and admins can list the pending invitations they sent for a community (with invitee details) so they can review and cancel unanswered invitations.
 - Only regular `MEMBER` posts wait for approval. `OWNER`, `ADMIN`, and `MODERATOR` posts publish immediately, and a moderator cannot approve or reject a post they authored (`SELF_MODERATION`).
@@ -1180,7 +1182,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - `CommunitiesScreen` searches communities with a debounced input, creates communities from an inline form, and lists received invitations with accept/decline actions; `CommunityDetailScreen` joins, lists published posts, votes, opens each post's source link, navigates to the post's comment thread, deletes posts as an author or moderator, and links to members, the composer, invite, sent invitations, and the moderator queue.
 - `CommunityPostScreen` opens a single post with its vote state and a paginated comment thread. Active members can long-press any comment to reply with the target author highlighted, and comment authors can edit or soft-delete their own comments; comment controls are hidden until a post is published.
 - `CommunityInvitationsScreen` lists the pending invitations an owner or admin sent, shows the invitee, and lets the inviter cancel an unanswered invitation after confirmation.
-- `CommunityMembersScreen` lists roles and banned state, `CommunityPostComposerScreen` mirrors the article sharing form with an optional source-link field and reports the pending or published outcome, and `CommunityPendingPostsScreen` shows the source link, approves, and rejects with an optional reason captured in a modal.
+- `CommunityMembersScreen` lists roles and banned state, `CommunityPostComposerScreen` mirrors the article sharing form with an optional source-link field, SSRF-safe link-preview fetching (title, description, and preview image with a remove action), and reports the pending or published outcome. `CommunityPendingPostsScreen` shows the source link and preview image, approves, and rejects with an optional reason captured in a modal; the shared `CommunityPostMedia` component renders the preview image on the detail and post screens.
 - `CommunityInviteFriendsScreen` lists the viewer's friends who are not yet members and invites them one at a time, and `CommunityJoinRequestsScreen` gives the owner a pending join queue with approve and reject actions.
 - A pending join shows a waiting-for-owner banner and a "Request pending" row state instead of the join action.
 - The `communities`, `communities/[communityId]`, `members`, `new-post`, `pending`, `invite`, `join-requests`, `invitations`, and `posts/[postId]` routes are registered in the protected root stack and linked from the profile tab and community detail screen.

@@ -106,3 +106,39 @@ export interface Paginated<T> {
   total: number;
   totalPages: number;
 }
+
+export interface CategoryInterestDto {
+  id: string;
+  name: string;
+  slug: string;
+  reads: number;
+  bookmarks: number;
+  totalInteractions: number;
+  sharePercent: number;
+}
+
+export interface UserInterestAnalyticsDto {
+  articlesReadCount: number;
+  totalViewsCount: number;
+  bookmarkedCount: number;
+  recentReads30d: number;
+  topCategory: {
+    id: string;
+    name: string;
+    slug: string;
+  } | null;
+  categories: CategoryInterestDto[];
+}
+
+export interface UserInterestArticleRecord {
+  articleId: string;
+  categories: Array<{
+    id: string;
+    name: string;
+    slug: string;
+  }>;
+}
+
+export interface UserInterestViewRecord extends UserInterestArticleRecord {
+  viewedAt: Date;
+}

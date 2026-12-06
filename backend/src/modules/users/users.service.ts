@@ -1,4 +1,5 @@
 import { HttpError } from '../../shared/errors/http-error';
+import { articlesService } from '../articles/articles.service';
 import { friendsRepository } from '../friends/friends.repository';
 import { toPublicProfileResponse, toUserResponse } from './users.mapper';
 import { usersRepository } from './users.repository';
@@ -7,6 +8,7 @@ import type {
   PaginatedUserSearchResults,
   PublicProfileRecord,
   PublicProfileResponse,
+  UserProfileAnalyticsResponse,
   UserResponse,
 } from './users.types';
 import type { UpdateProfileInput, UserSearchQueryInput } from './users.validation';
@@ -55,6 +57,10 @@ export const usersService = {
 
   getCurrentUser(user: UserResponse): UserResponse {
     return user;
+  },
+
+  getMyAnalytics(userId: string): Promise<UserProfileAnalyticsResponse> {
+    return articlesService.getUserInterestAnalytics(userId);
   },
 
   async getPublicProfile(userId: string, viewerId: string): Promise<PublicProfileResponse> {

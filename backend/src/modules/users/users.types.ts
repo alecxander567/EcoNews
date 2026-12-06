@@ -1,5 +1,9 @@
 import type { AccountStatus, PlatformRole, Prisma, ThemePreference } from '@prisma/client';
 
+import type { UserInterestAnalyticsDto } from '../articles/articles.types';
+
+export type UserProfileAnalyticsResponse = UserInterestAnalyticsDto;
+
 export interface UserProfileResponse {
   username: string;
   displayName: string;

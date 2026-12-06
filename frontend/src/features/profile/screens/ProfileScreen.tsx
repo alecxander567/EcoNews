@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
-import type { ComponentProps } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, type ComponentProps } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -15,9 +15,10 @@ import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { useSignOut } from "../../auth/hooks/useSignOut";
 import { authErrorMessage } from "../../auth/utils/errors";
 import type { AccountStatus, AuthUserSettings } from "../../auth/types/auth";
-import { useBookmarks } from "../../news/hooks/useBookmarks";
 import { useUnreadNotificationCount } from "../../notifications/hooks/useNotifications";
 import { colors, radius, spacing } from "../../../theme";
+import { ProfileAnalyticsCard } from "../components/ProfileAnalyticsCard";
+import { useProfileAnalytics } from "../hooks/useProfileAnalytics";
 
 const accountStatusLabels: Record<AccountStatus, string> = {
   ACTIVE: "Active",
@@ -49,12 +50,18 @@ function formatMemberSince(createdAt: string | undefined): string {
 }
 
 export function ProfileScreen() {
-  const { data: bookmarks } = useBookmarks({ limit: 1 });
-  const bookmarkCount = bookmarks?.total ?? 0;
   const unreadNotifications = useUnreadNotificationCount();
   const unreadCount = unreadNotifications.data?.count ?? 0;
+  const analytics = useProfileAnalytics();
+  const refetchAnalytics = analytics.refetch;
   const { signOut, isSigningOut } = useSignOut();
   const { data: user, error, isError, isLoading, refetch } = useCurrentUser();
+
+  useFocusEffect(
+    useCallback(() => {
+      void refetchAnalytics();
+    }, [refetchAnalytics]),
+  );
 
   const displayName = user?.profile?.displayName ?? "EcoNews member";
   const username = user?.profile?.username;
@@ -166,18 +173,13 @@ export function ProfileScreen() {
           <Text style={styles.editLabel}>Edit profile</Text>
         </Pressable>
 
-        <View style={styles.statsRow}>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{bookmarkCount}</Text>
-            <Text style={styles.statLabel}>Bookmarks</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>
-              {user?.emailVerified ? "Yes" : "No"}
-            </Text>
-            <Text style={styles.statLabel}>Email verified</Text>
-          </View>
-        </View>
+        <Text style={styles.sectionTitle}>Reading & interests</Text>
+        <ProfileAnalyticsCard
+          analytics={analytics.data}
+          isPending={analytics.isPending}
+          isError={analytics.isError}
+          onRetry={() => void analytics.refetch()}
+        />
 
         <Text style={styles.sectionTitle}>Social</Text>
         <View style={styles.card}>
@@ -500,29 +502,6 @@ const styles = StyleSheet.create({
   metaText: {
     flex: 1,
     fontSize: 13,
-    color: colors.textMuted,
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: spacing.md,
-  },
-  stat: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  statValue: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  statLabel: {
-    fontSize: 12,
     color: colors.textMuted,
   },
   sectionTitle: {

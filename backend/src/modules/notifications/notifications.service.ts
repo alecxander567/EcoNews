@@ -79,6 +79,12 @@ function pushContent(type: NotificationType, actorDisplayName: string | null): P
       return { title: 'New comment', body: `${actor} commented on a community post.` };
     case 'COMMUNITY_JOIN_REQUEST':
       return { title: 'New join request', body: `${actor} asked to join your community.` };
+    case 'ARTICLE_SUBMISSION_APPROVED':
+      return { title: 'Story approved', body: 'Your submitted story is now published.' };
+    case 'ARTICLE_SUBMISSION_REJECTED':
+      return { title: 'Story not approved', body: 'Your submitted story was not published.' };
+    case 'ARTICLE_SUBMISSION_PENDING':
+      return { title: 'New story submission', body: `${actor} submitted a story for review.` };
     case 'SYSTEM':
     default:
       return { title: 'EcoNews', body: 'You have a new notification.' };
@@ -349,6 +355,39 @@ export const notificationsService = {
     }
 
     return summary;
+  },
+
+  /**
+   * Alerts every active platform moderator and administrator that a member
+   * submitted a story. Recipient lookup failures never fail the submission.
+   */
+  async notifySubmissionPending(input: {
+    submissionId: string;
+    submitterId: string;
+  }): Promise<void> {
+    try {
+      const staffIds = await notificationsRepository.findUserIdsByPlatformRoles([
+        'MODERATOR',
+        'ADMIN',
+        'SUPER_ADMIN',
+      ]);
+
+      await notificationsService.notifyMany(
+        staffIds.map((adminId) => ({
+          userId: adminId,
+          type: 'ARTICLE_SUBMISSION_PENDING' as const,
+          actorId: input.submitterId,
+          referenceType: 'ARTICLE_SUBMISSION',
+          referenceId: input.submissionId,
+          dedupeKey: `submission_pending:${input.submissionId}:${adminId}`,
+        })),
+      );
+    } catch (error) {
+      logger.error('Submission review notification failed', {
+        submissionId: input.submissionId,
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      });
+    }
   },
 
   /** Reusable entry point for a future badge award rule engine. */

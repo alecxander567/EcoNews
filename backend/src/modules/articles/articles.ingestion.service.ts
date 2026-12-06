@@ -15,6 +15,7 @@ import type {
   UrlPreviewDto,
 } from './articles.ingestion.types';
 import { UrlSafetyError } from '../../infrastructure/news/url-safety';
+import { categorizeArticle } from './articles.categorization';
 import { normalizeArticleUrl } from './articles.url';
 
 // article.canonical_url is VarChar(768) so longer links cannot be stored or deduplicated.
@@ -78,16 +79,20 @@ function toIngestedArticle(
     return null;
   }
 
+  const summary = cleanText(item.summary, 2000);
+  const contentExcerpt = cleanText(item.contentExcerpt, 5000);
+
   return {
     sourceId: source.id,
     origin: originFor(source.sourceType),
     title,
-    summary: cleanText(item.summary, 2000),
-    contentExcerpt: cleanText(item.contentExcerpt, 5000),
+    summary,
+    contentExcerpt,
     canonicalUrl,
     imageUrl: cleanText(item.imageUrl, 2048),
     publisherName: cleanText(item.publisherName ?? source.name, 200),
     publishedAt: item.publishedAt ?? null,
+    categorySlugs: categorizeArticle({ title, summary, contentExcerpt }),
   };
 }
 

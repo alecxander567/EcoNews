@@ -208,6 +208,42 @@ function RootNavigator() {
             headerStyle: { backgroundColor: colors.primary },
           }}
         />
+        <Stack.Screen
+          name="admin/reports"
+          options={{
+            headerShown: true,
+            title: "Reported content",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="admin/submissions"
+          options={{
+            headerShown: true,
+            title: "Submitted stories",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="admin/members"
+          options={{
+            headerShown: true,
+            title: "Members & roles",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
+        <Stack.Screen
+          name="admin/audit-log"
+          options={{
+            headerShown: true,
+            title: "Audit log",
+            headerTintColor: colors.surface,
+            headerStyle: { backgroundColor: colors.primary },
+          }}
+        />
       </Stack.Protected>
 
       <Stack.Protected guard={status === "unauthenticated"}>

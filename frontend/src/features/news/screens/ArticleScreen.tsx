@@ -15,6 +15,8 @@ import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
 import { colors, radius, spacing } from "../../../theme";
 import { HttpError } from "../../../lib/api/client";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
+import { ReportAction } from "../../reports/components/ReportAction";
+import { useReportTarget } from "../../reports/hooks/useReportTarget";
 import { ArticleComments } from "../components/ArticleComments";
 import { ArticleReactions } from "../components/ArticleReactions";
 import { useArticleVote } from "../hooks/useArticleVote";
@@ -53,6 +55,7 @@ export function ArticleScreen() {
   const comments = useComments(articleId);
   const createComment = useCreateComment(articleId);
   const deleteComment = useDeleteComment(articleId);
+  const report = useReportTarget("ARTICLE", articleId ?? "");
 
   if (isPending) {
     return (
@@ -162,6 +165,19 @@ export function ArticleScreen() {
           <Ionicons name="open-outline" size={18} color={colors.primary} />
         </Pressable>
 
+        <View style={styles.reportRow}>
+          <ReportAction
+            busy={report.isPending}
+            submitted={report.isSuccess}
+            errorMessage={
+              report.error ? interactionErrorMessage(report.error) : null
+            }
+            onSubmit={(reason, description) =>
+              report.mutate({ reason, description })
+            }
+          />
+        </View>
+
         <ArticleComments
           comments={comments.comments}
           total={comments.total}
@@ -263,6 +279,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     color: colors.primary,
+  },
+  reportRow: {
+    marginTop: spacing.md,
   },
   inlineError: {
     fontSize: 13,

@@ -193,6 +193,14 @@ export const articleInteractionsService = {
 
     const sourceUrlHash = hashArticleUrl(normalized);
 
+    // Categories are reference data; an unknown slug is a client mistake.
+    if (
+      input.categorySlug &&
+      !(await articleInteractionsRepository.findCategoryBySlug(input.categorySlug))
+    ) {
+      throw new HttpError(400, 'Unknown article category.', 'INVALID_CATEGORY');
+    }
+
     if (await articleInteractionsRepository.findArticleByCanonicalUrl(normalized)) {
       throw new HttpError(409, 'This article is already on EcoNews.', 'ARTICLE_ALREADY_EXISTS');
     }
@@ -207,6 +215,15 @@ export const articleInteractionsService = {
         sourceUrl: normalized,
         sourceUrlHash,
         proposedTitle: input.proposedTitle,
+        proposedSummary: input.summary,
+        proposedImageUrl: input.imageUrl,
+        proposedCategorySlug: input.categorySlug,
+      });
+
+      // Platform staff hear about every new submission; failure never blocks it.
+      await notificationsService.notifySubmissionPending({
+        submissionId: submission.id,
+        submitterId: userId,
       });
 
       return toArticleSubmissionDto(submission);

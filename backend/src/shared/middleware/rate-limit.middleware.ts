@@ -103,3 +103,15 @@ export const notificationWriteRateLimiter = createRateLimiter({
   windowMs: env.NOTIFICATION_WRITE_RATE_LIMIT_WINDOW_MS,
   max: env.NOTIFICATION_WRITE_RATE_LIMIT_MAX,
 });
+
+/** Covers content-report submissions. */
+export const reportWriteRateLimiter = createRateLimiter({
+  windowMs: env.REPORT_WRITE_RATE_LIMIT_WINDOW_MS,
+  max: env.REPORT_WRITE_RATE_LIMIT_MAX,
+});
+
+/** Covers report review and platform-role administration writes. */
+export const adminWriteRateLimiter = createRateLimiter({
+  windowMs: env.ADMIN_WRITE_RATE_LIMIT_WINDOW_MS,
+  max: env.ADMIN_WRITE_RATE_LIMIT_MAX,
+});

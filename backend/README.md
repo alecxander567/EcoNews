@@ -1,6 +1,6 @@
 # EcoNews — Express backend
 
-REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model, Phase 3 adds votes, comments, bookmarks, and user submissions, Phase 4 adds public profiles, profile updates, and mutual friendships, Phase 7 adds daily challenges and gamification, Phase 8 adds the notification inbox and push-token registry, and Phase 9 adds scheduled news ingestion and SSRF-safe URL previews.
+REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model, Phase 3 adds votes, comments, bookmarks, and user submissions, Phase 4 adds public profiles, profile updates, and mutual friendships, Phase 7 adds daily challenges and gamification, Phase 8 adds the notification inbox and push-token registry, Phase 9 adds scheduled news ingestion and SSRF-safe URL previews, and Phase 10 adds content reporting, moderation queues, platform-role administration, and audit logging.
 
 ## Structure
 
@@ -28,6 +28,7 @@ src/
     friends/                 # friend requests, friendships, block-aware lookups
     health/                  # Health check, including database status
     messages/                # conversations, message history, read receipts
+    moderation/              # content reports, admin queue, roles, audit log
     notifications/           # inbox, read state, push-token registry, emission
     users/                   # current user, public profiles, profile updates
 prisma/
@@ -45,9 +46,11 @@ tests/
   challenges.test.ts         # Phase 7 challenge, points, streak, and retry tests
   notifications.test.ts      # Phase 8 inbox, token ownership, dedupe, and push tests
   news-ingestion.test.ts     # Phase 9 ingestion, health, and SSRF preview tests
+  moderation.test.ts         # Phase 10 reports, queue, roles, and audit tests
+  article-submission-review.test.ts # Phase 10 submission approval and overview tests
 ```
 
-Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Identity, articles, interactions, profiles/friendships, communities, messaging, challenges/gamification, and notifications are persisted; later domains remain deferred to later phases.
+Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Identity, articles, interactions, profiles/friendships, communities, messaging, challenges/gamification, notifications, and governance are persisted; later domains remain deferred to later phases.
 
 ## Setup
 
@@ -63,58 +66,71 @@ npm run dev
 
 `npm install` runs `prisma generate` via `postinstall`.
 
-| Variable                                  | Default       | Description                                                                             |
-| ----------------------------------------- | ------------- | --------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                | `development` | `development`, `test` or `production`.                                                  |
-| `PORT`                                    | `3000`        | HTTP port.                                                                              |
-| `API_PREFIX`                              | `/api/v1`     | Versioned API base path.                                                                |
-| `CORS_ORIGIN`                             | `*`           | Comma-separated allowed origins; `*` for development only.                              |
-| `LOG_LEVEL`                               | `info`        | `debug`, `info`, `warn`, `error`.                                                       |
-| `DATABASE_URL`                            | required      | Local MySQL connection string, e.g. `mysql://user:password@localhost:3306/econews`.     |
-| `ACCESS_TOKEN_SECRET`                     | required      | HMAC secret of at least 32 characters. Never commit the real value.                     |
-| `ACCESS_TOKEN_TTL_SECONDS`                | `900`         | Access-token lifetime in seconds.                                                       |
-| `REFRESH_TOKEN_TTL_DAYS`                  | `30`          | Refresh-session lifetime in days.                                                       |
-| `AUTH_RATE_LIMIT_WINDOW_MS`               | `900000`      | Fixed-window size for authentication endpoints.                                         |
-| `AUTH_RATE_LIMIT_MAX`                     | `30`          | Maximum authentication attempts per window and client.                                  |
-| `ARTICLE_WRITE_RATE_LIMIT_WINDOW_MS`      | `600000`      | Fixed-window size for votes, bookmarks, and comment writes.                             |
-| `ARTICLE_WRITE_RATE_LIMIT_MAX`            | `120`         | Maximum article interaction writes per window and client.                               |
-| `ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS` | `3600000`     | Fixed-window size for article submissions.                                              |
-| `ARTICLE_SUBMISSION_RATE_LIMIT_MAX`       | `10`          | Maximum article submissions per window and client.                                      |
-| `FRIEND_WRITE_RATE_LIMIT_WINDOW_MS`       | `600000`      | Fixed-window size for friend-request and friendship writes.                             |
-| `FRIEND_WRITE_RATE_LIMIT_MAX`             | `60`          | Maximum friend writes per window and client.                                            |
-| `COMMUNITY_WRITE_RATE_LIMIT_WINDOW_MS`    | `600000`      | Fixed-window size for community membership, post, vote, comment, and moderation writes. |
-| `COMMUNITY_WRITE_RATE_LIMIT_MAX`          | `120`         | Maximum community writes per window and client.                                         |
-| `MESSAGE_WRITE_RATE_LIMIT_WINDOW_MS`      | `60000`       | Fixed-window size for conversation, message, and read-receipt writes.                   |
-| `MESSAGE_WRITE_RATE_LIMIT_MAX`            | `120`         | Maximum messaging writes per window and client.                                         |
-| `CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS`    | `60000`       | Fixed-window size for challenge generation, completion, and revocation writes.          |
-| `CHALLENGE_WRITE_RATE_LIMIT_MAX`          | `60`          | Maximum challenge writes per window and client.                                         |
-| `NOTIFICATION_WRITE_RATE_LIMIT_WINDOW_MS` | `60000`       | Fixed-window size for notification read-state and push-token writes.                    |
-| `NOTIFICATION_WRITE_RATE_LIMIT_MAX`       | `120`         | Maximum notification writes per window and client.                                      |
-| `PUSH_DELIVERY_MAX_ATTEMPTS`              | `2`           | Best-effort provider attempts per device token (maximum 5).                             |
-| `INGESTION_ENABLED`                       | `false`       | Enable the in-process news ingestion scheduler on startup.                              |
-| `INGESTION_INTERVAL_MINUTES`              | `30`          | Minutes between scheduled ingestion runs (maximum 10080, one week).                     |
-| `INGESTION_TIMEOUT_MS`                    | `10000`       | Per-provider fetch timeout in milliseconds; GDELT's DOC API needs about `30000`.        |
-| `INGESTION_MAX_ITEMS_PER_SOURCE`          | `50`          | Maximum provider items processed per source and run.                                    |
-| `INGESTION_TRIGGER_TOKEN`                 | unset         | Shared token for the operational ingestion endpoints; they are disabled when unset.     |
-| `NEWS_API_KEY`                            | unset         | Key sent to generic JSON news API sources as `x-api-key`; RSS sources need no key.      |
-| `GNEWS_API_KEY`                           | unset         | GNews v4 key; disables the GNews source when unset.                                     |
-| `NEWS_DATA_IO_API_KEY`                    | unset         | NewsData.io key; disables the NewsData.io source when unset.                            |
-| `THE_GUARDIAN_KEY`                        | unset         | Guardian Open Platform key; disables the Guardian source when unset.                    |
-| `NASA_API_KEY`                            | unset         | NASA API key used for the APOD source; disabled when unset.                             |
-| `GDELT_PROJECT_RSS_URL`                   | unset         | GDELT feed URL seeded as an RSS source (use `https://blog.gdeltproject.org/feed/`).     |
-| `MONGABAY_RSS_URL`                        | unset         | Mongabay feed URL seeded as an RSS source.                                              |
-| `NOAA_RSS_URL` / `UNEP_RSS_URL`           | unset         | Optional RSS feed URLs seeded as sources; leave unset until a real feed URL is known.   |
-| `URL_PREVIEW_TIMEOUT_MS`                  | `5000`        | URL preview fetch timeout in milliseconds.                                              |
-| `URL_PREVIEW_MAX_BYTES`                   | `1048576`     | Maximum HTML bytes read for a preview (5 MiB maximum).                                  |
-| `URL_PREVIEW_MAX_REDIRECTS`               | `3`           | Maximum revalidated redirects per preview (10 maximum).                                 |
-| `FIREBASE_PROJECT_ID`                     | unset         | FCM project id; push is disabled when any Firebase value is missing.                    |
-| `FIREBASE_CLIENT_EMAIL`                   | unset         | FCM service-account client email.                                                       |
-| `FIREBASE_PRIVATE_KEY`                    | unset         | FCM service-account private key; escape newlines as `\n` in a single-line env value.    |
-| `SEED_ADMIN_EMAIL`                        | unset         | Optional local seed email. Seed is skipped when any seed value is missing.              |
-| `SEED_ADMIN_PASSWORD`                     | unset         | Local-only seed password, minimum 8 characters.                                         |
-| `SEED_ADMIN_USERNAME`                     | unset         | Local seed profile username.                                                            |
-| `SEED_ADMIN_DISPLAY_NAME`                 | unset         | Local seed profile display name.                                                        |
-| `SEED_DEMO_ARTICLES`                      | `false`       | Set `true` to seed local demo articles for the persistent feed.                         |
+| Variable                                       | Default                 | Description                                                                             |
+| ---------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                     | `development`           | `development`, `test` or `production`.                                                  |
+| `PORT`                                         | `3000`                  | HTTP port.                                                                              |
+| `API_PREFIX`                                   | `/api/v1`               | Versioned API base path.                                                                |
+| `CORS_ORIGIN`                                  | `*`                     | Comma-separated allowed origins; `*` for development only.                              |
+| `LOG_LEVEL`                                    | `info`                  | `debug`, `info`, `warn`, `error`.                                                       |
+| `DATABASE_URL`                                 | required                | Local MySQL connection string, e.g. `mysql://user:password@localhost:3306/econews`.     |
+| `ACCESS_TOKEN_SECRET`                          | required                | HMAC secret of at least 32 characters. Never commit the real value.                     |
+| `ACCESS_TOKEN_TTL_SECONDS`                     | `900`                   | Access-token lifetime in seconds.                                                       |
+| `REFRESH_TOKEN_TTL_DAYS`                       | `30`                    | Refresh-session lifetime in days.                                                       |
+| `AUTH_RATE_LIMIT_WINDOW_MS`                    | `900000`                | Fixed-window size for authentication endpoints.                                         |
+| `AUTH_RATE_LIMIT_MAX`                          | `30`                    | Maximum authentication attempts per window and client.                                  |
+| `ARTICLE_WRITE_RATE_LIMIT_WINDOW_MS`           | `600000`                | Fixed-window size for votes, bookmarks, and comment writes.                             |
+| `ARTICLE_WRITE_RATE_LIMIT_MAX`                 | `120`                   | Maximum article interaction writes per window and client.                               |
+| `ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS`      | `3600000`               | Fixed-window size for article submissions.                                              |
+| `ARTICLE_SUBMISSION_RATE_LIMIT_MAX`            | `10`                    | Maximum article submissions per window and client.                                      |
+| `FRIEND_WRITE_RATE_LIMIT_WINDOW_MS`            | `600000`                | Fixed-window size for friend-request and friendship writes.                             |
+| `FRIEND_WRITE_RATE_LIMIT_MAX`                  | `60`                    | Maximum friend writes per window and client.                                            |
+| `COMMUNITY_WRITE_RATE_LIMIT_WINDOW_MS`         | `600000`                | Fixed-window size for community membership, post, vote, comment, and moderation writes. |
+| `COMMUNITY_WRITE_RATE_LIMIT_MAX`               | `120`                   | Maximum community writes per window and client.                                         |
+| `MESSAGE_WRITE_RATE_LIMIT_WINDOW_MS`           | `60000`                 | Fixed-window size for conversation, message, and read-receipt writes.                   |
+| `MESSAGE_WRITE_RATE_LIMIT_MAX`                 | `120`                   | Maximum messaging writes per window and client.                                         |
+| `CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS`         | `60000`                 | Fixed-window size for challenge generation, completion, and revocation writes.          |
+| `CHALLENGE_WRITE_RATE_LIMIT_MAX`               | `60`                    | Maximum challenge writes per window and client.                                         |
+| `OPEN_METEO_API_KEY`                           | unset                   | Optional Open-Meteo key sent as `apikey`; the public endpoint works without it.         |
+| `OPEN_METEO_LATITUDE` / `OPEN_METEO_LONGITUDE` | unset                   | Shared location for daily challenge weather. Challenges are not generated when unset.   |
+| `OPEN_METEO_TIMEZONE`                          | `auto`                  | Timezone passed to the Open-Meteo forecast request.                                     |
+| `OPEN_METEO_TIMEOUT_MS`                        | `5000`                  | Weather request timeout in milliseconds.                                                |
+| `OPEN_METEO_BASE_URL`                          | public forecast URL     | Override for a commercial Open-Meteo endpoint.                                          |
+| `GOOGLE_AI_API_KEY`                            | unset                   | Google AI key for daily challenge generation; falls back when unset or invalid.         |
+| `GOOGLE_AI_MODEL`                              | `gemini-3.5-flash-lite` | Gemini model used to write the daily challenges.                                        |
+| `GOOGLE_AI_TIMEOUT_MS`                         | `15000`                 | Google AI request timeout in milliseconds.                                              |
+| `GOOGLE_AI_BASE_URL`                           | Google AI v1beta        | Override for a compatible Google AI endpoint.                                           |
+| `NOTIFICATION_WRITE_RATE_LIMIT_WINDOW_MS`      | `60000`                 | Fixed-window size for notification read-state and push-token writes.                    |
+| `NOTIFICATION_WRITE_RATE_LIMIT_MAX`            | `120`                   | Maximum notification writes per window and client.                                      |
+| `PUSH_DELIVERY_MAX_ATTEMPTS`                   | `2`                     | Best-effort provider attempts per device token (maximum 5).                             |
+| `REPORT_WRITE_RATE_LIMIT_WINDOW_MS`            | `600000`                | Fixed-window size for content-report submissions.                                       |
+| `REPORT_WRITE_RATE_LIMIT_MAX`                  | `30`                    | Maximum content reports per window and client.                                          |
+| `ADMIN_WRITE_RATE_LIMIT_WINDOW_MS`             | `60000`                 | Fixed-window size for report-review and platform-role writes.                           |
+| `ADMIN_WRITE_RATE_LIMIT_MAX`                   | `120`                   | Maximum administrative writes per window and client.                                    |
+| `INGESTION_ENABLED`                            | `false`                 | Enable the in-process news ingestion scheduler on startup.                              |
+| `INGESTION_INTERVAL_MINUTES`                   | `30`                    | Minutes between scheduled ingestion runs (maximum 10080, one week).                     |
+| `INGESTION_TIMEOUT_MS`                         | `10000`                 | Per-provider fetch timeout in milliseconds; GDELT's DOC API needs about `30000`.        |
+| `INGESTION_MAX_ITEMS_PER_SOURCE`               | `50`                    | Maximum provider items processed per source and run.                                    |
+| `INGESTION_TRIGGER_TOKEN`                      | unset                   | Shared token for the operational ingestion endpoints; they are disabled when unset.     |
+| `NEWS_API_KEY`                                 | unset                   | Key sent to generic JSON news API sources as `x-api-key`; RSS sources need no key.      |
+| `GNEWS_API_KEY`                                | unset                   | GNews v4 key; disables the GNews source when unset.                                     |
+| `NEWS_DATA_IO_API_KEY`                         | unset                   | NewsData.io key; disables the NewsData.io source when unset.                            |
+| `THE_GUARDIAN_KEY`                             | unset                   | Guardian Open Platform key; disables the Guardian source when unset.                    |
+| `NASA_API_KEY`                                 | unset                   | NASA API key used for the APOD source; disabled when unset.                             |
+| `GDELT_PROJECT_RSS_URL`                        | unset                   | GDELT feed URL seeded as an RSS source (use `https://blog.gdeltproject.org/feed/`).     |
+| `MONGABAY_RSS_URL`                             | unset                   | Mongabay feed URL seeded as an RSS source.                                              |
+| `NOAA_RSS_URL` / `UNEP_RSS_URL`                | unset                   | Optional RSS feed URLs seeded as sources; leave unset until a real feed URL is known.   |
+| `URL_PREVIEW_TIMEOUT_MS`                       | `5000`                  | URL preview fetch timeout in milliseconds.                                              |
+| `URL_PREVIEW_MAX_BYTES`                        | `1048576`               | Maximum HTML bytes read for a preview (5 MiB maximum).                                  |
+| `URL_PREVIEW_MAX_REDIRECTS`                    | `3`                     | Maximum revalidated redirects per preview (10 maximum).                                 |
+| `FIREBASE_PROJECT_ID`                          | unset                   | FCM project id; push is disabled when any Firebase value is missing.                    |
+| `FIREBASE_CLIENT_EMAIL`                        | unset                   | FCM service-account client email.                                                       |
+| `FIREBASE_PRIVATE_KEY`                         | unset                   | FCM service-account private key; escape newlines as `\n` in a single-line env value.    |
+| `SEED_ADMIN_EMAIL`                             | unset                   | Optional local seed email. Seed is skipped when any seed value is missing.              |
+| `SEED_ADMIN_PASSWORD`                          | unset                   | Local-only seed password, minimum 8 characters.                                         |
+| `SEED_ADMIN_USERNAME`                          | unset                   | Local seed profile username.                                                            |
+| `SEED_ADMIN_DISPLAY_NAME`                      | unset                   | Local seed profile display name.                                                        |
+| `SEED_DEMO_ARTICLES`                           | `false`                 | Set `true` to seed local demo articles for the persistent feed.                         |
 
 `.env` is gitignored; never commit real credentials. The seed is idempotent: rerunning it keeps the existing identity and ensures the configured roles exist. It does not overwrite the existing password or profile.
 
@@ -175,6 +191,17 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 | POST   | `/api/v1/notifications/read-all`                                     | Mark every unread notification as read.                                      |
 | POST   | `/api/v1/notifications/push-tokens`                                  | Register or reassign a device push token for the caller.                     |
 | DELETE | `/api/v1/notifications/push-tokens`                                  | Remove an owned device push token.                                           |
+| POST   | `/api/v1/reports`                                                    | Report an article, comment, post, message, or user.                          |
+| GET    | `/api/v1/admin/overview`                                             | Queue counts for the admin console (moderator).                              |
+| GET    | `/api/v1/admin/submissions`                                          | Paginated article-submission queue; `status`, `page`, `limit`.               |
+| POST   | `/api/v1/admin/submissions/:submissionId/approve`                    | Publish a submission as an article (moderator).                              |
+| POST   | `/api/v1/admin/submissions/:submissionId/reject`                     | Reject a submission with an optional reason (moderator).                     |
+| GET    | `/api/v1/admin/reports`                                              | Paginated moderation queue; `status`, `targetType`, `page`, `limit`.         |
+| POST   | `/api/v1/admin/reports/:reportId/resolve`                            | Resolve a pending report and write an audit entry.                           |
+| POST   | `/api/v1/admin/reports/:reportId/dismiss`                            | Dismiss a pending report and write an audit entry.                           |
+| GET    | `/api/v1/admin/users/:userId/roles`                                  | Read a user's platform roles (admin tier).                                   |
+| PUT    | `/api/v1/admin/users/:userId/roles`                                  | Replace a user's platform roles (admin tier; super admin for admin roles).   |
+| GET    | `/api/v1/admin/logs`                                                 | Paginated audit log; optional `action`, `targetType`, `page`, `limit`.       |
 | POST   | `/api/v1/communities`                                                | Create a community; the creator becomes `OWNER` in one transaction.          |
 | GET    | `/api/v1/communities`                                                | Paginated discovery; optional `search`, `page`, `limit`.                     |
 | GET    | `/api/v1/communities/:communityId`                                   | Community detail with the viewer's role and status.                          |
@@ -239,6 +266,7 @@ Phase 9 populates the Phase 2 article read model from external sources and valid
 - `npm run db:seed` upserts one source per configured provider or feed URL (`externalSourceKey` is the stable identity), and `npm run ingest` runs a single ingestion pass outside the server process. `INGESTION_INTERVAL_MINUTES=10080` refreshes articles weekly. The RSS adapter retries once on `429`/`503`, and GDELT's DOC API needs the longer `INGESTION_TIMEOUT_MS=30000`.
 - `startNewsIngestionScheduler()` runs once on startup and then every `INGESTION_INTERVAL_MINUTES` when `INGESTION_ENABLED=true`. Overlapping runs are skipped, a failing source never aborts the remaining sources, and the timer is unref'd and cleared on shutdown. `POST /articles/ingestion/run` triggers a run on demand with the shared `INGESTION_TRIGGER_TOKEN`.
 - Ingestion normalizes each link with the Phase 3 canonicalizer, so tracking parameters, fragments, trailing slashes, and default ports collapse into one article. `Article.canonicalUrl` stays the unique dedupe key, and a unique-constraint race falls back to an update.
+- Ingested articles are classified into at most two of the six reference categories by a deterministic keyword scorer over the title, summary, and excerpt (`articles.categorization.ts`). Assignments are additive, so an editorial category is never removed by a later run. `npm run backfill:categories` applies the same classifier to articles ingested before categorization existed; it is idempotent.
 - Malformed items (missing title, unsupported scheme, or a canonical URL longer than the 768-character index limit) are counted and skipped instead of failing the source.
 - Ingestion only writes feed-managed fields. `Article.editoriallyManaged` locks an article so later runs leave its title, summary, excerpt, image, publisher, status, and publication date untouched. Repeated weekly runs therefore refresh provider content without duplicating rows.
 - Source health is persisted on `article_sources` (`lastFetchedAt`, `lastSuccessAt`, `lastFailureAt`, `consecutiveFailures`, `lastError`). A successful run resets the failure count and clears the error; `GET /articles/ingestion/sources` exposes the health for operators.
@@ -246,6 +274,14 @@ Phase 9 populates the Phase 2 article read model from external sources and valid
 - SSRF protection rejects non-HTTP(S) schemes, embedded credentials, and IPv4/IPv6 private, loopback, link-local, unique-local, multicast, and documentation ranges. DNS answers are checked too, so a public hostname resolving to a private address is refused; every redirect hop is revalidated, redirects are capped, and responses are https-only, HTML-only, size-limited, and time-limited.
 
 Ingestion and preview behavior is covered by `backend/tests/news-ingestion.test.ts` (9 tests).
+
+## Reporting and administration
+
+Phase 10 adds `content_reports` and `admin_logs`. A report stores a polymorphic `targetType` + `targetId` pair, a reason, an optional description, the reporter, and the review state. Because the pair cannot carry a foreign key, the service validates the target against the matching table before creating the report; message targets also require conversation participation. A reporter cannot report themselves, and a duplicate pending report for the same reporter and target returns `REPORT_ALREADY_PENDING`.
+
+The admin API is guarded by live platform roles resolved on every request: report review needs `MODERATOR` or stronger, role and audit endpoints need `ADMIN` or stronger, and only `SUPER_ADMIN` may grant or revoke `ADMIN`/`SUPER_ADMIN`. Users cannot change their own roles. Resolving or dismissing a report and replacing roles each write an `admin_logs` row in the same database transaction as the change. The public report DTO omits the reporter, reviewer, description, and review timestamps.
+
+Article submissions are reviewed from the same admin surface. A submission stores the author's proposed title, description, preview image, and optional feed category (validated against the reference categories), so the admin only decides. Approving a submission creates (or links) its canonical article with those author-supplied fields (an admin may still override them in the request), assigns the author's category (merged with any admin-supplied ones), marks the submission `APPROVED`, and writes an audit entry in one transaction, so the story appears under that feed filter; rejecting keeps an optional reason. Creating a submission notifies every active platform moderator and administrator with `ARTICLE_SUBMISSION_PENDING`, and the notification opens the admin submission queue. Both review decisions notify the submitter through `ARTICLE_SUBMISSION_APPROVED` / `ARTICLE_SUBMISSION_REJECTED`, and an approved notification links to the published article. `GET /admin/overview` returns the pending and reviewed counts used by the mobile admin console. Moderation behavior is covered by `backend/tests/moderation.test.ts` (17 tests) and `backend/tests/article-submission-review.test.ts` (6 tests).
 
 ## Article interactions and submissions
 
@@ -323,13 +359,13 @@ Accepting a request updates the request status and inserts the friendship in one
 
 Phase 7 is complete. It adds `challenge_categories`, `challenge_templates`, `daily_challenges`, `user_challenge_completions`, `challenge_proofs`, `user_points`, `point_transactions`, `badges`, `user_badges`, and `user_streaks`.
 
-- `GET /challenges` returns a paginated list for a UTC date (today by default). When today has no rows, the first read creates the shared selection; generation is stable per date and picks a date-seeded subset when more than five active templates exist. Concurrent generation conflicts are absorbed so retries return the already-created rows through the next read.
+- `GET /challenges` returns a paginated list for a UTC date (today by default). When today has no rows, the first read asks Gemini (Google AI) for five JSON challenges using the date and, when available, the Open-Meteo forecast as context. The response is strictly validated (exactly five unique challenges, allowed category slugs, bounded points) before anything is written. If AI generation is unavailable or invalid, the deterministic weather selection is used; if weather is also unavailable, the day has no challenges. Generated templates and daily rows commit in one transaction, so concurrent generation conflicts roll back cleanly. A configured Open-Meteo key is attempted first; if the provider rejects it, the adapter falls back to the keyless public endpoint.
 - Completion validates the challenge, writes the completion and optional proof, creates a `CHALLENGE_COMPLETED` transaction with the deterministic key `challenge:<userId>:<dailyChallengeId>`, increments the point balance, and updates the streak in one transaction. Sequential and concurrent duplicates return the stored completion with `alreadyCompleted: true` and no extra points.
 - Revocation marks the completion `REVOKED`, deletes its reward transaction, recomputes the point total from the remaining transactions, and recomputes the streak. Totals cannot go negative.
 - `GET /challenges/me/gamification` returns points, current and longest streak, earned badges, and recent completions; `GET /challenges/me/completions` paginates the full history.
 - Proof links accept absolute HTTP/HTTPS URLs only. Challenge writes share the `CHALLENGE_WRITE_RATE_LIMIT_*` in-process limiter.
 
-The daily selection is generated lazily rather than by a scheduler, generation is not yet restricted to an admin role, and no badge award rule engine exists; those are documented Phase 7 limitations. Badge rows already present in `user_badges` are returned. Challenge behavior is covered by `backend/tests/challenges.test.ts` (19 tests).
+The daily selection is generated lazily rather than by a scheduler, generation is not yet restricted to an admin role, and no badge award rule engine exists; those are documented Phase 7 limitations. Badge rows already present in `user_badges` are returned. Challenge behavior is covered by `backend/tests/challenges.test.ts` and the pure weather-builder tests in `backend/tests/challenges-weather.test.ts`.
 
 ## Notifications
 
@@ -356,6 +392,8 @@ Notification behavior is covered by `backend/tests/notifications.test.ts` (25 te
 - `npm run prisma:generate` — regenerate Prisma Client
 - `npm run db:migrate` — create/apply a development migration
 - `npm run db:seed` — seed the optional local admin/test identity
+- `npm run ingest` — run one news-ingestion pass
+- `npm run backfill:categories` — idempotently classify existing articles into categories
 - `npm run db:studio` — open Prisma Studio
 
 ## Tests
@@ -366,4 +404,4 @@ Coverage includes duplicate email/username, invalid email and password, refresh 
 
 ## Status
 
-Phases 1-8 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, profiles/mutual friendships, communities/community posts, messaging/realtime delivery, daily challenges/gamification, and the notification inbox with push delivery. The six identity tables, seven news read-model tables, four interaction tables, two social tables, eight community tables, five messaging tables, ten challenge/gamification tables, and two notification tables are migrated. Auth/users, article, interaction, friend, community, messaging, challenge, and notification endpoints are tested, category and challenge-template seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile, friend, community, messaging, challenge, and notification flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance, community creation, and challenge completion are transactional, friendship, community, messaging, challenge, and notification writes are rate-limited, and the mobile screens have not been run on a device. Push delivery uses FCM when credentials are configured and degrades to inbox-only when they are absent; provider delivery has not been exercised against live Firebase/APNs credentials. PostgreSQL migration, shared rate limiting, email verification, password reset, submission approval tooling, ingestion, article-view recording, badge award rules, scheduled challenge generation, a durable push queue, and email providers are deferred to later phases.
+Phases 1-10 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, profiles/mutual friendships, communities/community posts, messaging/realtime delivery, daily challenges/gamification, the notification inbox with push delivery, news ingestion with SSRF-safe previews, and reporting/moderation/administration. The six identity tables, seven news read-model tables, four interaction tables, two social tables, eight community tables, five messaging tables, ten challenge/gamification tables, two notification tables, and two governance tables (`content_reports`, `admin_logs`) are migrated. Auth/users, article, interaction, friend, community, messaging, challenge, notification, ingestion, moderation, and admin endpoints are tested, category and challenge-template seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile, friend, community, messaging, challenge, notification, reporting, and admin-console flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance, community creation, challenge completion, report review, role changes, and submission approval are transactional, and friendship, community, messaging, challenge, notification, reporting, and administration writes are rate-limited. The mobile screens have not been run on a device. Push delivery uses FCM when credentials are configured and degrades to inbox-only when they are absent; provider delivery has not been exercised against live Firebase/APNs credentials. PostgreSQL migration, shared rate limiting, email verification, password reset, article-view recording, badge award rules, scheduled challenge generation, a durable push queue, and email providers are deferred to later phases.

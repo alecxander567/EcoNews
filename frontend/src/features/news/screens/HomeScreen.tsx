@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { AppLogo } from "../../../components/ui/AppLogo";
@@ -26,6 +26,14 @@ export function HomeScreen() {
     category: selectedCategory ?? undefined,
   });
 
+  // The feed refreshes itself whenever the tab regains focus, so an approved
+  // story appears without a manual pull-to-refresh.
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
+
   if (isPending) {
     return (
       <Screen>
@@ -46,6 +54,9 @@ export function HomeScreen() {
   }
 
   const articles = data?.items ?? [];
+  const selectedCategoryName = categories.find(
+    (category) => category.slug === selectedCategory,
+  )?.name;
   const categoryFilters = [
     { slug: null, name: "All" },
     ...categories.map((category) => ({
@@ -195,11 +206,19 @@ export function HomeScreen() {
           </View>
         }
         ListEmptyComponent={
-          <EmptyState
-            icon="🌱"
-            title="No stories yet"
-            message="Check back soon for fresh environmental news."
-          />
+          selectedCategory ? (
+            <EmptyState
+              icon="🌱"
+              title={`No ${selectedCategoryName ?? "matching"} stories yet`}
+              message="Try another category or check back soon for fresh environmental news."
+            />
+          ) : (
+            <EmptyState
+              icon="🌱"
+              title="No stories yet"
+              message="Check back soon for fresh environmental news."
+            />
+          )
         }
       />
     </Screen>

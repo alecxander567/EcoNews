@@ -35,6 +35,9 @@ const titles: Record<NotificationType, string> = {
   COMMUNITY_POST_DOWNVOTE: "New downvote",
   COMMUNITY_POST_COMMENT: "New comment",
   COMMUNITY_JOIN_REQUEST: "New join request",
+  ARTICLE_SUBMISSION_APPROVED: "Story approved",
+  ARTICLE_SUBMISSION_REJECTED: "Story not approved",
+  ARTICLE_SUBMISSION_PENDING: "New story submission",
   SYSTEM: "EcoNews",
 };
 
@@ -136,6 +139,21 @@ export function notificationCopy(source: NotificationCopySource): {
         title: titles.NEW_MESSAGE,
         description: `${actor} sent you a message.`,
       };
+    case "ARTICLE_SUBMISSION_APPROVED":
+      return {
+        title: titles.ARTICLE_SUBMISSION_APPROVED,
+        description: "Your submitted story is now published.",
+      };
+    case "ARTICLE_SUBMISSION_REJECTED":
+      return {
+        title: titles.ARTICLE_SUBMISSION_REJECTED,
+        description: "Your submitted story was not published.",
+      };
+    case "ARTICLE_SUBMISSION_PENDING":
+      return {
+        title: titles.ARTICLE_SUBMISSION_PENDING,
+        description: `${actor} submitted a story for review.`,
+      };
     case "CHALLENGE_AVAILABLE":
       return {
         title: titles.CHALLENGE_AVAILABLE,
@@ -206,6 +224,8 @@ export function notificationTarget(
             params: { conversationId: referenceId },
           }
         : { pathname: "/messages" };
+    case "ARTICLE_SUBMISSION_PENDING":
+      return { pathname: "/admin/submissions" };
     case "CHALLENGE_AVAILABLE":
     case "CHALLENGE_COMPLETED":
     case "BADGE_EARNED":

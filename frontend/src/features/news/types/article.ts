@@ -54,6 +54,16 @@ export interface ArticleDetail extends Article {
   stats: ArticleDetailStats;
 }
 
+export interface UrlPreview {
+  url: string;
+  canonicalUrl: string;
+  title: string | null;
+  summary: string | null;
+  imageUrl: string | null;
+  publisherName: string | null;
+  alreadyOnEcoNews: boolean;
+}
+
 export interface ArticleQuery {
   category?: string;
   search?: string;

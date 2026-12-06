@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const categorySlug = z
+export const categorySlugSchema = z
   .string()
   .trim()
   .min(1)
@@ -13,7 +13,7 @@ export const paginationQuerySchema = z.object({
 });
 
 export const articleQuerySchema = z.object({
-  category: categorySlug.optional(),
+  category: categorySlugSchema.optional(),
   search: z.string().trim().min(1).max(200).optional(),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),

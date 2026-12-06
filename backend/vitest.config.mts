@@ -23,6 +23,10 @@ export default defineConfig({
       AUTH_RATE_LIMIT_MAX: '30',
       LOG_LEVEL: 'error',
       INGESTION_TRIGGER_TOKEN: 'test-ingestion-trigger-token-123456',
+      // Never call live AI or weather providers from tests; individual tests inject fakes.
+      GOOGLE_AI_API_KEY: '',
+      OPEN_METEO_LATITUDE: '',
+      OPEN_METEO_LONGITUDE: '',
     },
     testTimeout: 20_000,
     hookTimeout: 30_000,

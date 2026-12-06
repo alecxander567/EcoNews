@@ -1,5 +1,7 @@
 import { Prisma } from '@prisma/client';
 
+import { getWeatherProvider } from '../../infrastructure/weather';
+import { logger } from '../../infrastructure/logging/logger';
 import { HttpError } from '../../shared/errors/http-error';
 import { notificationsRepository } from '../notifications/notifications.repository';
 import { notificationsService } from '../notifications/notifications.service';
@@ -8,10 +10,11 @@ import {
   toUserChallengeCompletionDto,
   userChallengeCompletionInclude,
 } from './challenges.repository';
+import { generateAiChallenges } from './challenges.ai';
+import { buildWeatherChallenges } from './challenges.weather';
 import { prisma } from '../../infrastructure/database/prisma';
 import type {
   ChallengeCompletionResult,
-  ChallengeTemplateDto,
   DailyChallengeDto,
   GamificationProfileDto,
   PaginatedDailyChallenges,
@@ -28,8 +31,6 @@ function notFound(message: string, code: string): HttpError {
 function conflict(message: string, code: string): HttpError {
   return new HttpError(409, message, code);
 }
-
-const DAILY_CHALLENGE_COUNT = 5;
 
 /**
  * One "challenges are ready" notification per user per day. Generation can run
@@ -58,41 +59,6 @@ function isRetryableWriteConflict(error: unknown): boolean {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     (error.code === 'P2002' || error.code === 'P2034')
   );
-}
-
-function dateSeed(value: string): number {
-  let hash = 2_166_136_261;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16_777_619);
-  }
-  return hash >>> 0;
-}
-
-/**
- * Picks a stable, date-specific subset when there are more templates than a
- * single day needs. Every user receives the same selection, and regenerating
- * the same date cannot change it.
- */
-function selectDailyTemplates(
-  templates: ChallengeTemplateDto[],
-  date: string,
-): ChallengeTemplateDto[] {
-  if (templates.length <= DAILY_CHALLENGE_COUNT) {
-    return templates;
-  }
-
-  const selectedIds = new Set(
-    [...templates]
-      .sort((left, right) => {
-        const difference = dateSeed(`${date}:${left.id}`) - dateSeed(`${date}:${right.id}`);
-        return difference !== 0 ? difference : left.id.localeCompare(right.id);
-      })
-      .slice(0, DAILY_CHALLENGE_COUNT)
-      .map((template) => template.id),
-  );
-
-  return templates.filter((template) => selectedIds.has(template.id));
 }
 
 export const challengesService = {
@@ -126,42 +92,62 @@ export const challengesService = {
     };
   },
 
+  /**
+   * Generates the shared selection from the day's weather. The weather call
+   * happens before the transaction; template and daily-challenge writes commit
+   * together so a concurrent loser rolls back cleanly.
+   */
   async generateDailySelection(date?: string): Promise<DailyChallengeDto[]> {
     const targetDate = date ?? todayDateString();
+
+    if ((await challengesRepository.countDailyChallenges(prisma, targetDate)) > 0) {
+      return [];
+    }
+
+    const weather = await getWeatherProvider().fetchDaily(targetDate);
+    const aiPlans = await generateAiChallenges({ date: targetDate, weather });
+    const plans = aiPlans ?? (weather ? buildWeatherChallenges(weather, targetDate) : null);
+
+    if (!plans) {
+      logger.warn('Daily challenge generation skipped: AI and weather are unavailable', {
+        date: targetDate,
+      });
+      return [];
+    }
+
+    if (!aiPlans) {
+      logger.debug('Using deterministic challenge fallback', { date: targetDate });
+    }
+
     const dateStart = new Date(`${targetDate}T00:00:00.000Z`);
-    const dateEnd = new Date(`${targetDate}T23:59:59.999Z`);
-
-    const templates = await challengesRepository.findActiveChallengeTemplates(prisma);
-    const selected = selectDailyTemplates(templates, targetDate);
-
-    const existing = await prisma.dailyChallenge.findMany({
-      where: {
-        challengeDate: { gte: dateStart, lte: dateEnd },
-      },
-      select: { templateId: true, displayOrder: true },
-    });
-
-    const existingTemplateIds = new Set(existing.map((item) => item.templateId));
-    const maxOrder = existing.reduce((max, item) => Math.max(max, item.displayOrder), 0);
-
-    const created: DailyChallengeDto[] = [];
-    let order = maxOrder;
+    let created: DailyChallengeDto[];
 
     try {
-      await prisma.$transaction(async (tx) => {
-        for (const template of selected) {
-          if (existingTemplateIds.has(template.id)) {
-            continue;
-          }
-          order += 1;
-          const dailyChallenge = await challengesRepository.createDailyChallenge(
-            tx,
-            template.id,
-            dateStart,
-            order,
-          );
-          created.push(dailyChallenge);
+      created = await prisma.$transaction(async (tx) => {
+        // Another request may have generated this date while we fetched weather.
+        if ((await challengesRepository.countDailyChallenges(tx, targetDate)) > 0) {
+          return [];
         }
+
+        const categoryIds = await challengesRepository.findChallengeCategoryIdsBySlugs(tx, [
+          ...new Set(plans.map((plan) => plan.categorySlug)),
+        ]);
+        const rows: DailyChallengeDto[] = [];
+
+        for (const [index, plan] of plans.entries()) {
+          const templateId = await challengesRepository.createChallengeTemplate(tx, {
+            categoryId: categoryIds.get(plan.categorySlug) ?? null,
+            title: plan.title,
+            description: plan.description,
+            difficulty: plan.difficulty,
+            pointsReward: plan.pointsReward,
+          });
+          rows.push(
+            await challengesRepository.createDailyChallenge(tx, templateId, dateStart, index + 1),
+          );
+        }
+
+        return rows;
       });
     } catch (error) {
       if (isRetryableWriteConflict(error)) {

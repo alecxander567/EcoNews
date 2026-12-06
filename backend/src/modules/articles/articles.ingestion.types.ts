@@ -20,6 +20,7 @@ export interface IngestedArticleInput {
   imageUrl: string | null;
   publisherName: string | null;
   publishedAt: Date | null;
+  categorySlugs: string[];
 }
 
 export type IngestionItemOutcome = 'CREATED' | 'UPDATED' | 'UNCHANGED';

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { categorySlugSchema } from './articles.validation';
+
 export const articleIdParamsSchema = z.object({
   id: z.string().uuid('A valid article id is required.'),
 });
@@ -35,6 +37,16 @@ export const createSubmissionSchema = z.object({
     .min(1, 'An article URL is required.')
     .max(2048, 'Article URLs are limited to 2048 characters.'),
   proposedTitle: z.string().trim().min(1).max(500).optional(),
+  summary: z.string().trim().min(1).max(2000).optional(),
+  // Stored for display only; the server never fetches this URL.
+  imageUrl: z
+    .string()
+    .trim()
+    .max(2048)
+    .url('Image URL must be a valid URL.')
+    .refine((value) => /^https?:\/\//i.test(value), 'Only HTTP or HTTPS links are accepted.')
+    .optional(),
+  categorySlug: categorySlugSchema.optional(),
 });
 
 export type ArticleIdParamsInput = z.infer<typeof articleIdParamsSchema>;

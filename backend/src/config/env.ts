@@ -1,6 +1,14 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+/** Treats an empty environment value as unset while still validating the range. */
+function optionalCoordinate(min: number, max: number) {
+  return z.preprocess(
+    (value) => (value === '' || value === null || value === undefined ? undefined : value),
+    z.coerce.number().min(min).max(max).optional(),
+  );
+}
+
 /**
  * Central, validated environment configuration.
  * Local MySQL is used for development; other provider variables are added as features land.
@@ -38,6 +46,12 @@ const envSchema = z.object({
   NOTIFICATION_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   PUSH_DELIVERY_MAX_ATTEMPTS: z.coerce.number().int().positive().max(5).default(2),
 
+  // Content report submissions and administrative moderation writes.
+  REPORT_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
+  REPORT_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+  ADMIN_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+  ADMIN_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+
   // Firebase Cloud Messaging service account. Push is disabled when any value is missing.
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_CLIENT_EMAIL: z.string().optional(),
@@ -66,6 +80,22 @@ const envSchema = z.object({
   URL_PREVIEW_TIMEOUT_MS: z.coerce.number().int().positive().max(30_000).default(5_000),
   URL_PREVIEW_MAX_BYTES: z.coerce.number().int().positive().max(5_242_880).default(1_048_576),
   URL_PREVIEW_MAX_REDIRECTS: z.coerce.number().int().min(0).max(10).default(3),
+
+  // Open-Meteo weather used to generate the shared daily challenge selection.
+  // Without latitude/longitude the provider is disabled and no challenges are generated.
+  OPEN_METEO_API_KEY: z.string().optional(),
+  OPEN_METEO_LATITUDE: optionalCoordinate(-90, 90),
+  OPEN_METEO_LONGITUDE: optionalCoordinate(-180, 180),
+  OPEN_METEO_TIMEZONE: z.string().min(1).default('auto'),
+  OPEN_METEO_TIMEOUT_MS: z.coerce.number().int().positive().max(30_000).default(5_000),
+  OPEN_METEO_BASE_URL: z.string().url().default('https://api.open-meteo.com/v1/forecast'),
+
+  // Google AI (Gemini) generates the daily challenge text. The deterministic
+  // weather selection remains the fallback when generation is unavailable.
+  GOOGLE_AI_API_KEY: z.string().optional(),
+  GOOGLE_AI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+  GOOGLE_AI_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(15_000),
+  GOOGLE_AI_BASE_URL: z.string().url().default('https://generativelanguage.googleapis.com/v1beta'),
 });
 
 const parsed = envSchema.safeParse(process.env);

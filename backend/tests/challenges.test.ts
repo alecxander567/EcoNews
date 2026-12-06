@@ -1,6 +1,9 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { resetAiTextGenerator, setAiTextGenerator } from '../src/infrastructure/ai';
+import { resetWeatherProvider, setWeatherProvider } from '../src/infrastructure/weather';
+import type { DailyWeatherSnapshot } from '../src/infrastructure/weather/weather.types';
 import { prisma, resetDatabase } from './helpers/database';
 import { API, app, signUp } from './helpers/http';
 
@@ -26,44 +29,44 @@ async function createUser(
   };
 }
 
-async function seedTemplates(): Promise<{ climateId: string; wasteId: string }> {
-  const climate = await prisma.challengeCategory.create({
-    data: {
-      name: 'Climate Action',
-      slug: 'climate-action',
-      description: 'Reduce emissions and support climate solutions.',
-    },
+async function seedChallengeCategories(): Promise<void> {
+  await prisma.challengeCategory.createMany({
+    data: [
+      {
+        name: 'Climate Action',
+        slug: 'climate-action',
+        description: 'Reduce emissions and support climate solutions.',
+      },
+      {
+        name: 'Waste Reduction',
+        slug: 'waste-reduction',
+        description: 'Cut single-use waste and compost organic matter.',
+      },
+      {
+        name: 'Biodiversity',
+        slug: 'biodiversity',
+        description: 'Protect habitats and species.',
+      },
+      {
+        name: 'Sustainable Living',
+        slug: 'sustainable-living',
+        description: 'Everyday choices with a lighter footprint.',
+      },
+    ],
   });
-  const waste = await prisma.challengeCategory.create({
-    data: {
-      name: 'Waste Reduction',
-      slug: 'waste-reduction',
-      description: 'Cut single-use waste and compost organic matter.',
-    },
-  });
+}
 
-  await prisma.challengeTemplate.create({
-    data: {
-      categoryId: waste.id,
-      title: 'Carry a reusable water bottle',
-      description: 'Skip single-use plastic bottles for a full day.',
-      difficulty: 'EASY',
-      pointsReward: 10,
-      isActive: true,
-    },
-  });
-  await prisma.challengeTemplate.create({
-    data: {
-      categoryId: climate.id,
-      title: 'Eat one plant-based meal',
-      description: 'Prepare and enjoy a fully plant-based meal.',
-      difficulty: 'EASY',
-      pointsReward: 15,
-      isActive: true,
-    },
-  });
-
-  return { climateId: climate.id, wasteId: waste.id };
+function fakeWeather(overrides: Partial<DailyWeatherSnapshot> = {}): DailyWeatherSnapshot {
+  return {
+    date: todayIso(),
+    temperatureMaxC: 22,
+    temperatureMinC: 14,
+    precipitationProbabilityMax: 10,
+    weatherCode: 1,
+    windSpeedMaxKmh: 12,
+    uvIndexMax: 4,
+    ...overrides,
+  };
 }
 
 function todayIso(): string {
@@ -72,6 +75,16 @@ function todayIso(): string {
 
 beforeEach(async () => {
   await resetDatabase();
+  setWeatherProvider({
+    name: 'test-weather',
+    isConfigured: () => true,
+    fetchDaily: async (date) => fakeWeather({ date }),
+  });
+});
+
+afterEach(() => {
+  resetWeatherProvider();
+  resetAiTextGenerator();
 });
 
 describe('Daily challenges', () => {
@@ -81,7 +94,12 @@ describe('Daily challenges', () => {
     expect(response.body.error.code).toBe('UNAUTHENTICATED');
   });
 
-  it('GET /challenges returns an empty list when there are no templates', async () => {
+  it('GET /challenges returns an empty list when weather is unavailable', async () => {
+    setWeatherProvider({
+      name: 'test-weather',
+      isConfigured: () => true,
+      fetchDaily: async () => null,
+    });
     const user = await createUser();
 
     const response = await request(app).get(`${API}/challenges`).set(user.auth);
@@ -93,7 +111,7 @@ describe('Daily challenges', () => {
 
   it("POST /challenges/daily-challenges generates today's selection", async () => {
     await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
 
     const response = await request(app)
       .post(`${API}/challenges/daily-challenges`)
@@ -101,14 +119,51 @@ describe('Daily challenges', () => {
       .send({ date: todayIso() });
 
     expect(response.status).toBe(201);
-    expect(response.body.data).toHaveLength(2);
+    expect(response.body.data).toHaveLength(5);
     expect(response.body.data[0].template.title).toBeDefined();
+    expect(response.body.data[0].template.description).toContain('°C');
     expect(response.body.data[0].challengeDate).toContain(todayIso());
+  });
+
+  it('uses AI-generated challenges when the generator is configured', async () => {
+    await seedChallengeCategories();
+    setAiTextGenerator({
+      name: 'test-ai',
+      isConfigured: () => true,
+      generateText: async () =>
+        JSON.stringify({
+          challenges: Array.from({ length: 5 }, (_, index) => ({
+            title: `AI challenge ${index + 1}`,
+            description: `An actionable AI-generated challenge number ${index + 1}.`,
+            difficulty: 'EASY',
+            pointsReward: 10 + index,
+            categorySlug: 'climate-action',
+          })),
+        }),
+    });
+    const user = await createUser();
+
+    const response = await request(app)
+      .post(`${API}/challenges/daily-challenges`)
+      .set(user.auth)
+      .send({ date: todayIso() });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data).toHaveLength(5);
+    expect(
+      response.body.data.map((item: { template: { title: string } }) => item.template.title),
+    ).toEqual([
+      'AI challenge 1',
+      'AI challenge 2',
+      'AI challenge 3',
+      'AI challenge 4',
+      'AI challenge 5',
+    ]);
   });
 
   it('generating the daily selection twice is idempotent', async () => {
     await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
     const user = await createUser('idem@example.com', 'idem_user', 'Idem');
 
     const first = await request(app)
@@ -138,14 +193,14 @@ describe('Daily challenges', () => {
 
   it("GET /challenges lazily generates today's selection when none exists", async () => {
     await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
     const user = await createUser('lazy@example.com', 'lazy_user', 'Lazy');
 
     const response = await request(app).get(`${API}/challenges`).set(user.auth);
 
     expect(response.status).toBe(200);
-    expect(response.body.data.items).toHaveLength(2);
-    expect(response.body.data.total).toBe(2);
+    expect(response.body.data.items).toHaveLength(5);
+    expect(response.body.data.total).toBe(5);
 
     const stored = await prisma.dailyChallenge.count({
       where: {
@@ -155,12 +210,12 @@ describe('Daily challenges', () => {
         },
       },
     });
-    expect(stored).toBe(2);
+    expect(stored).toBe(5);
   });
 
   it("GET /challenges lists today's challenges with templates", async () => {
     await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
     const user = await createUser('list@example.com', 'list_user', 'List');
 
     await request(app)
@@ -171,7 +226,7 @@ describe('Daily challenges', () => {
     const response = await request(app).get(`${API}/challenges?date=${todayIso()}`).set(user.auth);
 
     expect(response.status).toBe(200);
-    expect(response.body.data.items).toHaveLength(2);
+    expect(response.body.data.items).toHaveLength(5);
     expect(response.body.data.items[0].template).toMatchObject({
       title: expect.any(String),
       pointsReward: expect.any(Number),
@@ -183,13 +238,14 @@ describe('Daily challenges', () => {
 
   it('POST /daily-challenges/:id/complete awards points and records completion', async () => {
     const user = await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
 
     const generated = await request(app)
       .post(`${API}/challenges/daily-challenges`)
       .set(user.auth)
       .send({ date: todayIso() });
     const dailyChallengeId = generated.body.data[0].id;
+    const points = generated.body.data[0].template.pointsReward as number;
 
     const response = await request(app)
       .post(`${API}/challenges/daily-challenges/${dailyChallengeId}/complete`)
@@ -197,7 +253,7 @@ describe('Daily challenges', () => {
       .send({ proofUrl: 'https://example.com/proof.jpg' });
 
     expect(response.status).toBe(200);
-    expect(response.body.data.pointsAwarded).toBe(15);
+    expect(response.body.data.pointsAwarded).toBe(points);
     expect(response.body.data.alreadyCompleted).toBe(false);
 
     const completion = await prisma.userChallengeCompletion.findFirst({
@@ -210,19 +266,20 @@ describe('Daily challenges', () => {
 
     const profile = await request(app).get(`${API}/challenges/me/gamification`).set(user.auth);
     expect(profile.status).toBe(200);
-    expect(profile.body.data.points.totalPoints).toBe(15);
+    expect(profile.body.data.points.totalPoints).toBe(points);
     expect(profile.body.data.streak.currentStreak).toBe(1);
   });
 
   it('completing the same challenge twice does not double-award points', async () => {
     const user = await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
 
     const generated = await request(app)
       .post(`${API}/challenges/daily-challenges`)
       .set(user.auth)
       .send({ date: todayIso() });
     const dailyChallengeId = generated.body.data[0].id;
+    const points = generated.body.data[0].template.pointsReward as number;
 
     await request(app)
       .post(`${API}/challenges/daily-challenges/${dailyChallengeId}/complete`)
@@ -238,7 +295,7 @@ describe('Daily challenges', () => {
     expect(second.body.data.alreadyCompleted).toBe(true);
 
     const profile = await request(app).get(`${API}/challenges/me/gamification`).set(user.auth);
-    expect(profile.body.data.points.totalPoints).toBe(15);
+    expect(profile.body.data.points.totalPoints).toBe(points);
 
     const transactions = await prisma.pointTransaction.count({
       where: { userId: user.id },
@@ -248,7 +305,7 @@ describe('Daily challenges', () => {
 
   it('POST /daily-challenges/:id/revoke revokes the completion and removes points', async () => {
     const user = await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
 
     const generated = await request(app)
       .post(`${API}/challenges/daily-challenges`)
@@ -304,7 +361,7 @@ describe('Daily challenges', () => {
 
   it('POST /complete rejects an invalid proof URL', async () => {
     const user = await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
 
     const generated = await request(app)
       .post(`${API}/challenges/daily-challenges`)
@@ -322,7 +379,7 @@ describe('Daily challenges', () => {
 
   it('POST /complete rejects a non-HTTP proof URL', async () => {
     const user = await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
 
     const generated = await request(app)
       .post(`${API}/challenges/daily-challenges`)
@@ -379,7 +436,7 @@ describe('Daily challenges', () => {
 
   it('revocation clears a stale current streak', async () => {
     const user = await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
 
     const generated = await request(app)
       .post(`${API}/challenges/daily-challenges`)
@@ -420,13 +477,14 @@ describe('Daily challenges', () => {
 
   it('concurrent completions award points once', async () => {
     const user = await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
 
     const generated = await request(app)
       .post(`${API}/challenges/daily-challenges`)
       .set(user.auth)
       .send({ date: todayIso() });
     const dailyChallengeId = generated.body.data[0].id;
+    const points = generated.body.data[0].template.pointsReward as number;
 
     const [first, second] = await Promise.all([
       request(app)
@@ -443,10 +501,10 @@ describe('Daily challenges', () => {
     expect(second.status).toBe(200);
 
     const awarded = [first, second].map((response) => response.body.data.pointsAwarded as number);
-    expect(awarded.sort()).toEqual([0, 15]);
+    expect(awarded.sort()).toEqual([0, points]);
 
     const profile = await request(app).get(`${API}/challenges/me/gamification`).set(user.auth);
-    expect(profile.body.data.points.totalPoints).toBe(15);
+    expect(profile.body.data.points.totalPoints).toBe(points);
 
     const transactions = await prisma.pointTransaction.count({
       where: { userId: user.id },
@@ -456,7 +514,7 @@ describe('Daily challenges', () => {
 
   it('point totals cannot go negative and are derived from transactions', async () => {
     const user = await createUser();
-    await seedTemplates();
+    await seedChallengeCategories();
 
     const generated = await request(app)
       .post(`${API}/challenges/daily-challenges`)

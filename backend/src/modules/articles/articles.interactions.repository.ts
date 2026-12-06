@@ -136,6 +136,13 @@ export const articleInteractionsRepository = {
     });
   },
 
+  findCategoryBySlug(slug: string): Promise<{ id: string } | null> {
+    return prisma.articleCategory.findUnique({
+      where: { slug },
+      select: { id: true },
+    });
+  },
+
   findDuplicateSubmission(userId: string, sourceUrlHash: string) {
     return prisma.articleSubmission.findFirst({
       where: {
@@ -152,6 +159,9 @@ export const articleInteractionsRepository = {
     sourceUrl: string;
     sourceUrlHash: string;
     proposedTitle?: string;
+    proposedSummary?: string;
+    proposedImageUrl?: string;
+    proposedCategorySlug?: string;
   }): Promise<SubmissionRecord> {
     return prisma.articleSubmission.create({ data: input });
   },

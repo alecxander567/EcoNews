@@ -155,6 +155,51 @@ export const challengesRepository = {
     return { items: items.map(toDailyChallengeDto), total };
   },
 
+  countDailyChallenges(tx: Tx, date: string): Promise<number> {
+    return tx.dailyChallenge.count({
+      where: { challengeDate: dateRange(date) },
+    });
+  },
+
+  async findChallengeCategoryIdsBySlugs(tx: Tx, slugs: string[]): Promise<Map<string, string>> {
+    if (slugs.length === 0) {
+      return new Map();
+    }
+
+    const categories = await tx.challengeCategory.findMany({
+      where: { slug: { in: slugs } },
+      select: { id: true, slug: true },
+    });
+
+    return new Map(categories.map((category) => [category.slug, category.id]));
+  },
+
+  async createChallengeTemplate(
+    tx: Tx,
+    input: {
+      categoryId: string | null;
+      title: string;
+      description: string;
+      difficulty: string;
+      pointsReward: number;
+    },
+  ): Promise<string> {
+    const template = await tx.challengeTemplate.create({
+      data: {
+        categoryId: input.categoryId,
+        title: input.title,
+        description: input.description,
+        difficulty: input.difficulty,
+        pointsReward: input.pointsReward,
+        // Generated templates are one-day content, not reusable static templates.
+        isActive: false,
+      },
+      select: { id: true },
+    });
+
+    return template.id;
+  },
+
   async findChallengeTemplates(tx: Tx): Promise<ChallengeTemplateDto[]> {
     const records = await tx.challengeTemplate.findMany({
       include: challengeTemplateInclude,

@@ -18,8 +18,13 @@ export function useSubmitArticle() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: { sourceUrl: string; proposedTitle?: string }) =>
-      interactionsService.submitArticle(input),
+    mutationFn: (input: {
+      sourceUrl: string;
+      proposedTitle?: string;
+      summary?: string;
+      imageUrl?: string;
+      categorySlug?: string;
+    }) => interactionsService.submitArticle(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ["submissions", "mine"],

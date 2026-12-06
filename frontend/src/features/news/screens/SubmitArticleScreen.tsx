@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Controller } from "react-hook-form";
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
 import { PrimaryButton } from "../../../components/ui/PrimaryButton";
 import { Screen } from "../../../components/ui/Screen";
 import { colors, radius, spacing } from "../../../theme";
+import { useCategories } from "../hooks/useCategories";
 import { useMySubmissions } from "../hooks/useSubmissions";
 import { useSubmitArticleForm } from "../hooks/useSubmitArticleForm";
 import type { SubmissionStatus } from "../types/interactions";
@@ -28,12 +30,22 @@ const statusLabels: Record<SubmissionStatus, string> = {
 export function SubmitArticleScreen() {
   const {
     control,
+    watch,
+    setValue,
     submit,
+    fetchPreview,
+    removePreviewImage,
+    isPreviewing,
+    previewError,
     isSubmitting,
     errorMessage,
     submission,
     isSubmitted,
   } = useSubmitArticleForm();
+  const sourceUrl = watch("sourceUrl") ?? "";
+  const imageUrl = watch("imageUrl");
+  const selectedCategory = watch("categorySlug");
+  const { data: categories = [] } = useCategories();
   const {
     data: submissions,
     isPending,
@@ -90,6 +102,71 @@ export function SubmitArticleScreen() {
                   {fieldState.error.message}
                 </Text>
               ) : null}
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Fetch story details from the link"
+                accessibilityState={{
+                  disabled: !sourceUrl.trim() || isPreviewing,
+                  busy: isPreviewing,
+                }}
+                disabled={!sourceUrl.trim() || isPreviewing}
+                onPress={() => void fetchPreview(sourceUrl)}
+                style={({ pressed }) => [
+                  styles.fetchButton,
+                  (!sourceUrl.trim() || isPreviewing) && styles.disabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                {isPreviewing ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Ionicons
+                    name="cloud-download-outline"
+                    size={16}
+                    color={colors.primary}
+                  />
+                )}
+                <Text style={styles.fetchLabel}>
+                  {isPreviewing
+                    ? "Fetching details…"
+                    : "Fetch title, image & description"}
+                </Text>
+              </Pressable>
+
+              {previewError ? (
+                <Text style={styles.fieldError}>
+                  We could not read that page. You can still fill the fields
+                  yourself.
+                </Text>
+              ) : null}
+
+              {imageUrl ? (
+                <View style={styles.previewImageBlock}>
+                  <Image
+                    source={{ uri: imageUrl }}
+                    style={styles.previewImage}
+                    resizeMode="cover"
+                    accessibilityLabel="Story preview image"
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove the preview image"
+                    onPress={removePreviewImage}
+                    style={({ pressed }) => [
+                      styles.removeImage,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Ionicons
+                      name="trash-outline"
+                      size={14}
+                      color={colors.danger}
+                    />
+                    <Text style={styles.removeImageLabel}>Remove image</Text>
+                  </Pressable>
+                </View>
+              ) : null}
             </View>
           )}
         />
@@ -121,6 +198,77 @@ export function SubmitArticleScreen() {
             </View>
           )}
         />
+
+        <Controller
+          control={control}
+          name="summary"
+          render={({ field, fieldState }) => (
+            <View style={styles.field}>
+              <Text style={styles.label}>Description (optional)</Text>
+              <TextInput
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                placeholder="A short description of the story"
+                placeholderTextColor={colors.textMuted}
+                multiline
+                maxLength={2000}
+                accessibilityLabel="Story description"
+                style={[
+                  styles.input,
+                  styles.multiline,
+                  fieldState.error ? styles.inputError : null,
+                ]}
+              />
+              {fieldState.error?.message ? (
+                <Text style={styles.fieldError}>
+                  {fieldState.error.message}
+                </Text>
+              ) : null}
+            </View>
+          )}
+        />
+
+        <View style={styles.field}>
+          <Text style={styles.label}>Category (optional)</Text>
+          <Text style={styles.hint}>
+            Choose where this story should appear in the feed filters.
+          </Text>
+          <View style={styles.categoryRow}>
+            {categories.map((category) => {
+              const selected = selectedCategory === category.slug;
+
+              return (
+                <Pressable
+                  key={category.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`Category ${category.name}`}
+                  onPress={() =>
+                    setValue(
+                      "categorySlug",
+                      selected ? undefined : category.slug,
+                    )
+                  }
+                  style={({ pressed }) => [
+                    styles.categoryChip,
+                    selected && styles.categoryChipActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.categoryLabel,
+                      selected && styles.categoryLabelActive,
+                    ]}
+                  >
+                    {category.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
         {errorMessage ? (
           <Text style={styles.formError}>{errorMessage}</Text>
@@ -169,6 +317,14 @@ export function SubmitArticleScreen() {
           <View style={styles.submissionList}>
             {submissions.items.map((item) => (
               <View key={item.id} style={styles.submission}>
+                {item.proposedImageUrl ? (
+                  <Image
+                    source={{ uri: item.proposedImageUrl }}
+                    style={styles.submissionThumb}
+                    resizeMode="cover"
+                    accessibilityLabel="Submitted story thumbnail"
+                  />
+                ) : null}
                 <View style={styles.submissionBody}>
                   <Text style={styles.submissionTitle} numberOfLines={2}>
                     {item.proposedTitle ?? item.sourceUrl}
@@ -256,12 +412,87 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.text,
   },
+  multiline: {
+    minHeight: 96,
+    textAlignVertical: "top",
+  },
   inputError: {
     borderColor: colors.danger,
+  },
+  fetchButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    minHeight: 42,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  fetchLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+  previewImageBlock: {
+    gap: spacing.xs,
+  },
+  previewImage: {
+    width: "100%",
+    height: 160,
+    borderRadius: radius.md,
+    backgroundColor: colors.accent,
+  },
+  removeImage: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: spacing.xs,
+    minHeight: 32,
+  },
+  removeImageLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.danger,
+  },
+  disabled: {
+    opacity: 0.6,
   },
   fieldError: {
     fontSize: 12,
     color: colors.danger,
+  },
+  hint: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.textMuted,
+  },
+  categoryRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  categoryChip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    minHeight: 34,
+    justifyContent: "center",
+  },
+  categoryChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  categoryLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textMuted,
+  },
+  categoryLabelActive: {
+    color: colors.surface,
   },
   formError: {
     fontSize: 13,
@@ -315,6 +546,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
+  },
+  submissionThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm,
+    backgroundColor: colors.accent,
   },
   submissionBody: {
     flex: 1,

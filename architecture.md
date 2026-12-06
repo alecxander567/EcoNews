@@ -971,8 +971,8 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 | 6     | Messaging and real-time delivery                  | Complete |
 | 7     | Daily challenges and gamification                 | Complete |
 | 8     | In-app and push notifications                     | Complete |
-| 9     | News ingestion and URL previews                   | Planned  |
-| 10    | Reporting, moderation, and administration         | Planned  |
+| 9     | News ingestion and URL previews                   | Complete |
+| 10    | Reporting, moderation, and administration         | Complete |
 | 11    | Release hardening                                 | Planned  |
 
 ### Phase 0 — Initial scaffold (complete)
@@ -1268,9 +1268,9 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 **Delivered (backend):**
 
 - Migration `20261204100000_phase_7_challenges_and_gamification` adds `challenge_categories`, `challenge_templates`, `daily_challenges`, `user_challenge_completions`, `challenge_proofs`, `user_points`, `point_transactions`, `badges`, `user_badges`, and `user_streaks`.
-- The `challenges` module exposes the paginated daily list, generation, completion, revocation, the caller's gamification profile, and completion history. `GET /challenges` lazily creates today's selection on the first read, so the feature works before any scheduler exists. Generation is stable per UTC date, selects a date-seeded subset when more than five templates are active, and absorbs concurrent unique-constraint conflicts.
+- The `challenges` module exposes the paginated daily list, generation, completion, revocation, the caller's gamification profile, and completion history. `GET /challenges` lazily creates today's selection on the first read, so the feature works before any scheduler exists. Generation asks Gemini (Google AI) for five JSON challenges, using the day's Open-Meteo forecast as optional context, validates the response strictly, and persists the generated templates and daily rows in one transaction. Invalid or unavailable AI output falls back to the deterministic weather-aware selection; when weather is also unavailable, no challenges are generated. Concurrent unique-constraint conflicts are absorbed.
 - Completion runs in one transaction that writes the completion, an optional proof, a `CHALLENGE_COMPLETED` point transaction with the deterministic key `challenge:<userId>:<dailyChallengeId>`, the point-balance increment, and the streak update. Duplicate and concurrent retries return the stored completion with `alreadyCompleted: true` and award no extra points. Revocation marks the completion `REVOKED`, removes its reward transaction, recomputes the balance from transactions, and recomputes the streak.
-- Challenge writes share the `CHALLENGE_WRITE_RATE_LIMIT_*` in-process limiter. `backend/tests/challenges.test.ts` adds 19 tests covering authentication, lazy and repeated generation, completion, duplicate and concurrent completion, revocation, non-negative derived totals, invalid dates, unknown identifiers, and HTTP(S)-only proof links.
+- Challenge writes share the `CHALLENGE_WRITE_RATE_LIMIT_*` in-process limiter. `backend/tests/challenges.test.ts` covers authentication, lazy and repeated generation, AI generation, completion, duplicate and concurrent completion, revocation, non-negative derived totals, invalid dates, unknown identifiers, and HTTP(S)-only proof links; `backend/tests/challenges-ai.test.ts` covers prompt and response validation; `backend/tests/challenges-weather.test.ts` covers deterministic weather-driven selection.
 
 **Delivered (mobile):**
 
@@ -1282,6 +1282,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 - The mobile screens typecheck but have not been exercised on a device or emulator.
 - There is no scheduler yet. The first `GET /challenges` request for a UTC date creates that date's selection; only today's date is generated lazily.
+- AI generation depends on `GOOGLE_AI_API_KEY` and the configured Gemini model; when it fails, deterministic weather generation is the fallback. Weather context requires `OPEN_METEO_LATITUDE` and `OPEN_METEO_LONGITUDE`, and the Open-Meteo key is optional for the public endpoint (a rejected key falls back to the keyless endpoint). Without AI and weather, the day has no challenges.
 - The generation endpoint is authenticated but not restricted to an admin role. Platform-role enforcement belongs to Phase 10.
 - Proof is a URL only. No media storage provider exists, so there is no upload flow.
 - Revocation is a self-service API for the caller's own completion and is not exposed in the mobile app; moderation-driven revocation belongs to a later phase.
@@ -1333,7 +1334,7 @@ Emitted events: friend requests and acceptances; article comments (author and pa
 
 **Schema/models:** reused the Phase 2 `articles` and `article_sources` tables; no new core tables. Migration `20261205140000_phase_9_ingestion_health` adds source-health columns (`last_fetched_at`, `last_success_at`, `last_failure_at`, `consecutive_failures`, `last_error`) and `articles.editorially_managed`.
 
-**Delivered:** a replaceable `NewsProvider` boundary in `src/infrastructure/news` with an RSS 2.0/Atom adapter (parsed without a new dependency), a generic JSON news API adapter (`NEWS_API_KEY`), and provider-specific adapters for GNews (`GNEWS_API_KEY`), NewsData.io (`NEWS_DATA_IO_API_KEY`), The Guardian (`THE_GUARDIAN_KEY`), and NASA APOD (`NASA_API_KEY`), selected by `ArticleSource.externalSourceKey`; an opt-in in-process scheduler (`INGESTION_ENABLED`, `INGESTION_INTERVAL_MINUTES`) that skips overlapping runs and is cleared on shutdown; `POST /api/v1/articles/ingestion/run` and `GET /api/v1/articles/ingestion/sources` behind the `INGESTION_TRIGGER_TOKEN` shared secret; canonical-URL normalization and unique-constraint deduplication with a create-race fallback to update; malformed-item skipping; per-source health persistence; and `POST /api/v1/articles/url-preview`, which returns Open Graph/HTML metadata plus an `alreadyOnEcoNews` flag. Submission validation and previews reject non-HTTP(S) schemes, embedded credentials, and private, loopback, link-local, metadata, multicast, and documentation addresses, including public hostnames whose DNS answers are private. Preview fetches revalidate every redirect hop, cap redirects, require HTML, and limit bytes and time. Ingestion writes only feed-managed fields and skips any article with `editorially_managed = true`.
+**Delivered:** a replaceable `NewsProvider` boundary in `src/infrastructure/news` with an RSS 2.0/Atom adapter (parsed without a new dependency), a generic JSON news API adapter (`NEWS_API_KEY`), and provider-specific adapters for GNews (`GNEWS_API_KEY`), NewsData.io (`NEWS_DATA_IO_API_KEY`), The Guardian (`THE_GUARDIAN_KEY`), and NASA APOD (`NASA_API_KEY`), selected by `ArticleSource.externalSourceKey`; an opt-in in-process scheduler (`INGESTION_ENABLED`, `INGESTION_INTERVAL_MINUTES`) that skips overlapping runs and is cleared on shutdown; `POST /api/v1/articles/ingestion/run` and `GET /api/v1/articles/ingestion/sources` behind the `INGESTION_TRIGGER_TOKEN` shared secret; canonical-URL normalization and unique-constraint deduplication with a create-race fallback to update; malformed-item skipping; per-source health persistence; and `POST /api/v1/articles/url-preview`, which returns Open Graph/HTML metadata plus an `alreadyOnEcoNews` flag. Submission validation and previews reject non-HTTP(S) schemes, embedded credentials, and private, loopback, link-local, metadata, multicast, and documentation addresses, including public hostnames whose DNS answers are private. Preview fetches revalidate every redirect hop, cap redirects, require HTML, and limit bytes and time. Ingestion writes only feed-managed fields and skips any article with `editorially_managed = true`. A deterministic keyword classifier assigns up to two of the seeded reference categories to each ingested article; assignments are additive so editorial categories survive, and `npm run backfill:categories` applies the classifier idempotently to older articles.
 
 **Known Phase 9 limitations:**
 
@@ -1346,7 +1347,7 @@ Emitted events: friend requests and acceptances; article comments (author and pa
 - URL preview is a server-side fetch with SSRF checks but no caching layer, so repeated previews refetch the page.
 - There is no image download or media storage; previewed and ingested image URLs are stored as external links.
 
-### Phase 10 — Reporting, moderation, and administration
+### Phase 10 — Reporting, moderation, and administration (complete)
 
 **Goal:** Close the governance loop after all content types exist.
 
@@ -1362,7 +1363,29 @@ Emitted events: friend requests and acceptances; article comments (author and pa
 **Mobile:**
 
 - Add report actions on content and a clear submitted state.
-- Standalone admin dashboard remains out of scope; an admin API is sufficient for this phase.
+- Add a role-gated admin console for the moderation queues, submission review, role management, and the audit log.
+
+**Delivered (backend):**
+
+- Migration `20261206100000_phase_10_moderation_and_administration` adds `content_reports` (`ReportStatus` enum) and `admin_logs` with queue, target, reviewer, actor, and audit indexes.
+- `POST /api/v1/reports` accepts `ARTICLE`, `ARTICLE_COMMENT`, `COMMUNITY_POST`, `COMMUNITY_POST_COMMENT`, `MESSAGE`, and `USER` targets, validates the polymorphic pair against the corresponding table in the service layer, rejects self-reports and duplicate pending reports from the same reporter, and requires a message reporter to be a conversation participant. The response is a public DTO with no reporter, reviewer, description, or review metadata.
+- The `admin` API exposes queue counts, the paginated report queue with status and target-type filters, `resolve` and `dismiss` actions that write an `admin_logs` entry in the same transaction as the review, role lookup and replacement, and the paginated audit log. It also reviews non-community article submissions: the author supplies the proposed title, description, preview image, and optional feed category, and approve creates or links the canonical article with those fields (admin overrides remain optional), assigns the author's category, and marks the submission `APPROVED`; reject keeps an optional reason; both write audit entries and notify the submitter. A new submission also notifies every active moderator and administrator (`ARTICLE_SUBMISSION_PENDING`) with a link to the review queue. Report review and submission review require `MODERATOR` or stronger; role and audit endpoints require `ADMIN` or stronger; only a `SUPER_ADMIN` may grant or revoke the admin tier, and nobody may change their own roles.
+- Reporting and administrative writes use dedicated in-process rate limiters. `backend/tests/moderation.test.ts` (17 tests) covers authentication, invalid and mismatched targets, message participation, duplicate pending reports, self-reports, queue authorization and filters, resolve/dismiss idempotency, audit entries, role escalation, self-role changes, and DTO leakage. `backend/tests/article-submission-review.test.ts` (6 tests) covers submission queue authorization, approval, article linking, rejection, and overview counts.
+
+**Delivered (mobile):**
+
+- `features/reports` with DTOs, an API service, a TanStack Query mutation hook, and a presentational report sheet with reason selection, optional details, busy state, error text, and a submitted confirmation.
+- Article and community post screens expose a report action.
+- An admin console is available only to platform staff: a role-gated Admin tab (hidden for regular members) opens queue counts and links to reported-content review, submitted-story approval/rejection, member role management, and the audit log. Each route is guarded in the client and re-enforced by the backend; the admin area is separate from the member feed.
+
+**Known Phase 10 limitations:**
+
+- Mobile report actions are wired on articles and community posts; message, comment, and user reporting are supported by the API but have no dedicated mobile entry point yet.
+- Duplicate pending reports are rejected in the service layer but have no database uniqueness constraint, so two simultaneous submissions could both create a pending row.
+- Resolving or dismissing a report records the decision and audit entry; it does not remove, hide, or otherwise act on the reported content. Content takedown and account actions remain future moderation work.
+- There is no reporter feedback or appeal flow, and no notification is emitted when a report is reviewed.
+- The mobile admin console covers the queues, roles, and audit log; it is not a full analytics or content-takedown dashboard.
+- Rate limiting remains instance-local.
 
 **Exit criteria:**
 

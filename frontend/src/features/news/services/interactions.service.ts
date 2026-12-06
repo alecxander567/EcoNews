@@ -105,6 +105,9 @@ export const interactionsService = {
   submitArticle(input: {
     sourceUrl: string;
     proposedTitle?: string;
+    summary?: string;
+    imageUrl?: string;
+    categorySlug?: string;
   }): Promise<ArticleSubmission> {
     return request<ArticleSubmission>("/articles/submissions", {
       method: "POST",

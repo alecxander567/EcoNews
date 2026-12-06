@@ -139,6 +139,29 @@ describe('news ingestion', () => {
     expect(article.sourceId).toBe(source.id);
   });
 
+  it('assigns classifier categories to ingested articles idempotently', async () => {
+    await prisma.articleCategory.createMany({
+      data: [
+        { name: 'Wildlife', slug: 'wildlife', description: 'Habitats and species.' },
+        { name: 'Community', slug: 'community', description: 'Local action.' },
+      ],
+    });
+    await createSource();
+    setNewsProviderFactory(() => providerReturning([item()]));
+
+    await articlesIngestionService.run();
+    await articlesIngestionService.run();
+
+    const article = await prisma.article.findFirstOrThrow({
+      include: { categoryAssignments: { include: { category: true } } },
+    });
+    const slugs = article.categoryAssignments.map((assignment) => assignment.category.slug);
+
+    expect(slugs).toContain('wildlife');
+    expect(slugs.length).toBeLessThanOrEqual(2);
+    expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
   it('records source failures and resets health after a successful run', async () => {
     await createSource();
 

@@ -45,6 +45,9 @@ export interface ArticleSubmissionDto {
   id: string;
   sourceUrl: string;
   proposedTitle: string | null;
+  proposedSummary: string | null;
+  proposedImageUrl: string | null;
+  proposedCategorySlug: string | null;
   status: SubmissionStatus;
   articleId: string | null;
   reviewReason: string | null;

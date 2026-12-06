@@ -1,4 +1,5 @@
-import type { Response } from 'express';
+import type { RequestHandler, Response } from 'express';
+import type { PlatformRole } from '@prisma/client';
 
 import { asyncHandler } from '../../shared/utils/async-handler';
 import { HttpError } from '../../shared/errors/http-error';
@@ -6,6 +7,40 @@ import { usersService } from '../users/users.service';
 import type { UserResponse } from '../users/users.types';
 import type { AuthenticatedContext } from './auth.types';
 import { verifyAccessToken } from './auth.security';
+
+const PLATFORM_ROLE_RANK: Record<PlatformRole, number> = {
+  USER: 0,
+  MODERATOR: 1,
+  ADMIN: 2,
+  SUPER_ADMIN: 3,
+};
+
+/** True when the caller holds the required platform role or a stronger one. */
+export function hasPlatformRole(roles: PlatformRole[], required: PlatformRole): boolean {
+  return roles.some((role) => PLATFORM_ROLE_RANK[role] >= PLATFORM_ROLE_RANK[required]);
+}
+
+/**
+ * Enforces a minimum platform role. Platform roles are a separate authorization
+ * domain from community roles, and the live role rows are resolved on every request.
+ */
+export function requirePlatformRole(required: PlatformRole): RequestHandler {
+  return (_req, res, next) => {
+    const auth = res.locals.auth as AuthenticatedContext | undefined;
+
+    if (!auth) {
+      next(new HttpError(401, 'Authentication required.', 'UNAUTHENTICATED'));
+      return;
+    }
+
+    if (!hasPlatformRole(auth.roles, required)) {
+      next(new HttpError(403, 'You do not have permission to do that.', 'FORBIDDEN'));
+      return;
+    }
+
+    next();
+  };
+}
 
 async function resolveAuthenticatedUser(authorization: string) {
   const payload = verifyAccessToken(authorization.slice('Bearer '.length).trim());

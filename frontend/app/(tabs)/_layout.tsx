@@ -2,19 +2,23 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 
+import { useAdminAccess } from "../../src/features/admin/hooks/useAdminAccess";
 import { colors } from "../../src/theme";
 
 const tabIcons: Record<
-  "index" | "communities" | "saved" | "profile",
+  "index" | "communities" | "saved" | "profile" | "admin",
   ComponentProps<typeof Ionicons>["name"]
 > = {
   index: "newspaper-outline",
   communities: "people-outline",
   saved: "bookmark-outline",
   profile: "person-outline",
+  admin: "shield-checkmark-outline",
 };
 
 export default function TabLayout() {
+  const access = useAdminAccess();
+
   return (
     <Tabs
       screenOptions={({ route }) => ({
@@ -39,6 +43,12 @@ export default function TabLayout() {
       <Tabs.Screen name="communities" options={{ title: "Communities" }} />
       <Tabs.Screen name="saved" options={{ title: "Bookmarks" }} />
       <Tabs.Screen name="profile" options={{ title: "Profile" }} />
+      <Tabs.Screen
+        name="admin"
+        options={
+          access.isStaff ? { title: "Admin" } : { href: null, title: "Admin" }
+        }
+      />
     </Tabs>
   );
 }

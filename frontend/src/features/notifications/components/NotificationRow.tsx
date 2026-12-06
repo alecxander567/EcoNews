@@ -30,6 +30,9 @@ const icons: Record<NotificationType, ComponentProps<typeof Ionicons>["name"]> =
     COMMUNITY_POST_DOWNVOTE: "arrow-down-circle-outline",
     COMMUNITY_POST_COMMENT: "chatbubble-outline",
     COMMUNITY_JOIN_REQUEST: "person-add-outline",
+    ARTICLE_SUBMISSION_APPROVED: "checkmark-circle-outline",
+    ARTICLE_SUBMISSION_REJECTED: "alert-circle-outline",
+    ARTICLE_SUBMISSION_PENDING: "document-text-outline",
     SYSTEM: "notifications-outline",
   };
 

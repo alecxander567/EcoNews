@@ -1,4 +1,9 @@
-import { Prisma, type NotificationType, type PushPlatform } from '@prisma/client';
+import {
+  Prisma,
+  type NotificationType,
+  type PlatformRole,
+  type PushPlatform,
+} from '@prisma/client';
 
 import { prisma } from '../../infrastructure/database/prisma';
 import type {
@@ -151,6 +156,20 @@ export const notificationsRepository = {
     });
 
     return rows.map((row) => row.id);
+  },
+
+  /** Active accounts holding at least one of the given platform roles. */
+  findUserIdsByPlatformRoles(roles: PlatformRole[]): Promise<string[]> {
+    return prisma.user
+      .findMany({
+        where: {
+          accountStatus: 'ACTIVE',
+          roles: { some: { role: { in: roles } } },
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      })
+      .then((users) => users.map((user) => user.id));
   },
 
   /** Active accounts that should hear about platform-wide events. */

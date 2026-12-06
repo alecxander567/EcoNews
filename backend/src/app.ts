@@ -11,6 +11,7 @@ import { communitiesRouter } from './modules/communities/communities.routes';
 import { messagesRouter } from './modules/messages/messages.routes';
 import { challengesRouter } from './modules/challenges/challenges.routes';
 import { notificationsRouter } from './modules/notifications/notifications.routes';
+import { adminRouter, reportsRouter } from './modules/moderation/moderation.routes';
 import { errorMiddleware } from './shared/middleware/error.middleware';
 import { notFoundMiddleware } from './shared/middleware/not-found.middleware';
 
@@ -31,6 +32,8 @@ export function createApp() {
   app.use(`${env.API_PREFIX}/conversations`, messagesRouter);
   app.use(`${env.API_PREFIX}/challenges`, challengesRouter);
   app.use(`${env.API_PREFIX}/notifications`, notificationsRouter);
+  app.use(`${env.API_PREFIX}/reports`, reportsRouter);
+  app.use(`${env.API_PREFIX}/admin`, adminRouter);
 
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);

@@ -1,5 +1,14 @@
 import type { ChallengeCompletionStatus, PointTransactionType } from '@prisma/client';
 
+/** Provider-independent plan persisted as a one-day template plus daily row. */
+export interface ChallengePlan {
+  title: string;
+  description: string;
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD';
+  pointsReward: number;
+  categorySlug: string;
+}
+
 export interface ChallengeCategoryDto {
   id: string;
   name: string;

@@ -15,6 +15,8 @@ import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
 import { HttpError } from "../../../lib/api/client";
 import { colors, radius, spacing } from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
+import { ReportAction } from "../../reports/components/ReportAction";
+import { useReportTarget } from "../../reports/hooks/useReportTarget";
 import { CommunityComments } from "../components/CommunityComments";
 import {
   useCommunity,
@@ -83,6 +85,7 @@ export function CommunityPostScreen() {
   const createComment = useCreateCommunityPostComment(communityId, postId);
   const updateComment = useUpdateCommunityPostComment(communityId, postId);
   const deleteComment = useDeleteCommunityPostComment(communityId, postId);
+  const report = useReportTarget("COMMUNITY_POST", postId);
 
   if (post.isPending) {
     return (
@@ -240,6 +243,17 @@ export function CommunityPostScreen() {
           {vote.isError ? (
             <Text style={styles.inlineError}>{errorMessage(vote.error)}</Text>
           ) : null}
+
+          <View style={styles.reportRow}>
+            <ReportAction
+              busy={report.isPending}
+              submitted={report.isSuccess}
+              errorMessage={report.error ? errorMessage(report.error) : null}
+              onSubmit={(reason, description) =>
+                report.mutate({ reason, description })
+              }
+            />
+          </View>
         </View>
 
         {data.status === "PUBLISHED" ? (
@@ -385,6 +399,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: colors.danger,
+  },
+  reportRow: {
+    marginTop: spacing.xs,
   },
   disabled: {
     opacity: 0.6,

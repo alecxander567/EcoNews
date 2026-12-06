@@ -84,6 +84,9 @@ model User {
   notificationsReceived    Notification[]           @relation("NotificationRecipient")
   notificationsActed       Notification[]           @relation("NotificationActor")
   pushTokens               UserPushToken[]
+  contentReportsFiled      ContentReport[]          @relation("ContentReportReporter")
+  contentReportsReviewed   ContentReport[]          @relation("ContentReportReviewer")
+  adminLogs                AdminLog[]               @relation("AdminLogActor")
 
   @@map("users")
 }
@@ -374,6 +377,11 @@ model ArticleSubmission {
   // together with the owner and status, so the hash carries the invariant.
   sourceUrlHash String           @map("source_url_hash") @db.VarChar(64)
   proposedTitle String?          @map("proposed_title") @db.VarChar(500)
+  // Author-supplied preview data; the admin only approves it.
+  proposedSummary  String? @map("proposed_summary") @db.Text
+  proposedImageUrl String? @map("proposed_image_url") @db.VarChar(2048)
+  // Validated against article_categories.slug when the submission is created.
+  proposedCategorySlug String? @map("proposed_category_slug") @db.VarChar(120)
   status        SubmissionStatus @default(PENDING)
   reviewedById  String?          @map("reviewed_by") @db.VarChar(36)
   reviewReason  String?          @map("review_reason") @db.Text
@@ -881,6 +889,9 @@ enum NotificationType {
   COMMUNITY_POST_DOWNVOTE
   COMMUNITY_POST_COMMENT
   COMMUNITY_JOIN_REQUEST
+  ARTICLE_SUBMISSION_APPROVED
+  ARTICLE_SUBMISSION_REJECTED
+  ARTICLE_SUBMISSION_PENDING
 }
 
 enum PushPlatform {
@@ -923,4 +934,55 @@ model UserPushToken {
 
   @@index([userId])
   @@map("user_push_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 10 — Reporting, moderation, and administration
+// ---------------------------------------------------------------------------
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+model ContentReport {
+  id           String       @id @default(uuid()) @db.VarChar(36)
+  // A deleted reporter must not erase the moderation record.
+  reporterId   String?      @map("reporter_id") @db.VarChar(36)
+  // Polymorphic pair: target_type chooses the table, target_id is its row.
+  targetType   String       @map("target_type") @db.VarChar(40)
+  targetId     String       @map("target_id") @db.VarChar(36)
+  reason       String       @db.VarChar(100)
+  description  String?      @db.Text
+  status       ReportStatus @default(PENDING)
+  reviewedById String?      @map("reviewed_by") @db.VarChar(36)
+  reviewedAt   DateTime?    @map("reviewed_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  reporter User? @relation("ContentReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reviewer User? @relation("ContentReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@index([reporterId])
+  @@index([reviewedById])
+  @@map("content_reports")
+}
+
+model AdminLog {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  adminId    String?  @map("admin_id") @db.VarChar(36)
+  action     String   @db.VarChar(120)
+  targetType String?  @map("target_type") @db.VarChar(60)
+  targetId   String?  @map("target_id") @db.VarChar(36)
+  metadata   Json?    @db.Json
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  admin User? @relation("AdminLogActor", fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([adminId])
+  @@index([action])
+  @@map("admin_logs")
 }

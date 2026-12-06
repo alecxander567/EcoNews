@@ -26,6 +26,32 @@ function isUniqueConstraintError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
+/**
+ * Adds classifier categories without removing existing assignments, so an
+ * editorial category survives later ingestion runs.
+ */
+async function addCategoryAssignments(articleId: string, slugs: string[]): Promise<number> {
+  if (slugs.length === 0) {
+    return 0;
+  }
+
+  const categories = await prisma.articleCategory.findMany({
+    where: { slug: { in: slugs } },
+    select: { id: true },
+  });
+
+  if (categories.length === 0) {
+    return 0;
+  }
+
+  const result = await prisma.articleCategoryAssignment.createMany({
+    data: categories.map((category) => ({ articleId, categoryId: category.id })),
+    skipDuplicates: true,
+  });
+
+  return result.count;
+}
+
 export const articleIngestionRepository = {
   findActiveSources(sourceIds?: string[]): Promise<IngestionSourceRecord[]> {
     return prisma.articleSource.findMany({
@@ -107,18 +133,21 @@ export const articleIngestionRepository = {
         where: { id: existing.id },
         data: managedFields(input),
       });
+      await addCategoryAssignments(existing.id, input.categorySlugs);
 
       return 'UPDATED';
     }
 
     try {
-      await prisma.article.create({
+      const created = await prisma.article.create({
         data: {
           ...managedFields(input),
           canonicalUrl: input.canonicalUrl,
           status: 'PUBLISHED',
         } as Prisma.ArticleUncheckedCreateInput,
+        select: { id: true },
       });
+      await addCategoryAssignments(created.id, input.categorySlugs);
 
       return 'CREATED';
     } catch (error) {
@@ -136,10 +165,13 @@ export const articleIngestionRepository = {
       }
 
       await prisma.article.update({ where: { id: raced.id }, data: managedFields(input) });
+      await addCategoryAssignments(raced.id, input.categorySlugs);
 
       return 'UPDATED';
     }
   },
+
+  addCategoryAssignments,
 
   recordSourceSuccess(sourceId: string): Promise<unknown> {
     const now = new Date();

@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { resetPushProvider, setPushProvider } from '../src/infrastructure/push';
+import { resetWeatherProvider, setWeatherProvider } from '../src/infrastructure/weather';
 import type {
   PushDeliveryResult,
   PushMessage,
@@ -103,6 +104,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   resetPushProvider();
+  resetWeatherProvider();
 });
 
 describe('notification inbox', () => {
@@ -681,24 +683,26 @@ describe('notification inbox', () => {
   });
 
   it('notifies active users once when a new daily challenge selection is generated', async () => {
+    setWeatherProvider({
+      name: 'test-weather',
+      isConfigured: () => true,
+      fetchDaily: async (date) => ({
+        date,
+        temperatureMaxC: 22,
+        temperatureMinC: 14,
+        precipitationProbabilityMax: 10,
+        weatherCode: 1,
+        windSpeedMaxKmh: 12,
+        uvIndexMax: 4,
+      }),
+    });
     const creator = await createUser('creator@example.com', 'challenge_creator', 'Creator');
     const reader = await createUser('reader@example.com', 'challenge_reader', 'Reader');
-    const category = await prisma.challengeCategory.create({
+    await prisma.challengeCategory.create({
       data: {
         name: 'Climate Action',
         slug: 'climate-action',
         description: 'Reduce emissions and support climate solutions.',
-      },
-    });
-
-    await prisma.challengeTemplate.create({
-      data: {
-        categoryId: category.id,
-        title: 'Carry a reusable water bottle',
-        description: 'Skip single-use plastic bottles for a full day.',
-        difficulty: 'EASY',
-        pointsReward: 10,
-        isActive: true,
       },
     });
 

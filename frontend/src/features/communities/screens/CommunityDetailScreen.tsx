@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -15,6 +14,7 @@ import { Screen } from "../../../components/ui/Screen";
 import { colors, radius, spacing } from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { useOpenCommunityConversation } from "../../messaging/hooks/useMessaging";
+import { CommunityPostMedia } from "../components/CommunityPostMedia";
 import {
   useCommunity,
   useCommunityPosts,
@@ -101,19 +101,7 @@ function PostRow({
       {post.title ? <Text style={styles.postTitle}>{post.title}</Text> : null}
       <Text style={styles.postContent}>{post.content}</Text>
 
-      {post.sourceUrl ? (
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`Open the source link: ${post.sourceUrl}`}
-          onPress={() => void Linking.openURL(post.sourceUrl!)}
-          style={({ pressed }) => [styles.sourceRow, pressed && styles.pressed]}
-        >
-          <Ionicons name="link-outline" size={16} color={colors.primary} />
-          <Text style={styles.sourceText} numberOfLines={1}>
-            {post.sourceUrl}
-          </Text>
-        </Pressable>
-      ) : null}
+      <CommunityPostMedia imageUrl={post.imageUrl} sourceUrl={post.sourceUrl} />
 
       <View style={styles.voteRow}>
         <Pressable
@@ -803,19 +791,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     color: colors.text,
-  },
-  sourceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    alignSelf: "flex-start",
-    maxWidth: "100%",
-  },
-  sourceText: {
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.primary,
   },
   voteRow: {
     flexDirection: "row",

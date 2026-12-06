@@ -51,6 +51,7 @@ export interface CommunityPost {
   communityId: string;
   title: string | null;
   sourceUrl: string | null;
+  imageUrl: string | null;
   content: string;
   status: CommunityPostStatus;
   createdAt: string;
@@ -105,6 +106,7 @@ export interface CreateCommunityInput {
 export interface CreateCommunityPostInput {
   title?: string;
   sourceUrl?: string;
+  imageUrl?: string;
   content: string;
 }
 

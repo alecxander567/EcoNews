@@ -3,6 +3,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Controller } from "react-hook-form";
 import {
+  ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,10 +28,19 @@ export function CommunityPostComposerScreen() {
 
   const community = useCommunity(communityId);
   const [submitted, setSubmitted] = useState<CommunityPost | null>(null);
-  const { control, submit, isSubmitting, errorMessage } = useCommunityPostForm(
-    communityId,
-    setSubmitted,
-  );
+  const {
+    control,
+    watch,
+    submit,
+    fetchPreview,
+    removePreviewImage,
+    isPreviewing,
+    previewError,
+    isSubmitting,
+    errorMessage,
+  } = useCommunityPostForm(communityId, setSubmitted);
+  const sourceUrl = watch("sourceUrl") ?? "";
+  const imageUrl = watch("imageUrl");
 
   if (submitted) {
     const isPending = submitted.status === "PENDING";
@@ -101,6 +112,71 @@ export function CommunityPostComposerScreen() {
                 <Text style={styles.fieldError}>
                   {fieldState.error.message}
                 </Text>
+              ) : null}
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Fetch story details from the link"
+                accessibilityState={{
+                  disabled: !sourceUrl.trim() || isPreviewing,
+                  busy: isPreviewing,
+                }}
+                disabled={!sourceUrl.trim() || isPreviewing}
+                onPress={() => void fetchPreview(sourceUrl)}
+                style={({ pressed }) => [
+                  styles.fetchButton,
+                  (!sourceUrl.trim() || isPreviewing) && styles.disabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                {isPreviewing ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Ionicons
+                    name="cloud-download-outline"
+                    size={16}
+                    color={colors.primary}
+                  />
+                )}
+                <Text style={styles.fetchLabel}>
+                  {isPreviewing
+                    ? "Fetching details…"
+                    : "Fetch title, image & description"}
+                </Text>
+              </Pressable>
+
+              {previewError ? (
+                <Text style={styles.fieldError}>
+                  We could not read that page. You can still fill the fields
+                  yourself.
+                </Text>
+              ) : null}
+
+              {imageUrl ? (
+                <View style={styles.previewImageBlock}>
+                  <Image
+                    source={{ uri: imageUrl }}
+                    style={styles.previewImage}
+                    resizeMode="cover"
+                    accessibilityLabel="Post preview image"
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove the preview image"
+                    onPress={removePreviewImage}
+                    style={({ pressed }) => [
+                      styles.removeImage,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Ionicons
+                      name="trash-outline"
+                      size={14}
+                      color={colors.danger}
+                    />
+                    <Text style={styles.removeImageLabel}>Remove image</Text>
+                  </Pressable>
+                </View>
               ) : null}
             </View>
           )}
@@ -231,6 +307,45 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: colors.danger,
+  },
+  fetchButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    minHeight: 42,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  fetchLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+  previewImageBlock: {
+    gap: spacing.xs,
+  },
+  previewImage: {
+    width: "100%",
+    height: 160,
+    borderRadius: radius.md,
+    backgroundColor: colors.accent,
+  },
+  removeImage: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: spacing.xs,
+    minHeight: 32,
+  },
+  removeImageLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.danger,
+  },
+  disabled: {
+    opacity: 0.6,
   },
   fieldError: {
     fontSize: 12,

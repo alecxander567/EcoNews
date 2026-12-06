@@ -69,6 +69,14 @@ export const createCommunityPostSchema = z
       .url('Enter a valid source link.')
       .refine((value) => /^https?:\/\//i.test(value), 'Only HTTP or HTTPS links are accepted.')
       .optional(),
+    // Stored for display only; the server never fetches this URL.
+    imageUrl: z
+      .string()
+      .trim()
+      .max(2048)
+      .url('Image URL must be a valid URL.')
+      .refine((value) => /^https?:\/\//i.test(value), 'Only HTTP or HTTPS links are accepted.')
+      .optional(),
     content: z.string().trim().min(1).max(10_000),
     attachments: z.array(attachmentSchema).max(10).default([]),
   })

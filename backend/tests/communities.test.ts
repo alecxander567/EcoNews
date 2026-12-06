@@ -418,11 +418,25 @@ describe('communities', () => {
       .set(member.auth)
       .send({
         content: 'A report worth reading.',
-        sourceUrl: 'https://example.com/clean-rivers',
+        sourceUrl: 'https://example.com/clean-rivers?utm_source=newsletter',
+        imageUrl: 'https://example.com/clean-rivers.jpg',
       });
 
     expect(withSource.status).toBe(201);
     expect(withSource.body.data.sourceUrl).toBe('https://example.com/clean-rivers');
+    expect(withSource.body.data.imageUrl).toBe('https://example.com/clean-rivers.jpg');
+
+    const listed = await request(app)
+      .get(`${API}/communities/${community.id}/posts`)
+      .set(member.auth);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data.items[0].imageUrl).toBe('https://example.com/clean-rivers.jpg');
+
+    const detail = await request(app)
+      .get(`${API}/communities/${community.id}/posts/${withSource.body.data.id}`)
+      .set(member.auth);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.imageUrl).toBe('https://example.com/clean-rivers.jpg');
 
     const invalid = await request(app)
       .post(`${API}/communities/${community.id}/posts`)
@@ -431,6 +445,30 @@ describe('communities', () => {
 
     expect(invalid.status).toBe(400);
     expect(invalid.body.error.code).toBe('VALIDATION_ERROR');
+
+    const invalidImage = await request(app)
+      .post(`${API}/communities/${community.id}/posts`)
+      .set(member.auth)
+      .send({ content: 'Bad image.', imageUrl: 'ftp://example.com/cover.jpg' });
+
+    expect(invalidImage.status).toBe(400);
+    expect(invalidImage.body.error.code).toBe('VALIDATION_ERROR');
+
+    const unsafeSource = await request(app)
+      .post(`${API}/communities/${community.id}/posts`)
+      .set(member.auth)
+      .send({ content: 'Localhost link.', sourceUrl: 'http://127.0.0.1/internal' });
+
+    expect(unsafeSource.status).toBe(400);
+    expect(unsafeSource.body.error.code).toBe('UNSAFE_SOURCE_URL');
+
+    const unsafeImage = await request(app)
+      .post(`${API}/communities/${community.id}/posts`)
+      .set(member.auth)
+      .send({ content: 'Localhost image.', imageUrl: 'http://localhost/cover.jpg' });
+
+    expect(unsafeImage.status).toBe(400);
+    expect(unsafeImage.body.error.code).toBe('UNSAFE_IMAGE_URL');
   });
 
   it('publishes moderator posts immediately and blocks self-approval', async () => {

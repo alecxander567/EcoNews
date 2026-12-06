@@ -65,6 +65,7 @@ export interface CommunityPostDto {
   communityId: string;
   title: string | null;
   sourceUrl: string | null;
+  imageUrl: string | null;
   content: string;
   status: CommunityPostStatus;
   createdAt: string;

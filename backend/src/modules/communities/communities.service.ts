@@ -1,6 +1,8 @@
 import { Prisma } from '@prisma/client';
 
+import { assertSafeHttpUrl, UrlSafetyError } from '../../infrastructure/news/url-safety';
 import { HttpError } from '../../shared/errors/http-error';
+import { normalizeArticleUrl } from '../articles/articles.url';
 import { friendsRepository } from '../friends/friends.repository';
 import { notificationsService } from '../notifications/notifications.service';
 import { usersRepository } from '../users/users.repository';
@@ -40,6 +42,20 @@ function notFound(message: string, code: string): HttpError {
 
 function forbidden(message: string, code: string): HttpError {
   return new HttpError(403, message, code);
+}
+
+function assertSafeExternalUrl(
+  rawUrl: string,
+  code: 'UNSAFE_SOURCE_URL' | 'UNSAFE_IMAGE_URL',
+): void {
+  try {
+    assertSafeHttpUrl(new URL(rawUrl));
+  } catch (error) {
+    if (error instanceof UrlSafetyError) {
+      throw new HttpError(400, error.message, code);
+    }
+    throw error;
+  }
 }
 
 function conflict(message: string, code: string): HttpError {
@@ -468,6 +484,23 @@ export const communitiesService = {
     const community = await ensureCommunity(communityId, authorId);
     const membership = await requireActiveMember(communityId, authorId);
 
+    let normalizedSourceUrl: string | undefined;
+
+    if (input.sourceUrl) {
+      const normalized = normalizeArticleUrl(input.sourceUrl);
+
+      if (!normalized || normalized.length > 2048) {
+        throw new HttpError(400, 'Enter a valid HTTP or HTTPS link.', 'INVALID_SOURCE_URL');
+      }
+
+      assertSafeExternalUrl(normalized, 'UNSAFE_SOURCE_URL');
+      normalizedSourceUrl = normalized;
+    }
+
+    if (input.imageUrl) {
+      assertSafeExternalUrl(input.imageUrl, 'UNSAFE_IMAGE_URL');
+    }
+
     // Only regular member posts are reviewed. Owners, admins, and moderators
     // publish immediately so they never need to approve their own post.
     const requiresReview = community.requiresPostApproval && membership.role === 'MEMBER';
@@ -476,7 +509,8 @@ export const communitiesService = {
       communityId,
       authorId,
       title: input.title,
-      sourceUrl: input.sourceUrl,
+      sourceUrl: normalizedSourceUrl,
+      imageUrl: input.imageUrl,
       content: input.content,
       status: requiresReview ? 'PENDING' : 'PUBLISHED',
       attachments: input.attachments,

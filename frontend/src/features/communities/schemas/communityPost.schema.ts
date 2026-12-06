@@ -17,6 +17,16 @@ export const communityPostSchema = z.object({
     .trim()
     .min(1, "Write something to share.")
     .max(10_000, "Posts are limited to 10,000 characters."),
+  imageUrl: z
+    .string()
+    .trim()
+    .max(2048, "Image URLs are limited to 2048 characters.")
+    .url("Enter a valid image URL.")
+    .refine(
+      (value) => /^https?:\/\//i.test(value),
+      "Only HTTP or HTTPS URLs are accepted.",
+    )
+    .optional(),
 });
 
 export type CommunityPostValues = z.infer<typeof communityPostSchema>;

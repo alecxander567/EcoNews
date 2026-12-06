@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Linking,
   Modal,
   Pressable,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
 
 import { Screen } from "../../../components/ui/Screen";
 import { colors, radius, spacing } from "../../../theme";
+import { CommunityPostMedia } from "../components/CommunityPostMedia";
 import {
   useApproveCommunityPost,
   useCommunityPendingPosts,
@@ -58,19 +58,7 @@ function PendingPostRow({
       {post.title ? <Text style={styles.title}>{post.title}</Text> : null}
       <Text style={styles.postContent}>{post.content}</Text>
 
-      {post.sourceUrl ? (
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`Open the source link: ${post.sourceUrl}`}
-          onPress={() => void Linking.openURL(post.sourceUrl!)}
-          style={({ pressed }) => [styles.sourceRow, pressed && styles.pressed]}
-        >
-          <Ionicons name="link-outline" size={16} color={colors.primary} />
-          <Text style={styles.sourceText} numberOfLines={1}>
-            {post.sourceUrl}
-          </Text>
-        </Pressable>
-      ) : null}
+      <CommunityPostMedia imageUrl={post.imageUrl} sourceUrl={post.sourceUrl} />
 
       <View style={styles.actions}>
         <Pressable
@@ -393,19 +381,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     color: colors.text,
-  },
-  sourceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    alignSelf: "flex-start",
-    maxWidth: "100%",
-  },
-  sourceText: {
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.primary,
   },
   actions: {
     flexDirection: "row",

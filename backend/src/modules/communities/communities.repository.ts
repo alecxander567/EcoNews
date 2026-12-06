@@ -47,6 +47,7 @@ interface CreatePostRecord {
   authorId: string;
   title?: string;
   sourceUrl?: string;
+  imageUrl?: string;
   content: string;
   status: CommunityPostStatus;
   attachments: {
@@ -170,6 +171,7 @@ function toPostDto(record: PostRecord, stats: CommunityPostStatsDto): CommunityP
     communityId: record.communityId,
     title: record.title,
     sourceUrl: record.sourceUrl,
+    imageUrl: record.imageUrl,
     content: record.content,
     status: record.status,
     createdAt: record.createdAt.toISOString(),
@@ -574,6 +576,7 @@ export const communitiesRepository = {
         authorId: input.authorId,
         title: input.title ?? null,
         sourceUrl: input.sourceUrl ?? null,
+        imageUrl: input.imageUrl ?? null,
         content: input.content,
         status: input.status,
         attachments: {

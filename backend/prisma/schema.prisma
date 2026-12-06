@@ -515,6 +515,7 @@ model CommunityPost {
   authorId        String?             @map("author_id") @db.VarChar(36)
   title           String?             @db.VarChar(240)
   sourceUrl       String?             @map("source_url") @db.VarChar(2048)
+  imageUrl        String?             @map("image_url") @db.VarChar(2048)
   content         String              @db.Text
   status          CommunityPostStatus @default(PUBLISHED) @map("status")
   reviewedById    String?             @map("reviewed_by") @db.VarChar(36)

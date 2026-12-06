@@ -1,14 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams } from "expo-router";
-import {
-  ActivityIndicator,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
@@ -18,6 +10,7 @@ import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { ReportAction } from "../../reports/components/ReportAction";
 import { useReportTarget } from "../../reports/hooks/useReportTarget";
 import { CommunityComments } from "../components/CommunityComments";
+import { CommunityPostMedia } from "../components/CommunityPostMedia";
 import {
   useCommunity,
   useCommunityPost,
@@ -170,22 +163,11 @@ export function CommunityPostScreen() {
           {data.title ? <Text style={styles.title}>{data.title}</Text> : null}
           <Text style={styles.postContent}>{data.content}</Text>
 
-          {data.sourceUrl ? (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={`Open the source link: ${data.sourceUrl}`}
-              onPress={() => void Linking.openURL(data.sourceUrl!)}
-              style={({ pressed }) => [
-                styles.sourceRow,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Ionicons name="link-outline" size={16} color={colors.primary} />
-              <Text style={styles.sourceText} numberOfLines={1}>
-                {data.sourceUrl}
-              </Text>
-            </Pressable>
-          ) : null}
+          <CommunityPostMedia
+            imageUrl={data.imageUrl}
+            sourceUrl={data.sourceUrl}
+            imageHeight={180}
+          />
 
           <View style={styles.voteRow}>
             <Pressable
@@ -347,19 +329,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 23,
     color: colors.text,
-  },
-  sourceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    alignSelf: "flex-start",
-    maxWidth: "100%",
-  },
-  sourceText: {
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.primary,
   },
   voteRow: {
     flexDirection: "row",

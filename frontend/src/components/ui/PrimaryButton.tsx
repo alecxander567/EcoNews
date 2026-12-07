@@ -1,6 +1,12 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 
-import { colors, radius, spacing } from "../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../theme";
 
 interface PrimaryButtonProps {
   label: string;
@@ -15,6 +21,8 @@ export function PrimaryButton({
   loading = false,
   disabled = false,
 }: PrimaryButtonProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const isDisabled = disabled || loading;
 
   return (
@@ -31,7 +39,7 @@ export function PrimaryButton({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={colors.surface} />
+        <ActivityIndicator color={colors.onPrimary} />
       ) : (
         <Text style={styles.label}>{label}</Text>
       )}
@@ -39,24 +47,25 @@ export function PrimaryButton({
   );
 }
 
-const styles = StyleSheet.create({
-  button: {
-    minHeight: 50,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: spacing.lg,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  label: {
-    color: colors.surface,
-    fontSize: 16,
-    fontWeight: "700",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    button: {
+      minHeight: 50,
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: spacing.lg,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.85,
+    },
+    label: {
+      color: colors.onPrimary,
+      fontSize: 16,
+      fontWeight: "700",
+    },
+  });

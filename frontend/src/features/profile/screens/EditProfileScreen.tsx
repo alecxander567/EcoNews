@@ -12,11 +12,19 @@ import {
 
 import { PrimaryButton } from "../../../components/ui/PrimaryButton";
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { useEditProfileForm } from "../hooks/useEditProfileForm";
 
 export function EditProfileScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const { data: user, isLoading } = useCurrentUser();
   const { control, submit, isSubmitting, errorMessage } = useEditProfileForm(
     user?.profile,
@@ -189,80 +197,81 @@ export function EditProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
-  },
-  loading: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    padding: spacing.xl,
-  },
-  loadingText: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  field: {
-    gap: spacing.xs,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: 15,
-    color: colors.text,
-  },
-  multilineInput: {
-    minHeight: 120,
-    textAlignVertical: "top",
-  },
-  inputError: {
-    borderColor: colors.danger,
-  },
-  fieldError: {
-    fontSize: 12,
-    color: colors.danger,
-  },
-  formError: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  backButton: {
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.md,
+    },
+    loading: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.sm,
+      padding: spacing.xl,
+    },
+    loadingText: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    field: {
+      gap: spacing.xs,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    input: {
+      minHeight: 48,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      fontSize: 15,
+      color: colors.text,
+    },
+    multilineInput: {
+      minHeight: 120,
+      textAlignVertical: "top",
+    },
+    inputError: {
+      borderColor: colors.danger,
+    },
+    fieldError: {
+      fontSize: 12,
+      color: colors.danger,
+    },
+    formError: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    backButton: {
+      minHeight: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    backLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

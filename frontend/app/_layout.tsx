@@ -14,9 +14,14 @@ import {
   usePushRegistration,
 } from "../src/features/notifications/hooks/usePushNotifications";
 import { createQueryClient } from "../src/lib/query/queryClient";
-import { colors } from "../src/theme";
+import { useTheme } from "../src/theme";
 
 function RootNavigator() {
+  const { colors, scheme } = useTheme();
+  const headerTintColor = scheme === "dark" ? colors.text : colors.onPrimary;
+  const headerStyle = {
+    backgroundColor: scheme === "dark" ? colors.surface : colors.primary,
+  };
   const status = useAuthBootstrap();
 
   usePushRegistration(status === "authenticated");
@@ -30,8 +35,8 @@ function RootNavigator() {
     <Stack
       screenOptions={{
         headerShown: false,
-        headerTintColor: colors.primary,
-        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor,
+        headerStyle,
         contentStyle: { backgroundColor: colors.background },
       }}
     >
@@ -42,8 +47,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Article",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -51,8 +56,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Search",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -60,8 +65,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Submit a story",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -69,8 +74,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Community",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -78,8 +83,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Members",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -87,8 +92,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "New post",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -96,8 +101,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Join requests",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -105,8 +110,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Invite friends",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -114,8 +119,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Pending review",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -123,8 +128,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Invitations",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -132,8 +137,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Post",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -141,8 +146,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Messages",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -150,8 +155,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Chat",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -159,8 +164,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Challenges",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -168,8 +173,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Notifications",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -177,8 +182,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Friends",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -186,8 +191,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Find people",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -195,8 +200,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Friend requests",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -204,8 +209,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Edit profile",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -213,8 +218,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Reported content",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -222,8 +227,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Submitted stories",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -231,8 +236,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Members & roles",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
         <Stack.Screen
@@ -240,8 +245,8 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: "Audit log",
-            headerTintColor: colors.surface,
-            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor,
+            headerStyle,
           }}
         />
       </Stack.Protected>
@@ -256,12 +261,13 @@ function RootNavigator() {
 
 export default function RootLayout() {
   const [queryClient] = useState(createQueryClient);
+  const { scheme } = useTheme();
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style="dark" />
+          <StatusBar style={scheme === "dark" ? "light" : "dark"} />
           <RootNavigator />
         </QueryClientProvider>
       </SafeAreaProvider>

@@ -1,7 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import type { Conversation } from "../types/messaging";
 import {
   conversationSubtitle,
@@ -21,6 +27,8 @@ export function ConversationRow({
   viewerId,
   onPress,
 }: ConversationRowProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const title = conversationTitle(conversation, viewerId);
   const initial = title.trim().charAt(0).toUpperCase() || "E";
   const lastMessageAt = conversation.lastMessage?.createdAt;
@@ -78,78 +86,79 @@ export function ConversationRow({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.accent,
-    borderWidth: 1,
-    borderColor: colors.secondary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarLetter: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  body: {
-    flex: 1,
-    gap: 2,
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  title: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  time: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  subtitle: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  preview: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  previewUnread: {
-    color: colors.text,
-    fontWeight: "600",
-  },
-  badge: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    paddingHorizontal: spacing.xs,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeLabel: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.surface,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    avatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: colors.accent,
+      borderWidth: 1,
+      borderColor: colors.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarLetter: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    body: {
+      flex: 1,
+      gap: 2,
+    },
+    titleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    title: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    time: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    subtitle: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    preview: {
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    previewUnread: {
+      color: colors.text,
+      fontWeight: "600",
+    },
+    badge: {
+      minWidth: 24,
+      height: 24,
+      borderRadius: 12,
+      paddingHorizontal: spacing.xs,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    badgeLabel: {
+      fontSize: 11,
+      fontWeight: "800",
+      color: colors.onPrimary,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

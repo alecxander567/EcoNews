@@ -2,7 +2,13 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { formatPoints } from "../utils/format";
 
 interface GamificationSummaryProps {
@@ -18,6 +24,7 @@ export function GamificationSummary({
   longestStreak,
   badgeCount,
 }: GamificationSummaryProps) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.row}>
       <SummaryStat
@@ -51,6 +58,8 @@ function SummaryStat({
   value: string;
   note?: string;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.stat}>
       <Ionicons name={icon} size={20} color={colors.primary} />
@@ -61,35 +70,36 @@ function SummaryStat({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  stat: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    alignItems: "center",
-    gap: 2,
-  },
-  value: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: colors.textMuted,
-    textAlign: "center",
-  },
-  note: {
-    fontSize: 10,
-    color: colors.textMuted,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    stat: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.sm,
+      alignItems: "center",
+      gap: 2,
+    },
+    value: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    label: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    note: {
+      fontSize: 10,
+      color: colors.textMuted,
+    },
+  });

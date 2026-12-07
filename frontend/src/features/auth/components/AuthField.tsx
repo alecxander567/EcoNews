@@ -9,7 +9,13 @@ import {
   type TextInputProps,
 } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 
 interface AuthFieldProps extends TextInputProps {
   label: string;
@@ -23,6 +29,8 @@ export function AuthField({
   secureTextEntry = false,
   ...inputProps
 }: AuthFieldProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const isPasswordField = secureTextEntry;
 
@@ -64,47 +72,48 @@ export function AuthField({
   );
 }
 
-const styles = StyleSheet.create({
-  group: {
-    gap: spacing.xs,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  inputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  input: {
-    flex: 1,
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: 15,
-    color: colors.text,
-  },
-  inputError: {
-    borderColor: colors.danger,
-  },
-  toggle: {
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: 48,
-    minHeight: 48,
-    paddingHorizontal: spacing.sm,
-  },
-  togglePressed: {
-    opacity: 0.6,
-  },
-  error: {
-    fontSize: 12,
-    color: colors.danger,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    group: {
+      gap: spacing.xs,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    inputContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      minHeight: 48,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+    },
+    input: {
+      flex: 1,
+      minHeight: 48,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      fontSize: 15,
+      color: colors.text,
+    },
+    inputError: {
+      borderColor: colors.danger,
+    },
+    toggle: {
+      alignItems: "center",
+      justifyContent: "center",
+      minWidth: 48,
+      minHeight: 48,
+      paddingHorizontal: spacing.sm,
+    },
+    togglePressed: {
+      opacity: 0.6,
+    },
+    error: {
+      fontSize: 12,
+      color: colors.danger,
+    },
+  });

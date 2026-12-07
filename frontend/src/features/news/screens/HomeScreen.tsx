@@ -10,7 +10,13 @@ import {
   ErrorState,
   LoadingState,
 } from "../../../components/ui/StateViews";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { useUnreadNotificationCount } from "../../notifications/hooks/useNotifications";
 import { ArticleCard } from "../components/ArticleCard";
 import { useToggleBookmark } from "../hooks/useBookmarks";
@@ -18,6 +24,8 @@ import { articleErrorMessage, useArticles } from "../hooks/useArticles";
 import { useCategories } from "../hooks/useCategories";
 
 export function HomeScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const toggleBookmark = useToggleBookmark();
   const unreadNotifications = useUnreadNotificationCount();
@@ -170,7 +178,7 @@ export function HomeScreen() {
                 <Ionicons
                   name="add-circle-outline"
                   size={18}
-                  color={colors.surface}
+                  color={colors.onPrimary}
                 />
                 <Text style={styles.submitLabel}>Submit a story</Text>
               </Pressable>
@@ -225,137 +233,138 @@ export function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  list: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
-  header: {
-    gap: spacing.xs,
-    marginBottom: spacing.lg,
-  },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  brandText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  bellButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 5,
-    borderRadius: 10,
-    backgroundColor: colors.danger,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeLabel: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: colors.surface,
-  },
-  eyebrow: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.2,
-    color: colors.primary,
-  },
-  headline: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: colors.textMuted,
-    marginBottom: spacing.sm,
-  },
-  headerActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    alignSelf: "stretch",
-    marginTop: spacing.xs,
-  },
-  searchButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  searchLabel: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "500",
-    color: colors.textMuted,
-  },
-  submitButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
-  },
-  submitLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  chip: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    minHeight: 36,
-    justifyContent: "center",
-  },
-  chipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  chipLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.textMuted,
-  },
-  chipLabelActive: {
-    color: colors.surface,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    list: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+    },
+    header: {
+      gap: spacing.xs,
+      marginBottom: spacing.lg,
+    },
+    brandRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+    },
+    brandText: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    bellButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    badge: {
+      position: "absolute",
+      top: -4,
+      right: -4,
+      minWidth: 20,
+      height: 20,
+      paddingHorizontal: 5,
+      borderRadius: 10,
+      backgroundColor: colors.danger,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    badgeLabel: {
+      fontSize: 10,
+      fontWeight: "800",
+      color: colors.onDanger,
+    },
+    eyebrow: {
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 1.2,
+      color: colors.primary,
+    },
+    headline: {
+      fontSize: 30,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      color: colors.textMuted,
+      marginBottom: spacing.sm,
+    },
+    headerActions: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      alignSelf: "stretch",
+      marginTop: spacing.xs,
+    },
+    searchButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      minHeight: 44,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    searchLabel: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "500",
+      color: colors.textMuted,
+    },
+    submitButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      minHeight: 44,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      backgroundColor: colors.primary,
+    },
+    submitLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    chipRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.sm,
+      marginTop: spacing.sm,
+    },
+    chip: {
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      minHeight: 36,
+      justifyContent: "center",
+    },
+    chipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    chipLabel: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textMuted,
+    },
+    chipLabelActive: {
+      color: colors.onPrimary,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

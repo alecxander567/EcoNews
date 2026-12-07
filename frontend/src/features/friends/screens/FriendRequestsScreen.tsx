@@ -9,7 +9,13 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import {
   useAcceptFriendRequest,
   useCancelFriendRequest,
@@ -28,6 +34,7 @@ function summaryHandle(summary: FriendSummary): string {
 }
 
 function SummaryAvatar({ summary }: { summary: FriendSummary }) {
+  const styles = useThemedStyles(createStyles);
   const name = summaryName(summary);
 
   return (
@@ -40,6 +47,7 @@ function SummaryAvatar({ summary }: { summary: FriendSummary }) {
 }
 
 function SectionTitle({ label, total }: { label: string; total?: number }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{label}</Text>
@@ -57,6 +65,7 @@ function InlineRetry({
   message: string;
   onRetry: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.inlineState}>
       <Text style={styles.empty}>{message}</Text>
@@ -73,6 +82,8 @@ function InlineRetry({
 }
 
 export function FriendRequestsScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const received = useReceivedFriendRequests({ page: 1, limit: 50 });
   const sent = useSentFriendRequests({ page: 1, limit: 50 });
   const acceptRequest = useAcceptFriendRequest();
@@ -251,128 +262,129 @@ export function FriendRequestsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-    color: colors.textMuted,
-  },
-  sectionCount: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.textMuted,
-  },
-  row: {
-    minHeight: 76,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarLetter: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  rowInfo: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  name: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  meta: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  actions: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  actionButton: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  declineButton: {
-    backgroundColor: colors.accent,
-  },
-  cancelButton: {
-    backgroundColor: colors.surface,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  formError: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  empty: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  inlineState: {
-    gap: spacing.sm,
-    alignItems: "flex-start",
-  },
-  retryButton: {
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  retryLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.md,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      marginTop: spacing.sm,
+    },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: "800",
+      textTransform: "uppercase",
+      letterSpacing: 0.6,
+      color: colors.textMuted,
+    },
+    sectionCount: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textMuted,
+    },
+    row: {
+      minHeight: 76,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    avatar: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarLetter: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    rowInfo: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    name: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    meta: {
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    actions: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    actionButton: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.md,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    declineButton: {
+      backgroundColor: colors.accent,
+    },
+    cancelButton: {
+      backgroundColor: colors.surface,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+    formError: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    empty: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    inlineState: {
+      gap: spacing.sm,
+      alignItems: "flex-start",
+    },
+    retryButton: {
+      minHeight: 44,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    retryLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+  });

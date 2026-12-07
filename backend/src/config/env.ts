@@ -40,6 +40,15 @@ const envSchema = z.object({
   // Challenge completions and daily-selection generation writes.
   CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   CHALLENGE_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
+  // Generates each day's shared challenge selection (and notifies users) after
+  // CHALLENGE_GENERATION_HOUR_UTC. Without this the selection is created lazily
+  // by the first API request, which makes the notification arrive late.
+  CHALLENGE_SCHEDULER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  CHALLENGE_GENERATION_HOUR_UTC: z.coerce.number().int().min(0).max(23).default(6),
+  CHALLENGE_SCHEDULER_INTERVAL_MINUTES: z.coerce.number().int().positive().max(1440).default(15),
 
   // Notification read state and push-token registration writes.
   NOTIFICATION_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),

@@ -16,7 +16,13 @@ import {
   LoadingState,
 } from "../../../components/ui/StateViews";
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { BadgeList } from "../components/BadgeList";
 import { ChallengeCard } from "../components/ChallengeCard";
 import { GamificationSummary } from "../components/GamificationSummary";
@@ -28,6 +34,8 @@ import {
 import type { DailyChallenge } from "../types/challenges";
 
 export function ChallengesScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const daily = useDailyChallenges();
   const profile = useGamificationProfile();
   const completeChallenge = useCompleteChallenge();
@@ -182,60 +190,61 @@ export function ChallengesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
-  },
-  header: {
-    gap: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-  },
-  inlineError: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  inlineErrorText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.textMuted,
-  },
-  inlineRetry: {
-    minHeight: 32,
-    justifyContent: "center",
-  },
-  inlineRetryLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.md,
+    },
+    header: {
+      gap: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: "800",
+      letterSpacing: 0.6,
+      textTransform: "uppercase",
+      color: colors.textMuted,
+      marginTop: spacing.sm,
+    },
+    inlineError: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+    },
+    inlineErrorText: {
+      flex: 1,
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+    inlineRetry: {
+      minHeight: 32,
+      justifyContent: "center",
+    },
+    inlineRetryLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

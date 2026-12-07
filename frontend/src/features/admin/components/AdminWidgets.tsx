@@ -2,7 +2,13 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import type { PlatformRole } from "../../auth/types/auth";
 
 export function AdminStatCard({
@@ -14,6 +20,8 @@ export function AdminStatCard({
   label: string;
   value: number;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.stat}>
       <Ionicons name={icon} size={20} color={colors.primary} />
@@ -36,6 +44,8 @@ export function AdminNavRow({
   badge?: number;
   onPress: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -66,18 +76,26 @@ export function AdminNavRow({
   );
 }
 
-const roleStyles: Record<
-  PlatformRole,
-  { backgroundColor: string; color: string }
-> = {
-  USER: { backgroundColor: colors.surfaceMuted, color: colors.textMuted },
-  MODERATOR: { backgroundColor: colors.accent, color: colors.primary },
-  ADMIN: { backgroundColor: colors.primary, color: colors.surface },
-  SUPER_ADMIN: { backgroundColor: colors.danger, color: colors.surface },
-};
+function getRoleStyle(
+  role: PlatformRole,
+  colors: ThemeColors,
+): { backgroundColor: string; color: string } {
+  switch (role) {
+    case "MODERATOR":
+      return { backgroundColor: colors.accent, color: colors.primary };
+    case "ADMIN":
+      return { backgroundColor: colors.primary, color: colors.onPrimary };
+    case "SUPER_ADMIN":
+      return { backgroundColor: colors.danger, color: colors.onDanger };
+    default:
+      return { backgroundColor: colors.surfaceMuted, color: colors.textMuted };
+  }
+}
 
 export function RoleBadge({ role }: { role: PlatformRole }) {
-  const palette = roleStyles[role];
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const palette = getRoleStyle(role, colors);
 
   return (
     <View
@@ -104,6 +122,7 @@ export function FilterChips<T extends string | number | null>({
   selected: T;
   onSelect: (value: T) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.chipRow}>
       {options.map((option) => {
@@ -140,6 +159,8 @@ export function PaginationBar({
   totalPages: number;
   onPage: (page: number) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   if (totalPages <= 1) {
     return null;
   }
@@ -186,152 +207,154 @@ export function PaginationBar({
 }
 
 export function AdminSectionTitle({ children }: { children: string }) {
+  const styles = useThemedStyles(createStyles);
   return <Text style={styles.sectionTitle}>{children}</Text>;
 }
 
-const styles = StyleSheet.create({
-  stat: {
-    flex: 1,
-    minWidth: 132,
-    alignItems: "center",
-    gap: 2,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-  },
-  statValue: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  statLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: colors.textMuted,
-    textAlign: "center",
-  },
-  navRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    minHeight: 56,
-  },
-  navIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  navText: {
-    flex: 1,
-    gap: 2,
-  },
-  navLabel: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  navDescription: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.textMuted,
-  },
-  badge: {
-    minWidth: 22,
-    height: 22,
-    paddingHorizontal: 6,
-    borderRadius: 11,
-    backgroundColor: colors.danger,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeLabel: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.surface,
-  },
-  roleBadge: {
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-  },
-  roleBadgeLabel: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.4,
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.xs,
-  },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    minHeight: 32,
-    justifyContent: "center",
-  },
-  chipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
-  },
-  chipLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textMuted,
-  },
-  chipLabelActive: {
-    color: colors.surface,
-  },
-  pagination: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-  },
-  pageButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  pageLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  pageStatus: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textMuted,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    stat: {
+      flex: 1,
+      minWidth: 132,
+      alignItems: "center",
+      gap: 2,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.sm,
+    },
+    statValue: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    statLabel: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    navRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      minHeight: 56,
+    },
+    navIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    navText: {
+      flex: 1,
+      gap: 2,
+    },
+    navLabel: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    navDescription: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.textMuted,
+    },
+    badge: {
+      minWidth: 22,
+      height: 22,
+      paddingHorizontal: 6,
+      borderRadius: 11,
+      backgroundColor: colors.danger,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    badgeLabel: {
+      fontSize: 11,
+      fontWeight: "800",
+      color: colors.onDanger,
+    },
+    roleBadge: {
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 3,
+    },
+    roleBadgeLabel: {
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 0.4,
+    },
+    chipRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.xs,
+    },
+    chip: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      minHeight: 32,
+      justifyContent: "center",
+    },
+    chipActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primary,
+    },
+    chipLabel: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textMuted,
+    },
+    chipLabelActive: {
+      color: colors.onPrimary,
+    },
+    pagination: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+      paddingVertical: spacing.md,
+    },
+    pageButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      minHeight: 40,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    pageLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    pageStatus: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textMuted,
+    },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: "800",
+      letterSpacing: 0.6,
+      textTransform: "uppercase",
+      color: colors.textMuted,
+      marginTop: spacing.sm,
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

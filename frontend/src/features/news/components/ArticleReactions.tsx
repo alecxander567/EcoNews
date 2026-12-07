@@ -7,7 +7,13 @@ import {
   View,
 } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import type { ArticleDetailStats, VoteType } from "../types/article";
 
 interface ArticleReactionsProps {
@@ -31,6 +37,8 @@ export function ArticleReactions({
   onRemoveVote,
   onToggleBookmark,
 }: ArticleReactionsProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const vote = (nextVote: VoteType) => {
     if (viewerVote === nextVote) {
       onRemoveVote();
@@ -126,52 +134,53 @@ export function ArticleReactions({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-    marginTop: spacing.lg,
-  },
-  action: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm,
-  },
-  active: {
-    backgroundColor: colors.accent,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  count: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  meta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    marginLeft: spacing.sm,
-  },
-  metaText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.textMuted,
-  },
-  bookmark: {
-    marginLeft: "auto",
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      paddingVertical: spacing.md,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+      marginTop: spacing.lg,
+    },
+    action: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      minHeight: 44,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.sm,
+    },
+    active: {
+      backgroundColor: colors.accent,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+    count: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    meta: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      marginLeft: spacing.sm,
+    },
+    metaText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textMuted,
+    },
+    bookmark: {
+      marginLeft: "auto",
+      minWidth: 44,
+      minHeight: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  });

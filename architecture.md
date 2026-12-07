@@ -235,7 +235,9 @@ mobile/
 
 ### 6.1 Visual design system
 
-The mobile app uses a single light theme defined in `frontend/src/theme/index.ts`. All brand colors must come from that file; feature components and screens must not hardcode hex values.
+The mobile app supports light and dark appearance. Semantic tokens live in `frontend/src/theme/colors.ts` (`lightColors` and `darkColors`); `frontend/src/theme/useTheme.ts` resolves the active palette from the persisted `ThemeMode` (`LIGHT`, `DARK`, or `SYSTEM`) and the device color scheme. Feature components and screens must not hardcode hex values: they read `useTheme().colors` or build their file-local StyleSheet through `useThemedStyles`.
+
+The preference is stored per device in `frontend/src/stores/theme.store.ts` (AsyncStorage). The backend `user_settings.theme` column exists but is not written yet because no settings-update endpoint exists.
 
 **Brand palette**
 
@@ -255,9 +257,17 @@ The mobile app uses a single light theme defined in `frontend/src/theme/index.ts
 | `textMuted` | `#3F5A4F` | Secondary text and placeholders           |
 | `danger`    | `#A93226` | Validation errors and destructive actions |
 
+**Dark theme**
+
+`darkColors` keeps the same semantic token names so screens do not branch on the scheme: `background` `#08130F`, `surface` `#0F1F18`, `surfaceMuted` `#14291F`, `text` `#E9F3ED`, `textMuted` `#A3BCAE`, `border` `#24412F`, `accent` `#1C3B2D`, `primary` `#6DD695`, `secondary` `#A1D8B5`, `danger` `#FF7A6E`.
+
+Every colored background pairs with an explicit foreground token: `onPrimary`, `onSecondary`, and `onDanger`. Never use `surface` as text on a colored background, because `surface` is dark in the dark theme.
+
+The appearance control lives in the Profile screen and offers System, Light, and Dark. `frontend/app.json` sets `userInterfaceStyle` to `automatic` so the OS can drive `SYSTEM` mode.
+
 **Contrast rules**
 
-- White text on `primary` measures 7.7:1 and meets AA for normal text.
+- In the light theme, `onPrimary` text on `primary` measures 7.7:1 and meets AA for normal text; the dark palette uses a dark `onPrimary` on the lighter green for the same reason.
 - `text` on `background` measures 11.5:1; `textMuted` on `background` measures 5.3:1.
 - `primary` on `accent` measures 4.8:1, which is why active tabs and avatar letters use dark text/icons.
 - `danger` on `background` measures 4.7:1 and remains usable for validation messages.
@@ -1270,9 +1280,9 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 **Delivered (backend):**
 
 - Migration `20261204100000_phase_7_challenges_and_gamification` adds `challenge_categories`, `challenge_templates`, `daily_challenges`, `user_challenge_completions`, `challenge_proofs`, `user_points`, `point_transactions`, `badges`, `user_badges`, and `user_streaks`.
-- The `challenges` module exposes the paginated daily list, generation, completion, revocation, the caller's gamification profile, and completion history. `GET /challenges` lazily creates today's selection on the first read, so the feature works before any scheduler exists. Generation asks Gemini (Google AI) for five JSON challenges, using the day's Open-Meteo forecast as optional context, validates the response strictly, and persists the generated templates and daily rows in one transaction. Invalid or unavailable AI output falls back to the deterministic weather-aware selection; when weather is also unavailable, no challenges are generated. Concurrent unique-constraint conflicts are absorbed.
+- The `challenges` module exposes the paginated daily list, generation, completion, revocation, the caller's gamification profile, and completion history. `GET /challenges` lazily creates today's selection on the first read as a fallback, and the in-process daily scheduler (`CHALLENGE_SCHEDULER_ENABLED`, `CHALLENGE_GENERATION_HOUR_UTC`, `CHALLENGE_SCHEDULER_INTERVAL_MINUTES`) generates the selection after the configured UTC hour and sends the `CHALLENGE_AVAILABLE` notification on time. Generation asks Gemini (Google AI) for five JSON challenges, using the day's Open-Meteo forecast as optional context, validates the response strictly, and persists the generated templates and daily rows in one transaction. Invalid or unavailable AI output falls back to the deterministic weather-aware selection; when weather is also unavailable, no challenges are generated. Concurrent unique-constraint conflicts are absorbed.
 - Completion runs in one transaction that writes the completion, an optional proof, a `CHALLENGE_COMPLETED` point transaction with the deterministic key `challenge:<userId>:<dailyChallengeId>`, the point-balance increment, and the streak update. Duplicate and concurrent retries return the stored completion with `alreadyCompleted: true` and award no extra points. Revocation marks the completion `REVOKED`, removes its reward transaction, recomputes the balance from transactions, and recomputes the streak.
-- Challenge writes share the `CHALLENGE_WRITE_RATE_LIMIT_*` in-process limiter. `backend/tests/challenges.test.ts` covers authentication, lazy and repeated generation, AI generation, completion, duplicate and concurrent completion, revocation, non-negative derived totals, invalid dates, unknown identifiers, and HTTP(S)-only proof links; `backend/tests/challenges-ai.test.ts` covers prompt and response validation; `backend/tests/challenges-weather.test.ts` covers deterministic weather-driven selection.
+- Challenge writes share the `CHALLENGE_WRITE_RATE_LIMIT_*` in-process limiter. `backend/tests/challenges.test.ts` covers authentication, lazy and repeated generation, AI generation, completion, duplicate and concurrent completion, revocation, non-negative derived totals, invalid dates, unknown identifiers, and HTTP(S)-only proof links; `backend/tests/challenges-ai.test.ts` covers prompt and response validation; `backend/tests/challenges-weather.test.ts` covers deterministic weather-driven selection; `backend/tests/challenges-scheduler.test.ts` covers the UTC hour gate and one-notification-per-user-per-day guarantee.
 
 **Delivered (mobile):**
 
@@ -1283,7 +1293,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 **Known Phase 7 limitations:**
 
 - The mobile screens typecheck but have not been exercised on a device or emulator.
-- There is no scheduler yet. The first `GET /challenges` request for a UTC date creates that date's selection; only today's date is generated lazily.
+- The daily scheduler is in-process, so every API instance runs it; generation and notifications are idempotent, but a durable queue and leader election are deferred to release hardening. `GET /challenges` remains a lazy fallback when the scheduler is disabled.
 - AI generation depends on `GOOGLE_AI_API_KEY` and the configured Gemini model; when it fails, deterministic weather generation is the fallback. Weather context requires `OPEN_METEO_LATITUDE` and `OPEN_METEO_LONGITUDE`, and the Open-Meteo key is optional for the public endpoint (a rejected key falls back to the keyless endpoint). Without AI and weather, the day has no challenges.
 - The generation endpoint is authenticated but not restricted to an admin role. Platform-role enforcement belongs to Phase 10.
 - Proof is a URL only. No media storage provider exists, so there is no upload flow.

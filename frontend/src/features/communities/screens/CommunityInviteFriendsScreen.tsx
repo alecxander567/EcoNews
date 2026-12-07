@@ -11,7 +11,13 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { useFriends } from "../../friends/hooks/useFriends";
 import type { Friend } from "../../friends/types/friends";
 import {
@@ -30,6 +36,8 @@ function FriendRow({
   isInviting: boolean;
   onInvite: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const name = friend.displayName || friend.username || "EcoNews member";
 
   return (
@@ -67,7 +75,7 @@ function FriendRow({
           ]}
         >
           {isInviting ? (
-            <ActivityIndicator size="small" color={colors.surface} />
+            <ActivityIndicator size="small" color={colors.onPrimary} />
           ) : (
             <Text style={styles.actionLabel}>Invite</Text>
           )}
@@ -78,6 +86,8 @@ function FriendRow({
 }
 
 export function CommunityInviteFriendsScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ communityId?: string | string[] }>();
   const communityId = Array.isArray(params.communityId)
     ? params.communityId[0]
@@ -173,108 +183,109 @@ export function CommunityInviteFriendsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  header: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  formError: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  empty: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  retryButton: {
-    paddingVertical: spacing.sm,
-  },
-  retryLabel: {
-    fontSize: 13,
-    color: colors.primary,
-  },
-  row: {
-    minHeight: 68,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarLetter: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  rowInfo: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  name: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  meta: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  action: {
-    minHeight: 40,
-    minWidth: 68,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.primary,
-  },
-  actionLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  invited: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  invitedLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.sm,
+    },
+    header: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    formError: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    empty: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    retryButton: {
+      paddingVertical: spacing.sm,
+    },
+    retryLabel: {
+      fontSize: 13,
+      color: colors.primary,
+    },
+    row: {
+      minHeight: 68,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    avatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarLetter: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    rowInfo: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    name: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    meta: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    action: {
+      minHeight: 40,
+      minWidth: 68,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.md,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.primary,
+    },
+    actionLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    invited: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+    },
+    invitedLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

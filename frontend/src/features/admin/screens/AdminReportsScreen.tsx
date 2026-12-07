@@ -17,7 +17,13 @@ import {
   ErrorState,
   LoadingState,
 } from "../../../components/ui/StateViews";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { AdminGate } from "../components/AdminGate";
 import { FilterChips, PaginationBar } from "../components/AdminWidgets";
 import {
@@ -43,6 +49,8 @@ export function AdminReportsScreen() {
 }
 
 function AdminReportsContent() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [status, setStatus] = useState<ReportStatus>("PENDING");
   const [page, setPage] = useState(1);
   const reports = useAdminReports({ status, page, limit: 20 });
@@ -157,6 +165,8 @@ function ReportCard({
   onResolve: () => void;
   onDismiss: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const pending = report.status === "PENDING";
 
   return (
@@ -252,7 +262,7 @@ function ReportCard({
               ]}
             >
               {busy ? (
-                <ActivityIndicator size="small" color={colors.surface} />
+                <ActivityIndicator size="small" color={colors.onPrimary} />
               ) : (
                 <Text style={styles.resolveLabel}>Resolve</Text>
               )}
@@ -264,136 +274,137 @@ function ReportCard({
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  header: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  error: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  card: {
-    gap: spacing.xs,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  targetPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    borderRadius: radius.sm,
-    backgroundColor: colors.accent,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-  },
-  targetLabel: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  date: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  reason: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.text,
-    textTransform: "capitalize",
-  },
-  description: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.text,
-  },
-  meta: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  reviewed: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.primary,
-  },
-  actions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  secondaryButton: {
-    minHeight: 40,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  secondaryLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  dismissButton: {
-    flex: 1,
-    minHeight: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  dismissLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.textMuted,
-  },
-  resolveButton: {
-    flex: 1,
-    minHeight: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-  },
-  resolveLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.sm,
+    },
+    header: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 24,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    error: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    card: {
+      gap: spacing.xs,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    targetPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      borderRadius: radius.sm,
+      backgroundColor: colors.accent,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 3,
+    },
+    targetLabel: {
+      fontSize: 11,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    date: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    reason: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.text,
+      textTransform: "capitalize",
+    },
+    description: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.text,
+    },
+    meta: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    reviewed: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.primary,
+    },
+    actions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.sm,
+      marginTop: spacing.xs,
+    },
+    secondaryButton: {
+      minHeight: 40,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.xs,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    secondaryLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    dismissButton: {
+      flex: 1,
+      minHeight: 40,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    dismissLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textMuted,
+    },
+    resolveButton: {
+      flex: 1,
+      minHeight: 40,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+    },
+    resolveLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

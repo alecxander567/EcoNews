@@ -12,7 +12,13 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { useSendFriendRequest, useUserSearch } from "../hooks/useFriends";
 import type { UserSearchResult } from "../types/friends";
 
@@ -32,6 +38,8 @@ function RelationshipAction({
   isSending: boolean;
   onSend: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   if (result.relationship === "FRIEND") {
     return <Text style={styles.rowStatus}>Friends</Text>;
   }
@@ -73,7 +81,7 @@ function RelationshipAction({
       ]}
     >
       {isSending ? (
-        <ActivityIndicator size="small" color={colors.surface} />
+        <ActivityIndicator size="small" color={colors.onPrimary} />
       ) : (
         <Text style={styles.actionLabel}>Add</Text>
       )}
@@ -90,6 +98,7 @@ function ResultRow({
   isSending: boolean;
   onSend: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const name = memberName(result);
   const handle = result.username ? `@${result.username}` : "EcoNews member";
 
@@ -119,6 +128,8 @@ function ResultRow({
 }
 
 export function FindFriendsScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [term, setTerm] = useState("");
   const [search, setSearch] = useState("");
   const { data, isPending, isError, refetch } = useUserSearch(search);
@@ -234,146 +245,147 @@ export function FindFriendsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  header: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  searchField: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    minHeight: 48,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.text,
-  },
-  clearButton: {
-    width: 32,
-    height: 32,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  formError: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  empty: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  inlineState: {
-    gap: spacing.sm,
-    alignItems: "flex-start",
-  },
-  retryButton: {
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  retryLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  row: {
-    minHeight: 76,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarLetter: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  rowInfo: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  name: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  meta: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  action: {
-    minHeight: 40,
-    minWidth: 64,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.primary,
-  },
-  actionLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  secondaryAction: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  secondaryLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  rowStatus: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.textMuted,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.sm,
+    },
+    header: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    searchField: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      minHeight: 48,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      paddingHorizontal: spacing.md,
+    },
+    input: {
+      flex: 1,
+      fontSize: 15,
+      color: colors.text,
+    },
+    clearButton: {
+      width: 32,
+      height: 32,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    formError: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    empty: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    inlineState: {
+      gap: spacing.sm,
+      alignItems: "flex-start",
+    },
+    retryButton: {
+      minHeight: 44,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    retryLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    row: {
+      minHeight: 76,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    avatar: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarLetter: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    rowInfo: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    name: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    meta: {
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    action: {
+      minHeight: 40,
+      minWidth: 64,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.md,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.primary,
+    },
+    actionLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    secondaryAction: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    secondaryLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    rowStatus: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.textMuted,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

@@ -5,7 +5,13 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Screen } from "../../../components/ui/Screen";
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
 import { HttpError } from "../../../lib/api/client";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { ReportAction } from "../../reports/components/ReportAction";
 import { useReportTarget } from "../../reports/hooks/useReportTarget";
@@ -54,6 +60,8 @@ function errorMessage(error: Error | null): string {
 }
 
 export function CommunityPostScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{
     communityId?: string | string[];
     postId?: string | string[];
@@ -273,109 +281,110 @@ export function CommunityPostScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
-  post: {
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  postHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  author: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  postDate: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  statusRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.textMuted,
-  },
-  statusRejected: {
-    color: colors.danger,
-  },
-  rejectionReason: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  postContent: {
-    fontSize: 15,
-    lineHeight: 23,
-    color: colors.text,
-  },
-  voteRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  voteButton: {
-    minHeight: 36,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  voteSelected: {
-    borderColor: colors.secondary,
-    backgroundColor: colors.accent,
-  },
-  voteCount: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  commentCount: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  commentCountText: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  inlineError: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  reportRow: {
-    marginTop: spacing.xs,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+    },
+    post: {
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    postHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    author: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    postDate: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    statusRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+    },
+    statusText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textMuted,
+    },
+    statusRejected: {
+      color: colors.danger,
+    },
+    rejectionReason: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    title: {
+      fontSize: 22,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    postContent: {
+      fontSize: 15,
+      lineHeight: 23,
+      color: colors.text,
+    },
+    voteRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      marginTop: spacing.xs,
+    },
+    voteButton: {
+      minHeight: 36,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    voteSelected: {
+      borderColor: colors.secondary,
+      backgroundColor: colors.accent,
+    },
+    voteCount: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    commentCount: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+    },
+    commentCountText: {
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    inlineError: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    reportRow: {
+      marginTop: spacing.xs,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

@@ -9,12 +9,20 @@ import {
   LoadingState,
 } from "../../../components/ui/StateViews";
 import { useDebounce } from "../../../hooks/useDebounce";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { ArticleCard } from "../components/ArticleCard";
 import { useToggleBookmark } from "../hooks/useBookmarks";
 import { articleErrorMessage, useArticles } from "../hooks/useArticles";
 
 export function SearchScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 350);
   const toggleBookmark = useToggleBookmark();
@@ -88,25 +96,26 @@ export function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    padding: spacing.lg,
-    paddingBottom: spacing.md,
-    gap: spacing.md,
-  },
-  input: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    fontSize: 15,
-    minHeight: 48,
-    color: colors.text,
-  },
-  list: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    header: {
+      padding: spacing.lg,
+      paddingBottom: spacing.md,
+      gap: spacing.md,
+    },
+    input: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      fontSize: 15,
+      minHeight: 48,
+      color: colors.text,
+    },
+    list: {
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.xxl,
+    },
+  });

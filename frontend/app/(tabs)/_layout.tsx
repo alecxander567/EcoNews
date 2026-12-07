@@ -3,7 +3,7 @@ import { Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 
 import { useAdminAccess } from "../../src/features/admin/hooks/useAdminAccess";
-import { colors } from "../../src/theme";
+import { useTheme } from "../../src/theme";
 
 const tabIcons: Record<
   "index" | "communities" | "saved" | "profile" | "admin",
@@ -18,6 +18,7 @@ const tabIcons: Record<
 
 export default function TabLayout() {
   const access = useAdminAccess();
+  const { colors } = useTheme();
 
   return (
     <Tabs

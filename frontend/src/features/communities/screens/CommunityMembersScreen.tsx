@@ -10,7 +10,13 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { useCommunityMembers } from "../hooks/useCommunities";
 import type { CommunityMember } from "../types/communities";
 
@@ -22,6 +28,7 @@ const ROLE_LABELS = {
 } as const;
 
 function MemberRow({ member }: { member: CommunityMember }) {
+  const styles = useThemedStyles(createStyles);
   const name = member.displayName || member.username || "EcoNews member";
 
   return (
@@ -49,6 +56,8 @@ function MemberRow({ member }: { member: CommunityMember }) {
 }
 
 export function CommunityMembersScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ communityId?: string | string[] }>();
   const communityId = Array.isArray(params.communityId)
     ? params.communityId[0]
@@ -111,105 +120,106 @@ export function CommunityMembersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  header: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  inlineState: {
-    gap: spacing.sm,
-    alignItems: "flex-start",
-  },
-  emptyState: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xl,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  empty: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
-  retryButton: {
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  retryLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  row: {
-    minHeight: 68,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarLetter: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  rowInfo: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  name: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  meta: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  role: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  banned: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.danger,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.sm,
+    },
+    header: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    inlineState: {
+      gap: spacing.sm,
+      alignItems: "flex-start",
+    },
+    emptyState: {
+      alignItems: "center",
+      gap: spacing.sm,
+      paddingVertical: spacing.xl,
+    },
+    emptyTitle: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    empty: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    retryButton: {
+      minHeight: 44,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    retryLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    row: {
+      minHeight: 68,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    avatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarLetter: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    rowInfo: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    name: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    meta: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    role: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    banned: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.danger,
+    },
+  });

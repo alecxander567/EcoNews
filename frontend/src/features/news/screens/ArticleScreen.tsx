@@ -12,7 +12,13 @@ import {
 
 import { Screen } from "../../../components/ui/Screen";
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { HttpError } from "../../../lib/api/client";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { ReportAction } from "../../reports/components/ReportAction";
@@ -39,6 +45,8 @@ function interactionErrorMessage(error: Error | null): string {
 }
 
 export function ArticleScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const articleId = Array.isArray(id) ? id[0] : id;
   const { data: currentUser } = useCurrentUser();
@@ -205,91 +213,92 @@ export function ArticleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
-  hero: {
-    height: 180,
-    borderRadius: radius.lg,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-    marginBottom: spacing.lg,
-  },
-  heroImage: {
-    width: "100%",
-    height: "100%",
-  },
-  kickerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  kicker: {
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1,
-    color: colors.primary,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: "800",
-    lineHeight: 33,
-    color: colors.text,
-    marginTop: spacing.sm,
-  },
-  summary: {
-    fontSize: 16,
-    lineHeight: 24,
-    color: colors.textMuted,
-    marginTop: spacing.md,
-  },
-  meta: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: spacing.md,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.lg,
-  },
-  paragraph: {
-    fontSize: 15,
-    lineHeight: 24,
-    color: colors.text,
-    marginBottom: spacing.md,
-  },
-  linkButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    marginTop: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    minHeight: 48,
-  },
-  linkLabel: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  reportRow: {
-    marginTop: spacing.md,
-  },
-  inlineError: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-    marginTop: spacing.sm,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+    },
+    hero: {
+      height: 180,
+      borderRadius: radius.lg,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+      marginBottom: spacing.lg,
+    },
+    heroImage: {
+      width: "100%",
+      height: "100%",
+    },
+    kickerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    kicker: {
+      fontSize: 11,
+      fontWeight: "800",
+      letterSpacing: 1,
+      color: colors.primary,
+    },
+    title: {
+      fontSize: 26,
+      fontWeight: "800",
+      lineHeight: 33,
+      color: colors.text,
+      marginTop: spacing.sm,
+    },
+    summary: {
+      fontSize: 16,
+      lineHeight: 24,
+      color: colors.textMuted,
+      marginTop: spacing.md,
+    },
+    meta: {
+      fontSize: 12,
+      color: colors.textMuted,
+      marginTop: spacing.md,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginVertical: spacing.lg,
+    },
+    paragraph: {
+      fontSize: 15,
+      lineHeight: 24,
+      color: colors.text,
+      marginBottom: spacing.md,
+    },
+    linkButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.sm,
+      marginTop: spacing.lg,
+      paddingVertical: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      minHeight: 48,
+    },
+    linkLabel: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    reportRow: {
+      marginTop: spacing.md,
+    },
+    inlineError: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+      marginTop: spacing.sm,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

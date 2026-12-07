@@ -1,7 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import type { ChatMessage } from "../types/messaging";
 import { formatTime } from "../utils/format";
 
@@ -18,6 +24,8 @@ export function MessageBubble({
   showSender,
   receiptLabel,
 }: MessageBubbleProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const senderName =
     message.sender?.displayName || message.sender?.username || "EcoNews member";
 
@@ -57,7 +65,7 @@ export function MessageBubble({
                   : "document-attach-outline"
               }
               size={16}
-              color={isOwn ? colors.surface : colors.primary}
+              color={isOwn ? colors.onPrimary : colors.primary}
             />
             <Text
               style={[styles.attachmentText, isOwn && styles.attachmentTextOwn]}
@@ -83,83 +91,84 @@ export function MessageBubble({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    marginVertical: spacing.xs,
-  },
-  rowOwn: {
-    justifyContent: "flex-end",
-  },
-  rowOther: {
-    justifyContent: "flex-start",
-  },
-  bubble: {
-    maxWidth: "82%",
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.xs,
-  },
-  bubbleOwn: {
-    backgroundColor: colors.primary,
-    borderBottomRightRadius: radius.sm,
-  },
-  bubbleOther: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderBottomLeftRadius: radius.sm,
-  },
-  sender: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.secondary,
-  },
-  content: {
-    fontSize: 15,
-    lineHeight: 21,
-    color: colors.text,
-  },
-  contentOwn: {
-    color: colors.surface,
-  },
-  attachment: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  attachmentOwn: {
-    borderColor: colors.accent,
-  },
-  attachmentText: {
-    flexShrink: 1,
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.primary,
-  },
-  attachmentTextOwn: {
-    color: colors.surface,
-  },
-  metaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-end",
-    gap: 4,
-  },
-  meta: {
-    fontSize: 10,
-    color: colors.textMuted,
-  },
-  metaOwn: {
-    color: colors.accent,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      marginVertical: spacing.xs,
+    },
+    rowOwn: {
+      justifyContent: "flex-end",
+    },
+    rowOther: {
+      justifyContent: "flex-start",
+    },
+    bubble: {
+      maxWidth: "82%",
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      gap: spacing.xs,
+    },
+    bubbleOwn: {
+      backgroundColor: colors.primary,
+      borderBottomRightRadius: radius.sm,
+    },
+    bubbleOther: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderBottomLeftRadius: radius.sm,
+    },
+    sender: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.secondary,
+    },
+    content: {
+      fontSize: 15,
+      lineHeight: 21,
+      color: colors.text,
+    },
+    contentOwn: {
+      color: colors.onPrimary,
+    },
+    attachment: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+    },
+    attachmentOwn: {
+      borderColor: colors.accent,
+    },
+    attachmentText: {
+      flexShrink: 1,
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.primary,
+    },
+    attachmentTextOwn: {
+      color: colors.onPrimary,
+    },
+    metaRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-end",
+      gap: 4,
+    },
+    meta: {
+      fontSize: 10,
+      color: colors.textMuted,
+    },
+    metaOwn: {
+      color: colors.accent,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

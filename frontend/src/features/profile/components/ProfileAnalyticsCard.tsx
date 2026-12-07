@@ -7,7 +7,13 @@ import {
   View,
 } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import type { UserProfileAnalytics } from "../types/analytics";
 
 interface ProfileAnalyticsCardProps {
@@ -27,6 +33,8 @@ export function ProfileAnalyticsCard({
   isError,
   onRetry,
 }: ProfileAnalyticsCardProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   if (isPending && !analytics) {
     return (
       <View style={styles.card}>
@@ -137,143 +145,144 @@ export function ProfileAnalyticsCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  loadingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  mutedText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  retryButton: {
-    alignSelf: "flex-start",
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  retryLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  metricsRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  metricTile: {
-    flex: 1,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  metricValue: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  metricLabel: {
-    fontSize: 11,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
-  topInterestRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    backgroundColor: colors.accent,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  topInterestLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  topInterestValue: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  breakdown: {
-    gap: spacing.sm,
-  },
-  breakdownHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  breakdownTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  breakdownHint: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  categoryRow: {
-    gap: spacing.xs,
-  },
-  categoryHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  categoryName: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  categoryShare: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  barTrack: {
-    height: 8,
-    borderRadius: radius.sm,
-    backgroundColor: colors.background,
-    overflow: "hidden",
-  },
-  barFill: {
-    height: "100%",
-    borderRadius: radius.sm,
-    backgroundColor: colors.primary,
-  },
-  categoryMeta: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  emptyText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+      gap: spacing.md,
+    },
+    loadingRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    mutedText: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    retryButton: {
+      alignSelf: "flex-start",
+      minHeight: 36,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    retryLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    metricsRow: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    metricTile: {
+      flex: 1,
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.xs,
+      alignItems: "center",
+      gap: spacing.xs,
+    },
+    metricValue: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    metricLabel: {
+      fontSize: 11,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    topInterestRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      backgroundColor: colors.accent,
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    topInterestLabel: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.text,
+    },
+    topInterestValue: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    breakdown: {
+      gap: spacing.sm,
+    },
+    breakdownHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    breakdownTitle: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    breakdownHint: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    categoryRow: {
+      gap: spacing.xs,
+    },
+    categoryHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    categoryName: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    categoryShare: {
+      fontSize: 12,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    barTrack: {
+      height: 8,
+      borderRadius: radius.sm,
+      backgroundColor: colors.background,
+      overflow: "hidden",
+    },
+    barFill: {
+      height: "100%",
+      borderRadius: radius.sm,
+      backgroundColor: colors.primary,
+    },
+    categoryMeta: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    emptyText: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

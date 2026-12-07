@@ -2,7 +2,13 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import type { AppNotification, NotificationType } from "../types/notifications";
 import {
   formatNotificationTime,
@@ -43,6 +49,8 @@ export function NotificationRow({
   notification: AppNotification;
   onPress: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const { title, description } = notificationCopy(notification);
   const time = formatNotificationTime(notification.createdAt);
 
@@ -91,59 +99,60 @@ export function NotificationRow({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  unreadRow: {
-    borderColor: colors.secondary,
-    backgroundColor: colors.surfaceMuted,
-  },
-  iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  body: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  unreadTitle: {
-    fontWeight: "800",
-  },
-  description: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.textMuted,
-  },
-  time: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  unreadDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.secondary,
-    marginTop: 6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: spacing.md,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+    },
+    unreadRow: {
+      borderColor: colors.secondary,
+      backgroundColor: colors.surfaceMuted,
+    },
+    iconCircle: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    body: {
+      flex: 1,
+      gap: 2,
+    },
+    title: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.text,
+    },
+    unreadTitle: {
+      fontWeight: "800",
+    },
+    description: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+    time: {
+      fontSize: 11,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    unreadDot: {
+      width: 9,
+      height: 9,
+      borderRadius: 5,
+      backgroundColor: colors.secondary,
+      marginTop: 6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

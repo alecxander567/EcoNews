@@ -7,12 +7,13 @@ import {
   ErrorState,
   LoadingState,
 } from "../../../components/ui/StateViews";
-import { colors, spacing } from "../../../theme";
+import { spacing, useThemedStyles, type ThemeColors } from "../../../theme";
 import { ArticleCard } from "../components/ArticleCard";
 import { useBookmarks, useToggleBookmark } from "../hooks/useBookmarks";
 import { articleErrorMessage } from "../hooks/useArticles";
 
 export function SavedScreen() {
+  const styles = useThemedStyles(createStyles);
   const { data, isPending, isError, error, refetch } = useBookmarks({
     limit: 50,
   });
@@ -75,23 +76,24 @@ export function SavedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    padding: spacing.lg,
-    paddingBottom: spacing.md,
-    gap: spacing.xs,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: colors.textMuted,
-  },
-  list: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    header: {
+      padding: spacing.lg,
+      paddingBottom: spacing.md,
+      gap: spacing.xs,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      color: colors.textMuted,
+    },
+    list: {
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.xxl,
+    },
+  });

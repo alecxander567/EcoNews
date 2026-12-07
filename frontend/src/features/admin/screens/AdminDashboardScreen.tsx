@@ -2,7 +2,12 @@ import { router } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { AdminGate } from "../components/AdminGate";
 import {
   AdminNavRow,
@@ -22,6 +27,7 @@ export function AdminDashboardScreen() {
 }
 
 function AdminDashboardContent() {
+  const styles = useThemedStyles(createStyles);
   const access = useAdminAccess();
   const overview = useAdminOverview();
   const counts = overview.data;
@@ -123,60 +129,61 @@ function AdminDashboardContent() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  header: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  roleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  roleLabel: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  error: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  footnote: {
-    marginTop: spacing.md,
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.textMuted,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.sm,
+    },
+    header: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    roleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    roleLabel: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    statsRow: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+    },
+    error: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    footnote: {
+      marginTop: spacing.md,
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+  });

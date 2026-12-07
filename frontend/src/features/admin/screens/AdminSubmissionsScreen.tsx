@@ -21,7 +21,13 @@ import {
   ErrorState,
   LoadingState,
 } from "../../../components/ui/StateViews";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { AdminGate } from "../components/AdminGate";
 import { FilterChips, PaginationBar } from "../components/AdminWidgets";
 import {
@@ -49,6 +55,8 @@ export function AdminSubmissionsScreen() {
 }
 
 function AdminSubmissionsContent() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [status, setStatus] = useState<SubmissionStatus>("PENDING");
   const [page, setPage] = useState(1);
   const [rejecting, setRejecting] = useState<AdminArticleSubmission | null>(
@@ -256,7 +264,7 @@ function AdminSubmissionsContent() {
                   ]}
                 >
                   {isBusy ? (
-                    <ActivityIndicator size="small" color={colors.surface} />
+                    <ActivityIndicator size="small" color={colors.onDanger} />
                   ) : (
                     <Text style={styles.modalConfirmLabel}>Reject story</Text>
                   )}
@@ -283,6 +291,8 @@ function SubmissionCard({
   onApprove: () => void;
   onReject: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const pending = submission.status === "PENDING";
 
   return (
@@ -370,7 +380,7 @@ function SubmissionCard({
             ]}
           >
             {busy ? (
-              <ActivityIndicator size="small" color={colors.surface} />
+              <ActivityIndicator size="small" color={colors.onPrimary} />
             ) : (
               <Text style={styles.approveLabel}>Approve</Text>
             )}
@@ -381,204 +391,205 @@ function SubmissionCard({
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  header: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  error: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  card: {
-    gap: spacing.xs,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  cardTitle: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  date: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  sourceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    alignSelf: "flex-start",
-    maxWidth: "100%",
-  },
-  sourceText: {
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.primary,
-  },
-  submissionImage: {
-    width: "100%",
-    height: 150,
-    borderRadius: radius.sm,
-    backgroundColor: colors.accent,
-  },
-  summary: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.text,
-  },
-  meta: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  reviewReason: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.danger,
-  },
-  actions: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  rejectButton: {
-    flex: 1,
-    minHeight: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.danger,
-  },
-  rejectLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.danger,
-  },
-  approveButton: {
-    flex: 1,
-    minHeight: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-  },
-  approveLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.45)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.lg,
-  },
-  modalCard: {
-    width: "100%",
-    maxWidth: 460,
-    maxHeight: "85%",
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-  },
-  modalContent: {
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  modalSource: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  fieldLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.textMuted,
-    marginTop: spacing.xs,
-  },
-  input: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.background,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: 14,
-    color: colors.text,
-  },
-  multiline: {
-    minHeight: 84,
-    textAlignVertical: "top",
-  },
-  modalActions: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  modalCancel: {
-    flex: 1,
-    minHeight: 46,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  modalCancelLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  modalReject: {
-    flex: 1,
-    minHeight: 46,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.md,
-    backgroundColor: colors.danger,
-  },
-  modalConfirmLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.sm,
+    },
+    header: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 24,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    error: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    card: {
+      gap: spacing.xs,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    cardTitle: {
+      flex: 1,
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    date: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    sourceRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      alignSelf: "flex-start",
+      maxWidth: "100%",
+    },
+    sourceText: {
+      flexShrink: 1,
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.primary,
+    },
+    submissionImage: {
+      width: "100%",
+      height: 150,
+      borderRadius: radius.sm,
+      backgroundColor: colors.accent,
+    },
+    summary: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.text,
+    },
+    meta: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    reviewReason: {
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.danger,
+    },
+    actions: {
+      flexDirection: "row",
+      gap: spacing.sm,
+      marginTop: spacing.xs,
+    },
+    rejectButton: {
+      flex: 1,
+      minHeight: 42,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.danger,
+    },
+    rejectLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.danger,
+    },
+    approveButton: {
+      flex: 1,
+      minHeight: 42,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+    },
+    approveLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: spacing.lg,
+    },
+    modalCard: {
+      width: "100%",
+      maxWidth: 460,
+      maxHeight: "85%",
+      borderRadius: radius.lg,
+      backgroundColor: colors.surface,
+    },
+    modalContent: {
+      padding: spacing.lg,
+      gap: spacing.sm,
+    },
+    modalTitle: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    modalSource: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    fieldLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textMuted,
+      marginTop: spacing.xs,
+    },
+    input: {
+      minHeight: 44,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.background,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      fontSize: 14,
+      color: colors.text,
+    },
+    multiline: {
+      minHeight: 84,
+      textAlignVertical: "top",
+    },
+    modalActions: {
+      flexDirection: "row",
+      gap: spacing.sm,
+      marginTop: spacing.sm,
+    },
+    modalCancel: {
+      flex: 1,
+      minHeight: 46,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    modalCancelLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    modalReject: {
+      flex: 1,
+      minHeight: 46,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: radius.md,
+      backgroundColor: colors.danger,
+    },
+    modalConfirmLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.onDanger,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

@@ -11,7 +11,13 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { useOpenCommunityConversation } from "../../messaging/hooks/useMessaging";
 import { CommunityPostMedia } from "../components/CommunityPostMedia";
@@ -55,6 +61,8 @@ function PostRow({
   viewerId: string;
   canModerate: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const vote = useVoteCommunityPost(post.communityId);
   const remove = useDeleteCommunityPost(post.communityId);
   const isBusy = vote.isPending || remove.isPending;
@@ -193,6 +201,8 @@ function PostRow({
 }
 
 export function CommunityDetailScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ communityId?: string | string[] }>();
   const communityId = Array.isArray(params.communityId)
     ? params.communityId[0]
@@ -327,13 +337,13 @@ export function CommunityDetailScreen() {
                 ]}
               >
                 {join.isPending ? (
-                  <ActivityIndicator color={colors.surface} />
+                  <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                   <>
                     <Ionicons
                       name="add-circle-outline"
                       size={20}
-                      color={colors.surface}
+                      color={colors.onPrimary}
                     />
                     <Text style={styles.joinLabel}>Join community</Text>
                   </>
@@ -519,7 +529,7 @@ export function CommunityDetailScreen() {
                 <Ionicons
                   name="shield-checkmark-outline"
                   size={18}
-                  color={colors.surface}
+                  color={colors.onPrimary}
                 />
                 <Text style={styles.reviewLabel}>Review pending posts</Text>
               </Pressable>
@@ -567,287 +577,288 @@ export function CommunityDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  state: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    padding: spacing.xl,
-  },
-  stateTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  stateText: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
-  retryButton: {
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  retryLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  header: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  metaRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  metaItem: {
-    flex: 1,
-    gap: spacing.xs,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-    alignItems: "center",
-  },
-  metaValue: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  metaLabel: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  banner: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.danger,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  bannerText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  pendingBanner: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.secondary,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  pendingText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.secondary,
-  },
-  requestsButton: {
-    minHeight: 46,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  requestsLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  joinButton: {
-    minHeight: 50,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-  },
-  joinLabel: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  navRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  navButton: {
-    flexGrow: 1,
-    flexBasis: "47%",
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  navLabel: {
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  reviewButton: {
-    minHeight: 46,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.secondary,
-  },
-  reviewLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-  },
-  inlineState: {
-    gap: spacing.sm,
-    alignItems: "center",
-  },
-  empty: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  post: {
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  postHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  author: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  postDate: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  postTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  postContent: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.text,
-  },
-  voteRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  voteButton: {
-    minHeight: 36,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  voteSelected: {
-    borderColor: colors.secondary,
-    backgroundColor: colors.accent,
-  },
-  voteCount: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  commentCount: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    minHeight: 36,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  commentCountText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  commentCountLabel: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  deleteButton: {
-    minHeight: 36,
-    minWidth: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.sm,
+    },
+    state: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.sm,
+      padding: spacing.xl,
+    },
+    stateTitle: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    stateText: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    retryButton: {
+      minHeight: 44,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    retryLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    header: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    metaRow: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    metaItem: {
+      flex: 1,
+      gap: spacing.xs,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+      alignItems: "center",
+    },
+    metaValue: {
+      fontSize: 15,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    metaLabel: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    banner: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.danger,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    bannerText: {
+      flex: 1,
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    pendingBanner: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.secondary,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    pendingText: {
+      flex: 1,
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.secondary,
+    },
+    requestsButton: {
+      minHeight: 46,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    requestsLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    joinButton: {
+      minHeight: 50,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+    },
+    joinLabel: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    navRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.sm,
+    },
+    navButton: {
+      flexGrow: 1,
+      flexBasis: "47%",
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    navLabel: {
+      flexShrink: 1,
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    reviewButton: {
+      minHeight: 46,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      backgroundColor: colors.secondary,
+    },
+    reviewLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.onSecondary,
+    },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: "800",
+      textTransform: "uppercase",
+      letterSpacing: 0.6,
+      color: colors.textMuted,
+      marginTop: spacing.sm,
+    },
+    inlineState: {
+      gap: spacing.sm,
+      alignItems: "center",
+    },
+    empty: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    post: {
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    postHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    author: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    postDate: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    postTitle: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    postContent: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.text,
+    },
+    voteRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    voteButton: {
+      minHeight: 36,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    voteSelected: {
+      borderColor: colors.secondary,
+      backgroundColor: colors.accent,
+    },
+    voteCount: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    commentCount: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      minHeight: 36,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    commentCountText: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    commentCountLabel: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    deleteButton: {
+      minHeight: 36,
+      minWidth: 36,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

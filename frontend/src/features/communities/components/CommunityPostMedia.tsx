@@ -1,7 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, Linking, Pressable, StyleSheet, Text } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 
 interface CommunityPostMediaProps {
   imageUrl: string | null;
@@ -18,6 +24,8 @@ export function CommunityPostMedia({
   sourceUrl,
   imageHeight = 160,
 }: CommunityPostMediaProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   if (!imageUrl && !sourceUrl) {
     return null;
   }
@@ -50,26 +58,27 @@ export function CommunityPostMedia({
   );
 }
 
-const styles = StyleSheet.create({
-  image: {
-    width: "100%",
-    borderRadius: radius.sm,
-    backgroundColor: colors.accent,
-  },
-  sourceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    alignSelf: "flex-start",
-    maxWidth: "100%",
-  },
-  sourceText: {
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.primary,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    image: {
+      width: "100%",
+      borderRadius: radius.sm,
+      backgroundColor: colors.accent,
+    },
+    sourceRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      alignSelf: "flex-start",
+      maxWidth: "100%",
+    },
+    sourceText: {
+      flexShrink: 1,
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.primary,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

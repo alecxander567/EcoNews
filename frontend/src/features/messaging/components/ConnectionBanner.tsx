@@ -1,7 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import type { ConnectionState } from "../types/messaging";
 
 interface ConnectionBannerProps {
@@ -10,6 +16,8 @@ interface ConnectionBannerProps {
 }
 
 export function ConnectionBanner({ state, onRetry }: ConnectionBannerProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   if (state === "connected") {
     return null;
   }
@@ -44,37 +52,38 @@ export function ConnectionBanner({ state, onRetry }: ConnectionBannerProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  banner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    marginHorizontal: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  text: {
-    flex: 1,
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.textMuted,
-  },
-  retry: {
-    minHeight: 32,
-    paddingHorizontal: spacing.sm,
-    justifyContent: "center",
-  },
-  retryLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    banner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      marginHorizontal: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    text: {
+      flex: 1,
+      fontSize: 11,
+      lineHeight: 16,
+      color: colors.textMuted,
+    },
+    retry: {
+      minHeight: 32,
+      paddingHorizontal: spacing.sm,
+      justifyContent: "center",
+    },
+    retryLabel: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

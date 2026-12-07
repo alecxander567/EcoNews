@@ -1,27 +1,18 @@
 /**
- * Brand palette. These four colors are the design baseline documented in
- * architecture.md. Do not add one-off colors in feature components; extend
- * this file instead.
+ * Theme entry point. Colors are semantic tokens resolved at runtime by
+ * `useTheme`; spacing and radius are static design scales.
  */
-export const palette = {
-  forest: "#135E4B",
-  leaf: "#4CB572",
-  mint: "#A1D8B5",
-  mist: "#CCDCDB",
-} as const;
-
-export const colors = {
-  primary: palette.forest,
-  secondary: palette.leaf,
-  accent: palette.mint,
-  background: palette.mist,
-  surface: "#FFFFFF",
-  surfaceMuted: "#F4FBF6",
-  text: "#14231C",
-  textMuted: "#3F5A4F",
-  border: palette.mint,
-  danger: "#A93226",
-};
+export {
+  darkColors,
+  getColors,
+  lightColors,
+  palette,
+  type ThemeColors,
+  type ThemeScheme,
+} from "./colors";
+export { useTheme, type Theme } from "./useTheme";
+export { useThemedStyles } from "./useThemedStyles";
+export type { ThemeMode } from "../stores/theme.store";
 
 export const spacing = {
   xs: 4,

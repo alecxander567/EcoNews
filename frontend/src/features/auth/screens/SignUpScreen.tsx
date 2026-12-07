@@ -3,12 +3,13 @@ import { Controller } from "react-hook-form";
 import { StyleSheet, Text } from "react-native";
 
 import { PrimaryButton } from "../../../components/ui/PrimaryButton";
-import { colors, spacing } from "../../../theme";
+import { spacing, useThemedStyles, type ThemeColors } from "../../../theme";
 import { AuthField } from "../components/AuthField";
 import { AuthScreenLayout } from "../components/AuthScreenLayout";
 import { useSignUpForm } from "../hooks/useSignUpForm";
 
 export function SignUpScreen() {
+  const styles = useThemedStyles(createStyles);
   const { control, submit, isSubmitting, errorMessage } = useSignUpForm();
 
   return (
@@ -113,21 +114,22 @@ export function SignUpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  footerText: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  link: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  formError: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-    textAlign: "center",
-    paddingVertical: spacing.xs,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    footerText: {
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    link: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    formError: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+      textAlign: "center",
+      paddingVertical: spacing.xs,
+    },
+  });

@@ -17,7 +17,13 @@ import {
   LoadingState,
 } from "../../../components/ui/StateViews";
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { useFriends } from "../../friends/hooks/useFriends";
 import { ConversationRow } from "../components/ConversationRow";
@@ -27,6 +33,8 @@ import {
 } from "../hooks/useMessaging";
 
 export function ConversationsScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const { data: user } = useCurrentUser();
   const conversations = useConversations();
   const friends = useFriends({ page: 1, limit: 25 });
@@ -118,14 +126,14 @@ export function ConversationsScreen() {
                 <Ionicons
                   name="chatbubble-ellipses-outline"
                   size={18}
-                  color={colors.surface}
+                  color={colors.onPrimary}
                 />
                 <Text style={styles.newChatLabel}>New chat</Text>
               </View>
               <Ionicons
                 name={showFriends ? "chevron-up" : "chevron-down"}
                 size={18}
-                color={colors.surface}
+                color={colors.onPrimary}
               />
             </Pressable>
 
@@ -253,142 +261,143 @@ export function ConversationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  header: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  newChatButton: {
-    minHeight: 46,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-  },
-  newChatLabelGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  newChatLabel: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  cardTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-    color: colors.textMuted,
-  },
-  friendRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    minHeight: 48,
-  },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarLetter: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  friendBody: {
-    flex: 1,
-    gap: 1,
-  },
-  friendName: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  friendHandle: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  chatButton: {
-    minHeight: 36,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  chatButtonLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-  },
-  inlineState: {
-    alignItems: "flex-start",
-    gap: spacing.xs,
-  },
-  inlineText: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.textMuted,
-  },
-  inlineRetry: {
-    minHeight: 32,
-    justifyContent: "center",
-  },
-  inlineRetryLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  errorText: {
-    fontSize: 12,
-    color: colors.danger,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.sm,
+    },
+    header: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    newChatButton: {
+      minHeight: 46,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+    },
+    newChatLabelGroup: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    newChatLabel: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+      gap: spacing.sm,
+    },
+    cardTitle: {
+      fontSize: 13,
+      fontWeight: "800",
+      textTransform: "uppercase",
+      letterSpacing: 0.6,
+      color: colors.textMuted,
+    },
+    friendRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      minHeight: 48,
+    },
+    avatar: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarLetter: {
+      fontSize: 14,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    friendBody: {
+      flex: 1,
+      gap: 1,
+    },
+    friendName: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.text,
+    },
+    friendHandle: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    chatButton: {
+      minHeight: 36,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    chatButtonLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: "800",
+      textTransform: "uppercase",
+      letterSpacing: 0.6,
+      color: colors.textMuted,
+      marginTop: spacing.sm,
+    },
+    inlineState: {
+      alignItems: "flex-start",
+      gap: spacing.xs,
+    },
+    inlineText: {
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+    inlineRetry: {
+      minHeight: 32,
+      justifyContent: "center",
+    },
+    inlineRetryLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    errorText: {
+      fontSize: 12,
+      color: colors.danger,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

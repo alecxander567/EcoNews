@@ -9,7 +9,13 @@ import {
   View,
 } from "react-native";
 
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import type { ArticleComment } from "../types/interactions";
 import { formatDate } from "../utils/format";
 
@@ -50,6 +56,8 @@ export function ArticleComments({
   onSubmit,
   onDelete,
 }: ArticleCommentsProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [content, setContent] = useState("");
 
   const submit = async () => {
@@ -100,7 +108,7 @@ export function ArticleComments({
           ]}
         >
           {isSubmitting ? (
-            <ActivityIndicator color={colors.surface} />
+            <ActivityIndicator color={colors.onPrimary} />
           ) : (
             <Text style={styles.postLabel}>Post</Text>
           )}
@@ -209,154 +217,155 @@ export function ArticleComments({
   );
 }
 
-const styles = StyleSheet.create({
-  section: {
-    marginTop: spacing.xl,
-    gap: spacing.md,
-  },
-  headingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  heading: {
-    fontSize: 19,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  total: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.textMuted,
-  },
-  composer: {
-    gap: spacing.sm,
-  },
-  input: {
-    minHeight: 88,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    fontSize: 15,
-    lineHeight: 21,
-    color: colors.text,
-    textAlignVertical: "top",
-  },
-  postButton: {
-    alignSelf: "flex-end",
-    minHeight: 42,
-    minWidth: 92,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  postLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  pressed: {
-    opacity: 0.75,
-  },
-  error: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  state: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.lg,
-  },
-  retry: {
-    minHeight: 40,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    justifyContent: "center",
-  },
-  retryLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  empty: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xl,
-  },
-  emptyText: {
-    fontSize: 13,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
-  list: {
-    gap: spacing.md,
-  },
-  comment: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  commentHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  commentIdentity: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: spacing.xs,
-  },
-  author: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  username: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  date: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  deleteButton: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  commentText: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.text,
-  },
-  loadMore: {
-    minHeight: 46,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  loadMoreLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    section: {
+      marginTop: spacing.xl,
+      gap: spacing.md,
+    },
+    headingRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    heading: {
+      fontSize: 19,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    total: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.textMuted,
+    },
+    composer: {
+      gap: spacing.sm,
+    },
+    input: {
+      minHeight: 88,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      fontSize: 15,
+      lineHeight: 21,
+      color: colors.text,
+      textAlignVertical: "top",
+    },
+    postButton: {
+      alignSelf: "flex-end",
+      minHeight: 42,
+      minWidth: 92,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    postLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+    pressed: {
+      opacity: 0.75,
+    },
+    error: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    state: {
+      alignItems: "center",
+      gap: spacing.sm,
+      paddingVertical: spacing.lg,
+    },
+    retry: {
+      minHeight: 40,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      justifyContent: "center",
+    },
+    retryLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    empty: {
+      alignItems: "center",
+      gap: spacing.sm,
+      paddingVertical: spacing.xl,
+    },
+    emptyText: {
+      fontSize: 13,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    list: {
+      gap: spacing.md,
+    },
+    comment: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+      gap: spacing.xs,
+    },
+    commentHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    commentIdentity: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: spacing.xs,
+    },
+    author: {
+      fontSize: 13,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    username: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    date: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    deleteButton: {
+      width: 36,
+      height: 36,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    commentText: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.text,
+    },
+    loadMore: {
+      minHeight: 46,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    loadMoreLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+  });

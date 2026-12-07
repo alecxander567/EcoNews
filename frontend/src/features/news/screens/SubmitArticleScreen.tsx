@@ -14,7 +14,13 @@ import {
 
 import { PrimaryButton } from "../../../components/ui/PrimaryButton";
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { useCategories } from "../hooks/useCategories";
 import { useMySubmissions } from "../hooks/useSubmissions";
 import { useSubmitArticleForm } from "../hooks/useSubmitArticleForm";
@@ -28,6 +34,8 @@ const statusLabels: Record<SubmissionStatus, string> = {
 };
 
 export function SubmitArticleScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const {
     control,
     watch,
@@ -361,209 +369,210 @@ export function SubmitArticleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  success: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.accent,
-  },
-  successText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.text,
-  },
-  field: {
-    gap: spacing.xs,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: 15,
-    color: colors.text,
-  },
-  multiline: {
-    minHeight: 96,
-    textAlignVertical: "top",
-  },
-  inputError: {
-    borderColor: colors.danger,
-  },
-  fetchButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xs,
-    minHeight: 42,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  fetchLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  previewImageBlock: {
-    gap: spacing.xs,
-  },
-  previewImage: {
-    width: "100%",
-    height: 160,
-    borderRadius: radius.md,
-    backgroundColor: colors.accent,
-  },
-  removeImage: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: spacing.xs,
-    minHeight: 32,
-  },
-  removeImageLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.danger,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  fieldError: {
-    fontSize: 12,
-    color: colors.danger,
-  },
-  hint: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.textMuted,
-  },
-  categoryRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.xs,
-  },
-  categoryChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    minHeight: 34,
-    justifyContent: "center",
-  },
-  categoryChipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
-  },
-  categoryLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textMuted,
-  },
-  categoryLabelActive: {
-    color: colors.surface,
-  },
-  formError: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  backButton: {
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  recentHeader: {
-    marginTop: spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.lg,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  retry: {
-    paddingVertical: spacing.md,
-  },
-  retryLabel: {
-    fontSize: 13,
-    color: colors.primary,
-  },
-  empty: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  submissionList: {
-    gap: spacing.sm,
-  },
-  submission: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  submissionThumb: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.sm,
-    backgroundColor: colors.accent,
-  },
-  submissionBody: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  submissionTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  submissionMeta: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.md,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    success: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      padding: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      backgroundColor: colors.accent,
+    },
+    successText: {
+      flex: 1,
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.text,
+    },
+    field: {
+      gap: spacing.xs,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    input: {
+      minHeight: 48,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      fontSize: 15,
+      color: colors.text,
+    },
+    multiline: {
+      minHeight: 96,
+      textAlignVertical: "top",
+    },
+    inputError: {
+      borderColor: colors.danger,
+    },
+    fetchButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.xs,
+      minHeight: 42,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    fetchLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    previewImageBlock: {
+      gap: spacing.xs,
+    },
+    previewImage: {
+      width: "100%",
+      height: 160,
+      borderRadius: radius.md,
+      backgroundColor: colors.accent,
+    },
+    removeImage: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: spacing.xs,
+      minHeight: 32,
+    },
+    removeImageLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.danger,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    fieldError: {
+      fontSize: 12,
+      color: colors.danger,
+    },
+    hint: {
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+    categoryRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.xs,
+    },
+    categoryChip: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      minHeight: 34,
+      justifyContent: "center",
+    },
+    categoryChipActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primary,
+    },
+    categoryLabel: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textMuted,
+    },
+    categoryLabelActive: {
+      color: colors.onPrimary,
+    },
+    formError: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    backButton: {
+      minHeight: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    backLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+    recentHeader: {
+      marginTop: spacing.lg,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: spacing.lg,
+    },
+    sectionTitle: {
+      fontSize: 15,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    retry: {
+      paddingVertical: spacing.md,
+    },
+    retryLabel: {
+      fontSize: 13,
+      color: colors.primary,
+    },
+    empty: {
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    submissionList: {
+      gap: spacing.sm,
+    },
+    submission: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+    },
+    submissionThumb: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.sm,
+      backgroundColor: colors.accent,
+    },
+    submissionBody: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    submissionTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    submissionMeta: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+  });

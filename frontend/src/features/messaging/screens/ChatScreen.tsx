@@ -13,7 +13,12 @@ import {
 
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
 import { Screen } from "../../../components/ui/Screen";
-import { colors, spacing } from "../../../theme";
+import {
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { ChatComposer } from "../components/ChatComposer";
 import { ConnectionBanner } from "../components/ConnectionBanner";
@@ -32,6 +37,8 @@ import {
 } from "../utils/format";
 
 export function ChatScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ conversationId?: string | string[] }>();
   const conversationId = Array.isArray(params.conversationId)
     ? params.conversationId[0]
@@ -230,58 +237,59 @@ export function ChatScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    gap: 2,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  listContent: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  empty: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.xl,
-    gap: spacing.xs,
-  },
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  emptyText: {
-    fontSize: 13,
-    lineHeight: 20,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
-  typing: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xs,
-    fontSize: 12,
-    fontStyle: "italic",
-    color: colors.textMuted,
-  },
-  errorText: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xs,
-    fontSize: 12,
-    color: colors.danger,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+    },
+    header: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.sm,
+      gap: 2,
+    },
+    title: {
+      fontSize: 22,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    listContent: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    empty: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: spacing.xl,
+      gap: spacing.xs,
+    },
+    emptyTitle: {
+      fontSize: 17,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    emptyText: {
+      fontSize: 13,
+      lineHeight: 20,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    typing: {
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.xs,
+      fontSize: 12,
+      fontStyle: "italic",
+      color: colors.textMuted,
+    },
+    errorText: {
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.xs,
+      fontSize: 12,
+      color: colors.danger,
+    },
+  });

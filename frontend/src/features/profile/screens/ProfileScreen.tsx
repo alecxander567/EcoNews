@@ -14,9 +14,16 @@ import { Screen } from "../../../components/ui/Screen";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { useSignOut } from "../../auth/hooks/useSignOut";
 import { authErrorMessage } from "../../auth/utils/errors";
-import type { AccountStatus, AuthUserSettings } from "../../auth/types/auth";
+import type { AccountStatus } from "../../auth/types/auth";
 import { useUnreadNotificationCount } from "../../notifications/hooks/useNotifications";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+  type ThemeMode,
+} from "../../../theme";
 import { ProfileAnalyticsCard } from "../components/ProfileAnalyticsCard";
 import { useProfileAnalytics } from "../hooks/useProfileAnalytics";
 
@@ -26,7 +33,7 @@ const accountStatusLabels: Record<AccountStatus, string> = {
   DEACTIVATED: "Deactivated",
 };
 
-const themeLabels: Record<AuthUserSettings["theme"], string> = {
+const themeLabels: Record<ThemeMode, string> = {
   LIGHT: "Light",
   DARK: "Dark",
   SYSTEM: "Match device",
@@ -50,6 +57,8 @@ function formatMemberSince(createdAt: string | undefined): string {
 }
 
 export function ProfileScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors, mode, setMode } = useTheme();
   const unreadNotifications = useUnreadNotificationCount();
   const unreadCount = unreadNotifications.data?.count ?? 0;
   const analytics = useProfileAnalytics();
@@ -169,7 +178,7 @@ export function ProfileScreen() {
             pressed && styles.pressed,
           ]}
         >
-          <Ionicons name="create-outline" size={20} color={colors.surface} />
+          <Ionicons name="create-outline" size={20} color={colors.onPrimary} />
           <Text style={styles.editLabel}>Edit profile</Text>
         </Pressable>
 
@@ -327,29 +336,43 @@ export function ProfileScreen() {
 
         <Text style={styles.sectionTitle}>Preferences</Text>
         <View style={styles.card}>
-          <DetailRow
-            icon="color-palette-outline"
-            label="Appearance"
-            value={
-              user?.settings ? themeLabels[user.settings.theme] : "Match device"
-            }
-          />
-          <DetailRow
-            icon="notifications-outline"
-            label="Push notifications"
-            value={
-              user?.settings
-                ? user.settings.pushEnabled
-                  ? "On"
-                  : "Off"
-                : "Unavailable"
-            }
-          />
-          <DetailRow
-            icon="language-outline"
-            label="Language"
-            value={user?.settings?.language.toUpperCase() ?? "EN"}
-          />
+          <View style={styles.detailRow}>
+            <Ionicons
+              name="color-palette-outline"
+              size={18}
+              color={colors.textMuted}
+            />
+            <Text style={styles.detailLabel}>Appearance</Text>
+          </View>
+          <View style={styles.themeOptions}>
+            {(["SYSTEM", "LIGHT", "DARK"] as const).map((option) => {
+              const active = mode === option;
+
+              return (
+                <Pressable
+                  key={option}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Use ${themeLabels[option]} appearance`}
+                  onPress={() => setMode(option)}
+                  style={({ pressed }) => [
+                    styles.themeOption,
+                    active && styles.themeOptionActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.themeOptionLabel,
+                      active && styles.themeOptionLabelActive,
+                    ]}
+                  >
+                    {themeLabels[option]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         <Pressable
@@ -393,6 +416,8 @@ function DetailRow({
   label: string;
   value: string;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.detailRow}>
       <Ionicons name={icon} size={18} color={colors.textMuted} />
@@ -404,198 +429,226 @@ function DetailRow({
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
-  },
-  state: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    padding: spacing.xl,
-  },
-  stateTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  stateText: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
-  retryButton: {
-    marginTop: spacing.sm,
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  retryLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  identityRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.accent,
-    borderWidth: 2,
-    borderColor: colors.secondary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarLetter: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  identity: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  name: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  bio: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.text,
-  },
-  metaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  metaText: {
-    flex: 1,
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-  },
-  editButton: {
-    minHeight: 50,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-  },
-  editLabel: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  navRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    minHeight: 44,
-  },
-  navLabel: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.text,
-  },
-  countPill: {
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-    backgroundColor: colors.danger,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  countPillLabel: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: colors.surface,
-  },
-  detailRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    minHeight: 36,
-  },
-  detailLabel: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.text,
-  },
-  detailValue: {
-    maxWidth: "50%",
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.textMuted,
-    textAlign: "right",
-  },
-  signOutButton: {
-    minHeight: 50,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.danger,
-    backgroundColor: colors.surface,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  signOutLabel: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.danger,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  version: {
-    textAlign: "center",
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: spacing.md,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.md,
+    },
+    state: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.sm,
+      padding: spacing.xl,
+    },
+    stateTitle: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    stateText: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    retryButton: {
+      marginTop: spacing.sm,
+      minHeight: 44,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    retryLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+      gap: spacing.sm,
+    },
+    identityRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+    },
+    avatar: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.accent,
+      borderWidth: 2,
+      borderColor: colors.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarLetter: {
+      fontSize: 24,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    identity: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    name: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    bio: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.text,
+    },
+    metaRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    metaText: {
+      flex: 1,
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: "800",
+      textTransform: "uppercase",
+      letterSpacing: 0.6,
+      color: colors.textMuted,
+      marginTop: spacing.sm,
+    },
+    editButton: {
+      minHeight: 50,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+    },
+    editLabel: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    navRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      minHeight: 44,
+    },
+    navLabel: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.text,
+    },
+    countPill: {
+      minWidth: 20,
+      height: 20,
+      paddingHorizontal: 6,
+      borderRadius: 10,
+      backgroundColor: colors.danger,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    countPillLabel: {
+      fontSize: 10,
+      fontWeight: "800",
+      color: colors.onDanger,
+    },
+    detailRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      minHeight: 36,
+    },
+    detailLabel: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.text,
+    },
+    detailValue: {
+      maxWidth: "50%",
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textMuted,
+      textAlign: "right",
+    },
+    themeOptions: {
+      flexDirection: "row",
+      gap: spacing.sm,
+      paddingBottom: spacing.xs,
+    },
+    themeOption: {
+      flex: 1,
+      minHeight: 40,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: spacing.sm,
+    },
+    themeOptionActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    themeOptionLabel: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textMuted,
+    },
+    themeOptionLabelActive: {
+      color: colors.onPrimary,
+    },
+    signOutButton: {
+      minHeight: 50,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.danger,
+      backgroundColor: colors.surface,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.sm,
+      marginTop: spacing.sm,
+    },
+    signOutLabel: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.danger,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+    version: {
+      textAlign: "center",
+      fontSize: 11,
+      color: colors.textMuted,
+      marginTop: spacing.md,
+    },
+  });

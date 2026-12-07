@@ -13,7 +13,13 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import {
   useCommunities,
   useCreateCommunity,
@@ -26,6 +32,8 @@ import type { Community } from "../types/communities";
 const SEARCH_DEBOUNCE_MS = 300;
 
 function CommunityRow({ community }: { community: Community }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const join = useJoinCommunity(community.id);
   const isMember =
     community.viewer.role !== null && community.viewer.status === "ACTIVE";
@@ -82,7 +90,7 @@ function CommunityRow({ community }: { community: Community }) {
           ]}
         >
           {join.isPending ? (
-            <ActivityIndicator size="small" color={colors.surface} />
+            <ActivityIndicator size="small" color={colors.onPrimary} />
           ) : (
             <Text style={styles.actionLabel}>Join</Text>
           )}
@@ -93,6 +101,8 @@ function CommunityRow({ community }: { community: Community }) {
 }
 
 function CreateCommunityForm({ onDone }: { onDone: () => void }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [requiresApproval, setRequiresApproval] = useState(false);
@@ -138,7 +148,7 @@ function CreateCommunityForm({ onDone }: { onDone: () => void }) {
           value={requiresApproval}
           onValueChange={setRequiresApproval}
           trackColor={{ false: colors.border, true: colors.secondary }}
-          thumbColor={colors.surface}
+          thumbColor={colors.onPrimary}
           accessibilityLabel="Require post approval"
         />
       </View>
@@ -193,7 +203,7 @@ function CreateCommunityForm({ onDone }: { onDone: () => void }) {
           ]}
         >
           {create.isPending ? (
-            <ActivityIndicator color={colors.surface} />
+            <ActivityIndicator color={colors.onPrimary} />
           ) : (
             <Text style={styles.actionLabel}>Create</Text>
           )}
@@ -204,6 +214,8 @@ function CreateCommunityForm({ onDone }: { onDone: () => void }) {
 }
 
 export function CommunitiesScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [term, setTerm] = useState("");
   const [search, setSearch] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -265,7 +277,7 @@ export function CommunitiesScreen() {
                 <Ionicons
                   name="add-circle-outline"
                   size={20}
-                  color={colors.surface}
+                  color={colors.onPrimary}
                 />
                 <Text style={styles.createLabel}>Start a community</Text>
               </Pressable>
@@ -319,7 +331,7 @@ export function CommunitiesScreen() {
                         {acceptBusy ? (
                           <ActivityIndicator
                             size="small"
-                            color={colors.surface}
+                            color={colors.onPrimary}
                           />
                         ) : (
                           <Text style={styles.inviteAcceptLabel}>Accept</Text>
@@ -402,259 +414,260 @@ export function CommunitiesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  header: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  invitations: {
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.secondary,
-    backgroundColor: colors.accent,
-    padding: spacing.md,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-    color: colors.textMuted,
-  },
-  invitationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  invitationInfo: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  invitationTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  invitationMeta: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.textMuted,
-  },
-  inviteAccept: {
-    minHeight: 38,
-    minWidth: 64,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.primary,
-  },
-  inviteAcceptLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  inviteDecline: {
-    minHeight: 38,
-    paddingHorizontal: spacing.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  inviteDeclineLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.textMuted,
-  },
-  searchField: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    minHeight: 48,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.text,
-  },
-  multiline: {
-    minHeight: 88,
-    textAlignVertical: "top",
-    paddingVertical: spacing.sm,
-  },
-  createButton: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-  },
-  createLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  form: {
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  formTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  hint: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.textMuted,
-  },
-  switchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  switchText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  formError: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.danger,
-  },
-  formActions: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  secondaryButton: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  secondaryLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  actionButton: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  actionLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.surface,
-  },
-  row: {
-    minHeight: 88,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  rowInfo: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  name: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  meta: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.textMuted,
-  },
-  count: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.primary,
-  },
-  rowStatus: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.textMuted,
-  },
-  action: {
-    minHeight: 40,
-    minWidth: 64,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.primary,
-  },
-  inlineState: {
-    gap: spacing.sm,
-    alignItems: "flex-start",
-  },
-  empty: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  retryButton: {
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  retryLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.sm,
+    },
+    header: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    invitations: {
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.secondary,
+      backgroundColor: colors.accent,
+      padding: spacing.md,
+    },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: "800",
+      textTransform: "uppercase",
+      letterSpacing: 0.6,
+      color: colors.textMuted,
+    },
+    invitationRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    invitationInfo: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    invitationTitle: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    invitationMeta: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.textMuted,
+    },
+    inviteAccept: {
+      minHeight: 38,
+      minWidth: 64,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.md,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.primary,
+    },
+    inviteAcceptLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    inviteDecline: {
+      minHeight: 38,
+      paddingHorizontal: spacing.sm,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    inviteDeclineLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.textMuted,
+    },
+    searchField: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      minHeight: 48,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      paddingHorizontal: spacing.md,
+    },
+    input: {
+      flex: 1,
+      fontSize: 15,
+      color: colors.text,
+    },
+    multiline: {
+      minHeight: 88,
+      textAlignVertical: "top",
+      paddingVertical: spacing.sm,
+    },
+    createButton: {
+      minHeight: 48,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+    },
+    createLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    form: {
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    formTitle: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    hint: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.textMuted,
+    },
+    switchRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+    },
+    switchText: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    formError: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
+    },
+    formActions: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    secondaryButton: {
+      flex: 1,
+      minHeight: 44,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    secondaryLabel: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    actionButton: {
+      flex: 1,
+      minHeight: 44,
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    actionLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    row: {
+      minHeight: 88,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    rowInfo: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    name: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    meta: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+    count: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.primary,
+    },
+    rowStatus: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.textMuted,
+    },
+    action: {
+      minHeight: 40,
+      minWidth: 64,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.md,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.primary,
+    },
+    inlineState: {
+      gap: spacing.sm,
+      alignItems: "flex-start",
+    },
+    empty: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    retryButton: {
+      minHeight: 44,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    retryLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    disabled: {
+      opacity: 0.6,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

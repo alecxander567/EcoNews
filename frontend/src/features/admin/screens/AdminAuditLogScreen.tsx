@@ -7,7 +7,13 @@ import {
   ErrorState,
   LoadingState,
 } from "../../../components/ui/StateViews";
-import { colors, radius, spacing } from "../../../theme";
+import {
+  radius,
+  spacing,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from "../../../theme";
 import { AdminGate } from "../components/AdminGate";
 import { PaginationBar } from "../components/AdminWidgets";
 import { useAdminLogs } from "../hooks/useAdmin";
@@ -36,6 +42,8 @@ function metadataSummary(metadata: unknown): string {
 }
 
 function AdminAuditLogContent() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [page, setPage] = useState(1);
   const logs = useAdminLogs({ page, limit: 20 });
 
@@ -128,61 +136,62 @@ function AdminAuditLogContent() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  header: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  headline: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  card: {
-    gap: spacing.xs,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  action: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  date: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  meta: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  metadata: {
-    marginTop: spacing.xs,
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.textMuted,
-    backgroundColor: colors.background,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.sm,
+    },
+    header: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    headline: {
+      fontSize: 24,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    card: {
+      gap: spacing.xs,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    action: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    date: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    meta: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    metadata: {
+      marginTop: spacing.xs,
+      fontSize: 11,
+      lineHeight: 16,
+      color: colors.textMuted,
+      backgroundColor: colors.background,
+      borderRadius: radius.sm,
+      padding: spacing.sm,
+    },
+  });

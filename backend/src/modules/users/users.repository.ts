@@ -89,7 +89,10 @@ export const usersRepository = {
       id: { not: viewerId },
       profile: {
         is: {
-          OR: [{ username: { contains: search } }, { displayName: { contains: search } }],
+          OR: [
+            { username: { contains: search, mode: 'insensitive' } },
+            { displayName: { contains: search, mode: 'insensitive' } },
+          ],
         },
       },
       NOT: {

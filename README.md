@@ -21,21 +21,21 @@ Bring environmental information and environmental action together in one communi
 
 ## Technology stack
 
-| Layer                   | Technology                                               |
-| ----------------------- | -------------------------------------------------------- |
-| Mobile                  | React Native, Expo, TypeScript                           |
-| Navigation              | Expo Router                                              |
-| Server-state management | TanStack Query                                           |
-| Client-state management | Zustand (where needed)                                   |
-| Backend                 | Node.js, Express.js, TypeScript                          |
-| Database                | PostgreSQL on Neon (target); local MySQL for development |
-| ORM/migrations          | Prisma                                                   |
-| Real-time               | Socket.IO                                                |
-| Media                   | Cloudinary or compatible object storage                  |
-| Push notifications      | Firebase Cloud Messaging                                 |
-| Email                   | Resend or replaceable email provider                     |
-| Backend hosting         | Render                                                   |
-| Android builds          | Expo EAS Build                                           |
+| Layer                   | Technology                                           |
+| ----------------------- | ---------------------------------------------------- |
+| Mobile                  | React Native, Expo, TypeScript                       |
+| Navigation              | Expo Router                                          |
+| Server-state management | TanStack Query                                       |
+| Client-state management | Zustand (where needed)                               |
+| Backend                 | Node.js, Express.js, TypeScript                      |
+| Database                | PostgreSQL on Neon; local PostgreSQL for development |
+| ORM/migrations          | Prisma                                               |
+| Real-time               | Socket.IO                                            |
+| Media                   | Cloudinary or compatible object storage              |
+| Push notifications      | Firebase Cloud Messaging                             |
+| Email                   | Resend or replaceable email provider                 |
+| Backend hosting         | Render                                               |
+| Android builds          | Expo EAS Build                                       |
 
 The backend starts as a modular monolith. Do not introduce microservices without a demonstrated need and an approved architecture change.
 
@@ -62,8 +62,7 @@ Each workspace now has an initial setup with its own `.env.example`. Never commi
 
 - Node.js LTS and npm
 - Git
-- Local MySQL for development (the backend `.env` uses `mysql://.../econews`)
-- PostgreSQL access on Neon for hosted development
+- PostgreSQL for development, and Neon (or another PostgreSQL host) for deployed environments
 - Expo Go for early device testing, and/or an Android emulator
 - An Expo/EAS account for APK builds
 
@@ -107,7 +106,7 @@ FIREBASE_PRIVATE_KEY=
 RESEND_API_KEY=
 ```
 
-Use the actual variable names defined by the implementation. The backend currently requires `DATABASE_URL` and `ACCESS_TOKEN_SECRET`; for local development the database URL is a MySQL connection string such as `mysql://user:password@localhost:3306/econews`. `DIRECT_URL` is reserved for the hosted PostgreSQL/Prisma setup and is not used yet. Local admin seed variables (`SEED_ADMIN_*`) are optional and documented in [`backend/README.md`](./backend/README.md). Set `SEED_DEMO_ARTICLES=true` to seed local demo articles for the persistent feed; never enable it in production. Push delivery is skipped when any `FIREBASE_*` value is missing, so the in-app notification inbox works without push credentials. Do not copy production credentials into local development.
+Use the actual variable names defined by the implementation. The backend currently requires `DATABASE_URL` and `ACCESS_TOKEN_SECRET`; `DATABASE_URL` is a PostgreSQL connection string (for example `postgresql://user:password@localhost:5432/econews?schema=public`) and `DIRECT_URL` is the direct, non-pooled connection used by Prisma migrations (Neon requires it; with a local server it can be the same URL). Local admin seed variables (`SEED_ADMIN_*`) are optional and documented in [`backend/README.md`](./backend/README.md). Set `SEED_DEMO_ARTICLES=true` to seed local demo articles for the persistent feed; never enable it in production. Push delivery is skipped when any `FIREBASE_*` value is missing, so the in-app notification inbox works without push credentials. Do not copy production credentials into local development.
 
 Expected mobile configuration may include:
 
@@ -153,7 +152,7 @@ Read [`architecture.md`](./architecture.md) for:
 - A phase-by-phase implementation roadmap for building features incrementally.
 - API and deployment principles.
 
-`backend/prisma/schema.prisma` is the implementation source of truth. It currently contains the Phase 1 identity models, the Phase 2 article read model (sources, articles, categories, tags, assignments, and views), the Phase 3 interaction models (votes, comments, bookmarks, and submissions), the Phase 4 social models (`friend_requests` and `user_friends`), the Phase 5 community models, the Phase 6 messaging models, the Phase 7 challenge/gamification models, the Phase 8 notification inbox and push-token models, and the Phase 10 governance models (`content_reports` and `admin_logs`), applied against local MySQL through versioned migrations. The schema avoids MySQL-only column types and enum behavior that would block the planned PostgreSQL move, but the provider still has to be switched and a fresh production migration created before deployment to Neon PostgreSQL. Do not maintain a second drifting schema.
+`backend/prisma/schema.prisma` is the implementation source of truth. It currently contains the Phase 1 identity models, the Phase 2 article read model (sources, articles, categories, tags, assignments, and views), the Phase 3 interaction models (votes, comments, bookmarks, and submissions), the Phase 4 social models (`friend_requests` and `user_friends`), the Phase 5 community models, the Phase 6 messaging models, the Phase 7 challenge/gamification models, the Phase 8 notification inbox and push-token models, and the Phase 10 governance models (`content_reports` and `admin_logs`), applied through the PostgreSQL migration chain in `prisma/migrations`. The project originally developed on MySQL; that chain is archived under `prisma/migrations-mysql` for history only. Do not maintain a second drifting schema.
 
 ## AI coding-agent instructions
 
@@ -197,7 +196,7 @@ Production deployment requires configured environment variables, secure database
 
 ## Project status
 
-**Current stage:** Phase 11 — release hardening — complete. All planned phases are implemented; the backend and mobile slices run against local MySQL, and the release checklist covers the EAS APK and device smoke test.
+**Current stage:** Phase 11 — release hardening — complete. All planned phases are implemented; the backend and mobile slices run against PostgreSQL (Neon in deployed environments), and the release checklist covers the EAS APK and device smoke test.
 
 Phase 4 adds authenticated public profile lookup, profile updates, and the full friend-request lifecycle: send, accept, decline, cancel, received/sent lists, friend list, removal, and friendship status. Self-requests, duplicate pending requests in either direction, blocked pairs, and duplicate friendships are rejected in the service, and friendships are stored as a sorted user pair. People can be discovered through `GET /users?search=`, which excludes the viewer and blocked pairs and reports each result's relationship state. The backend is covered by `backend/tests/friends.test.ts` (27 passing tests).
 
@@ -225,7 +224,7 @@ Phase 9 adds scheduled news ingestion and SSRF-safe link previews. Provider cont
 
 Phase 10 adds the governance layer. `POST /api/v1/reports` accepts article, article comment, community post, community post comment, message, and user targets; the polymorphic pair is validated against the matching table in the service layer, self-reports and duplicate pending reports are rejected, and a message can only be reported by a conversation participant. The response is a public DTO with no reporter, reviewer, description, or review metadata. The `admin` API exposes a filtered report queue, resolve and dismiss actions, platform-role lookup and replacement, and the audit log; every review and role change writes an `admin_logs` entry in the same transaction. Report review requires `MODERATOR` or stronger, role administration requires `ADMIN` or stronger, only a `SUPER_ADMIN` may grant or revoke the admin tier, and nobody may change their own roles. Reporting and administration writes are rate limited. The backend is covered by `backend/tests/moderation.test.ts` (17 tests) and `backend/tests/article-submission-review.test.ts` (9 tests), in a 225-test suite. Article submissions carry the author's own title, description, preview image (fetched through the SSRF-safe preview endpoint), and optional feed category, and are reviewed from the same admin surface: approving publishes the story as an article with those author-supplied fields and category (creating it or linking an existing canonical URL), records an audit entry, and notifies the submitter; rejecting keeps an optional reason. The mobile feed refetches on focus and approval invalidates the article caches, so an approved story appears without a manual refresh. On mobile, `features/reports` provides a reason sheet with optional details, busy and error states, and a submitted confirmation, wired into article and community post screens, and a role-gated Admin tab (hidden from regular members) opens queue counts, reported-content review, submitted-story approval, member role management, and the audit log. Message, comment, and user reporting remain API-only. Resolving a report records the decision but does not remove the reported content.
 
-Phase 11 hardens the accumulated system for release. Every API response carries an `x-request-id` correlation id (safe client values preserved, others replaced) that is echoed in the header, attached to error envelopes and structured logs. `/health/live` is a dependency-free liveness probe, `/health/ready` reports `503` when the database is unreachable, `/health` remains the always-200 combined status, and `/health/metrics` exposes in-process request/status/method counters, latency, and error-code counts. A broad per-IP limiter now covers every versioned API route in addition to the existing per-feature buckets, and throttled responses expose `RateLimit-*` and `Retry-After` headers; `TRUST_PROXY` must be set for the real client IP behind Render. The MySQL migration chain replays cleanly on a blank database (21 migrations, 47 tables). The backend is covered by `backend/tests/observability.test.ts` (7 tests). REST and Socket.IO contracts, backup/retention guidance, rollback/forward-fix plans, deployment variables, and the mobile release checklist are documented in [`docs/contracts`](./docs/contracts) and [`docs/operations.md`](./docs/operations.md). The EAS Android APK and on-device smoke test are operational release steps documented in the checklist.
+Phase 11 hardens the accumulated system for release. Every API response carries an `x-request-id` correlation id (safe client values preserved, others replaced) that is echoed in the header, attached to error envelopes and structured logs. `/health/live` is a dependency-free liveness probe, `/health/ready` reports `503` when the database is unreachable, `/health` remains the always-200 combined status, and `/health/metrics` exposes in-process request/status/method counters, latency, and error-code counts. A broad per-IP limiter now covers every versioned API route in addition to the existing per-feature buckets, and throttled responses expose `RateLimit-*` and `Retry-After` headers; `TRUST_PROXY` must be set for the real client IP behind Render. The PostgreSQL baseline was applied to Neon and replayed on a blank database (47 tables). The backend is covered by `backend/tests/observability.test.ts` (7 tests). REST and Socket.IO contracts, backup/retention guidance, rollback/forward-fix plans, deployment variables, and the mobile release checklist are documented in [`docs/contracts`](./docs/contracts) and [`docs/operations.md`](./docs/operations.md). The EAS Android APK and on-device smoke test are operational release steps documented in the checklist.
 
 ## License
 

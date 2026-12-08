@@ -1,17 +1,16 @@
 // EcoNews Prisma schema — implementation source of truth.
 //
-// Current provider: MySQL (local development).
-// Hosted target: Neon PostgreSQL. The Phase 1 models deliberately avoid
-// MySQL-only types so the provider can be switched with a dedicated migration
-// before the first production deployment. See backend/README.md.
+// Current provider: PostgreSQL (Neon in hosted environments, local PostgreSQL
+// for development). See backend/README.md.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // ---------------------------------------------------------------------------

@@ -22,9 +22,10 @@ export function getTestDatabaseUrl(): string {
   return url.toString();
 }
 
+/** The maintenance database used only to create the test database. */
 function serverUrlFor(url: URL): string {
   const serverUrl = new URL(url.toString());
-  serverUrl.pathname = '/mysql';
+  serverUrl.pathname = '/postgres';
   return serverUrl.toString();
 }
 
@@ -37,23 +38,28 @@ function assertSafeDatabaseName(name: string): void {
 export async function ensureTestDatabase(): Promise<void> {
   const databaseUrl = getTestDatabaseUrl();
   const parsed = new URL(databaseUrl);
-  const databaseName = parsed.pathname.replace(/^\//, '');
+  const databaseName = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
 
   assertSafeDatabaseName(databaseName);
 
   const admin = new PrismaClient({ datasourceUrl: serverUrlFor(parsed) });
 
   try {
-    await admin.$executeRawUnsafe(
-      `CREATE DATABASE IF NOT EXISTS \`${databaseName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    const rows = await admin.$queryRawUnsafe<Array<{ exists: boolean }>>(
+      'SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1) AS exists',
+      databaseName,
     );
+
+    if (!rows[0]?.exists) {
+      await admin.$executeRawUnsafe(`CREATE DATABASE "${databaseName}"`);
+    }
   } finally {
     await admin.$disconnect();
   }
 
   execSync('npx prisma migrate deploy', {
     cwd: process.cwd(),
-    env: { ...process.env, DATABASE_URL: databaseUrl },
+    env: { ...process.env, DATABASE_URL: databaseUrl, DIRECT_URL: databaseUrl },
     stdio: 'inherit',
   });
 }

@@ -1,6 +1,6 @@
 # EcoNews — Express backend
 
-REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. Local development currently uses MySQL; the hosted architecture baseline is Neon PostgreSQL. The article feed is backed by the Phase 2 persistent read model, Phase 3 adds votes, comments, bookmarks, and user submissions, Phase 4 adds public profiles, profile updates, and mutual friendships, Phase 7 adds daily challenges and gamification, Phase 8 adds the notification inbox and push-token registry, Phase 9 adds scheduled news ingestion and SSRF-safe URL previews, Phase 10 adds content reporting, moderation queues, platform-role administration, and audit logging, and profile analytics summarize the caller's reading and bookmarking interests.
+REST API for EcoNews. Node.js + Express + TypeScript, with Prisma persistence. PostgreSQL is the only database provider: Neon hosts the deployed database and a local PostgreSQL server is used for development. The article feed is backed by the Phase 2 persistent read model, Phase 3 adds votes, comments, bookmarks, and user submissions, Phase 4 adds public profiles, profile updates, and mutual friendships, Phase 7 adds daily challenges and gamification, Phase 8 adds the notification inbox and push-token registry, Phase 9 adds scheduled news ingestion and SSRF-safe URL previews, Phase 10 adds content reporting, moderation queues, platform-role administration, and audit logging, and profile analytics summarize the caller's reading and bookmarking interests.
 
 ## Structure
 
@@ -77,7 +77,8 @@ npm run dev
 | `CORS_ORIGIN`                                  | `*`                     | Comma-separated allowed origins; `*` for development only.                              |
 | `LOG_LEVEL`                                    | `info`                  | `debug`, `info`, `warn`, `error`.                                                       |
 | `TRUST_PROXY`                                  | `0`                     | Trusted reverse-proxy hops; set `1` behind Render so rate limits use the client IP.     |
-| `DATABASE_URL`                                 | required                | Local MySQL connection string, e.g. `mysql://user:password@localhost:3306/econews`.     |
+| `DATABASE_URL`                                 | required                | PostgreSQL connection string (Neon pooled URL in production).                           |
+| `DIRECT_URL`                                   | required for migrations | Direct PostgreSQL connection used by Prisma migrations; defaults to the database host.  |
 | `ACCESS_TOKEN_SECRET`                          | required                | HMAC secret of at least 32 characters. Never commit the real value.                     |
 | `ACCESS_TOKEN_TTL_SECONDS`                     | `900`                   | Access-token lifetime in seconds.                                                       |
 | `REFRESH_TOKEN_TTL_DAYS`                       | `30`                    | Refresh-session lifetime in days.                                                       |
@@ -153,9 +154,21 @@ npm run dev
 
 See [`docs/operations.md`](../docs/operations.md) for backups, retention, migration rollback/forward-fix, deployment variables, and the mobile release checklist, and [`docs/contracts`](../docs/contracts) for the REST and Socket.IO contracts.
 
-## Database provider decision
+## Database provider
 
-Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use portable UUID string IDs, explicit relation names, and Prisma enums so the hosted provider can be switched without redesigning the domain. **Before the first production deployment, switch the datasource to PostgreSQL, create a fresh production migration chain against Neon, and verify it on a blank database.** MySQL development migrations must not be treated as production PostgreSQL migrations. Do not maintain two drifting schemas.
+The project is PostgreSQL-only. `prisma/schema.prisma` declares `provider = "postgresql"` with `url = env("DATABASE_URL")` and `directUrl = env("DIRECT_URL")`. Neon hosts the deployed database; a local PostgreSQL server is used for development and tests.
+
+The project was originally developed on MySQL. That migration chain is archived under `prisma/migrations-mysql` for history only and is never applied. The active chain is `prisma/migrations`, starting with the PostgreSQL baseline `20261208000000_postgres_baseline` generated from the schema. Do not resurrect the MySQL chain or maintain two schemas.
+
+Useful commands:
+
+```bash
+npm run db:deploy   # apply committed migrations (production / shared databases)
+npm run db:migrate  # create a new migration during development
+npm run db:seed     # idempotent reference data and optional admin identity
+```
+
+Never use `prisma migrate reset` or `db push --force-reset` against a shared or production database. On Neon use the pooled URL at runtime and the direct URL for migrations.
 
 ## Authentication behavior
 

@@ -991,7 +991,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 - Expo Router app with feature folders, TanStack Query, small Zustand store, API client, theme tokens, and placeholder screens.
 - Express modular monolith with shared error handling, validation, structured logging, `/api/v1`, and health check.
-- Local MySQL connection via `DATABASE_URL` and Prisma Client generation.
+- Database connection via `DATABASE_URL` and Prisma Client generation (originally MySQL; now PostgreSQL).
 - Git repository with `.env` files ignored.
 
 **Not included:** Prisma models, migrations, auth, real persistence, Socket.IO, jobs, or provider integrations.
@@ -1015,7 +1015,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - Add auth feature screens, form schemas, token storage appropriate for mobile, and protected route groups.
 - Replace the placeholder profile with the authenticated profile shell.
 
-**Schema/provider decision (resolved):** Phase 1 keeps one Prisma schema as the implementation source of truth and applies it to local MySQL. Models use portable UUID string IDs, named relations, indexes, and Prisma enums so the hosted provider can be switched without redesigning the domain. Before the first production deployment, switch the datasource to PostgreSQL, create a fresh migration chain against Neon, and verify it on a blank database. MySQL development migrations are not production PostgreSQL migrations. Do not maintain two drifting schemas.
+**Schema/provider (resolved):** one Prisma schema is the implementation source of truth, now targeting PostgreSQL. Models use portable UUID string IDs, named relations, indexes, and Prisma enums. The project was initially developed on MySQL; that migration chain is archived under `prisma/migrations-mysql` and the active PostgreSQL chain starts from a baseline generated from the schema. Neon hosts the deployed database and a local PostgreSQL server is used for development. Do not maintain two drifting schemas.
 
 **Delivered:**
 
@@ -1427,7 +1427,7 @@ Emitted events: friend requests and acceptances; article comments (author and pa
 - A dependency-free metrics registry records request method/status/latency and error codes; `/health/metrics` exposes a snapshot.
 - Health split into `/health/live` (liveness), `/health/ready` (readiness, 503 when the database is down), and the always-200 `/health` compatibility response.
 - A global per-IP rate limiter covers every versioned API route (health excluded) on top of the per-feature buckets, with `RateLimit-*` and `Retry-After` headers and a configurable `TRUST_PROXY` hop count.
-- The MySQL migration chain was replayed on a blank scratch database (21 migrations, 47 tables) and verified with `prisma migrate status`.
+- The PostgreSQL baseline was applied to Neon and replayed on a blank database (47 tables), verified with `prisma migrate status`.
 - REST and Socket.IO contracts are documented in `docs/contracts`, and backups, retention, rollback/forward-fix, deployment variables, and the mobile release checklist in `docs/operations.md`.
 - `backend/tests/observability.test.ts` covers correlation ids, probe responses, error request ids, and metric counters.
 

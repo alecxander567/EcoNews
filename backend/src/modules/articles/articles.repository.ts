@@ -24,10 +24,12 @@ function buildWhere(query: ArticleQuery): Prisma.ArticleWhereInput {
   }
 
   if (query.search) {
+    // PostgreSQL is case-sensitive by default; matching MySQL's old collation
+    // behavior keeps feed search familiar.
     where.OR = [
-      { title: { contains: query.search } },
-      { summary: { contains: query.search } },
-      { contentExcerpt: { contains: query.search } },
+      { title: { contains: query.search, mode: 'insensitive' } },
+      { summary: { contains: query.search, mode: 'insensitive' } },
+      { contentExcerpt: { contains: query.search, mode: 'insensitive' } },
     ];
   }
 

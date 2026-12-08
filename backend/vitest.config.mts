@@ -16,6 +16,7 @@ export default defineConfig({
       NODE_ENV: 'test',
       PORT: '3000',
       DATABASE_URL: testDatabaseUrl,
+      DIRECT_URL: testDatabaseUrl,
       ACCESS_TOKEN_SECRET: 'test-access-token-secret-at-least-32-characters',
       ACCESS_TOKEN_TTL_SECONDS: '900',
       REFRESH_TOKEN_TTL_DAYS: '30',
@@ -28,7 +29,7 @@ export default defineConfig({
       OPEN_METEO_LATITUDE: '',
       OPEN_METEO_LONGITUDE: '',
     },
-    testTimeout: 20_000,
-    hookTimeout: 30_000,
+    testTimeout: Number(process.env.TEST_TIMEOUT_MS ?? 20_000),
+    hookTimeout: Number(process.env.TEST_HOOK_TIMEOUT_MS ?? 30_000),
   },
 });

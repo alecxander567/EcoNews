@@ -87,21 +87,17 @@ Notes:
 
 ## Migrations
 
-Development uses MySQL; production targets Neon PostgreSQL. The MySQL chain is
-not the production chain. Before the first production deploy, generate a fresh
-PostgreSQL baseline migration from `prisma/schema.prisma` and verify it on a
-blank database.
+PostgreSQL is the only provider: Neon for deployed environments and a local PostgreSQL server for development. The active migration chain is `prisma/migrations`, starting with the baseline `20261208000000_postgres_baseline`. The original MySQL chain is archived under `prisma/migrations-mysql` for history only and must never be applied.
 
 ### Verify on a blank database
 
 ```bash
 # From backend/, against a scratch database (never production):
-DATABASE_URL="postgresql://.../econews_replay" npx prisma migrate deploy
+DIRECT_URL="postgresql://.../econews_replay" DATABASE_URL="postgresql://.../econews_replay" npx prisma migrate deploy
 npx prisma migrate status
 ```
 
-The test suite does the MySQL equivalent automatically: `npm test` creates
-`econews_test` if needed and runs `prisma migrate deploy` before the tests.
+The test suite does this automatically: `npm test` creates `econews_test` on the configured PostgreSQL server if needed and runs `prisma migrate deploy` before the tests. The baseline has been applied to Neon and replayed on a blank database (47 tables).
 
 ### Rollback and forward-fix
 
@@ -125,8 +121,8 @@ impact on large tables, and index build cost before it is deployed.
 Backend (Render):
 
 - `NODE_ENV=production`, `PORT` (provided), `API_PREFIX=/api/v1`
-- `DATABASE_URL` (Neon pooled connection), `DIRECT_URL` if the Prisma version
-  supports a separate migration URL
+- `DATABASE_URL` (Neon pooled connection), `DIRECT_URL` (Neon direct connection
+  used by migrations)
 - `CORS_ORIGIN` (explicit origins, never `*` in production)
 - `TRUST_PROXY=1`, `LOG_LEVEL=info`
 - `ACCESS_TOKEN_SECRET` (32+ random characters), `ACCESS_TOKEN_TTL_SECONDS`,

@@ -281,7 +281,10 @@ export const communitiesRepository = {
   ): Promise<PaginatedCommunities> {
     const where: Prisma.CommunityWhereInput = search
       ? {
-          OR: [{ name: { contains: search } }, { description: { contains: search } }],
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { description: { contains: search, mode: 'insensitive' } },
+          ],
         }
       : {};
 

@@ -983,7 +983,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 | 8     | In-app and push notifications                     | Complete |
 | 9     | News ingestion and URL previews                   | Complete |
 | 10    | Reporting, moderation, and administration         | Complete |
-| 11    | Release hardening                                 | Planned  |
+| 11    | Release hardening                                 | Complete |
 
 ### Phase 0 — Initial scaffold (complete)
 
@@ -1404,7 +1404,7 @@ Emitted events: friend requests and acceptances; article comments (author and pa
 - Invalid targets, duplicate reports, unauthorized role changes, and audit entries are tested.
 - No internal moderation metadata leaks into public DTOs.
 
-### Phase 11 — Release hardening
+### Phase 11 — Release hardening (complete)
 
 **Goal:** Make the accumulated system safe and operable before a public release.
 
@@ -1420,6 +1420,22 @@ Emitted events: friend requests and acceptances; article comments (author and pa
 - Verify offline, empty, error, loading, and retry states for every screen.
 - Produce an EAS Android APK for internal testing.
 - Confirm no secret is shipped in `EXPO_PUBLIC_*` variables.
+
+**Delivered (backend/ops):**
+
+- Request correlation: `x-request-id` is sanitized and echoed, included as `error.requestId`, and attached to logs (`request-context.middleware.ts`).
+- A dependency-free metrics registry records request method/status/latency and error codes; `/health/metrics` exposes a snapshot.
+- Health split into `/health/live` (liveness), `/health/ready` (readiness, 503 when the database is down), and the always-200 `/health` compatibility response.
+- A global per-IP rate limiter covers every versioned API route (health excluded) on top of the per-feature buckets, with `RateLimit-*` and `Retry-After` headers and a configurable `TRUST_PROXY` hop count.
+- The MySQL migration chain was replayed on a blank scratch database (21 migrations, 47 tables) and verified with `prisma migrate status`.
+- REST and Socket.IO contracts are documented in `docs/contracts`, and backups, retention, rollback/forward-fix, deployment variables, and the mobile release checklist in `docs/operations.md`.
+- `backend/tests/observability.test.ts` covers correlation ids, probe responses, error request ids, and metric counters.
+
+**Known Phase 11 limitations:**
+
+- The rate limiter and metrics registry are in-memory and per instance; a shared limiter store and a metrics backend are deployment follow-ups.
+- The production PostgreSQL baseline, the EAS Android APK, and the on-device smoke test require credentials, infrastructure, or a device and were not produced in this repository change.
+- Backup/retention and rollback steps are documented plans; the restore path has not been exercised against Neon.
 
 **Exit criteria:**
 

@@ -183,6 +183,17 @@ export const notificationsRepository = {
       .then((users) => users.map((user) => user.id));
   },
 
+  /** User ids that already own a notification with the given dedupe-key prefix. */
+  findUserIdsWithDedupeKeyPrefix(prefix: string): Promise<string[]> {
+    return prisma.notification
+      .findMany({
+        where: { dedupeKey: { startsWith: prefix } },
+        select: { userId: true },
+        distinct: ['userId'],
+      })
+      .then((rows) => rows.map((row) => row.userId));
+  },
+
   async findInbox(
     userId: string,
     page: number,

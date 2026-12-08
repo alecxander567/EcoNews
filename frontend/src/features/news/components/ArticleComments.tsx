@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 
+import { RetryButton } from "../../../components/ui/RetryButton";
 import {
   radius,
   spacing,
@@ -124,14 +125,10 @@ export function ArticleComments({
       ) : isError ? (
         <View style={styles.state}>
           <Text style={styles.error}>{errorMessage}</Text>
-          <Pressable
-            accessibilityRole="button"
+          <RetryButton
             accessibilityLabel="Try loading comments again"
             onPress={onRetry}
-            style={styles.retry}
-          >
-            <Text style={styles.retryLabel}>Try again</Text>
-          </Pressable>
+          />
         </View>
       ) : comments.length === 0 ? (
         <View style={styles.empty}>
@@ -291,6 +288,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: radius.md,
       borderWidth: 1,
       borderColor: colors.primary,
+      alignItems: "center",
       justifyContent: "center",
     },
     retryLabel: {

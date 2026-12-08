@@ -13,6 +13,7 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
+import { RetryButton } from "../../../components/ui/RetryButton";
 import {
   radius,
   spacing,
@@ -184,14 +185,10 @@ export function CommunityPendingPostsScreen() {
                   Could not load pending posts. Check your connection and try
                   again.
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
+                <RetryButton
                   accessibilityLabel="Try loading pending posts again"
                   onPress={() => void pending.refetch()}
-                  style={styles.retryButton}
-                >
-                  <Text style={styles.retryLabel}>Try again</Text>
-                </Pressable>
+                />
               </View>
             ) : null}
 
@@ -341,6 +338,7 @@ const createStyles = (colors: ThemeColors) =>
       textAlign: "center",
     },
     retryButton: {
+      alignSelf: "center",
       minHeight: 44,
       paddingHorizontal: spacing.lg,
       borderRadius: radius.md,

@@ -4,7 +4,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useCallback } from "react";
 
+import { useAppForeground } from "../../../hooks/useAppForeground";
 import { notificationsService } from "../services/notifications.service";
 import type {
   AppNotification,
@@ -32,12 +34,20 @@ export function useNotificationInbox(limit = 20) {
 
 /** Polls the unread count so the header badge stays reasonably fresh. */
 export function useUnreadNotificationCount(enabled = true) {
+  const queryClient = useQueryClient();
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+  }, [queryClient]);
+
+  // A background app misses poll ticks; refresh the badge the moment it returns.
+  useAppForeground(refresh);
+
   return useQuery({
     queryKey: notificationKeys.unread,
     queryFn: ({ signal }) => notificationsService.unreadCount(signal),
     enabled,
-    staleTime: 30_000,
-    refetchInterval: 60_000,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
   });
 }
 

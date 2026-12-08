@@ -1,18 +1,12 @@
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import {
-  radius,
   spacing,
   useTheme,
   useThemedStyles,
   type ThemeColors,
 } from "../../theme";
+import { RetryButton } from "./RetryButton";
 
 export function LoadingState({ label = "Loading…" }: { label?: string }) {
   const { colors } = useTheme();
@@ -39,12 +33,7 @@ export function ErrorState({
     <View style={styles.centered}>
       <Text style={styles.title}>Something went wrong</Text>
       <Text style={styles.message}>{message}</Text>
-      <Pressable
-        onPress={onRetry}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-      >
-        <Text style={styles.buttonLabel}>Try again</Text>
-      </Pressable>
+      <RetryButton onPress={onRetry} accessibilityLabel="Try loading again" />
     </View>
   );
 }
@@ -92,19 +81,5 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       textAlign: "center",
       lineHeight: 20,
-    },
-    button: {
-      marginTop: spacing.sm,
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.xl,
-      borderRadius: radius.md,
-      backgroundColor: colors.primary,
-    },
-    buttonLabel: {
-      color: colors.onPrimary,
-      fontWeight: "700",
-    },
-    pressed: {
-      opacity: 0.8,
     },
   });

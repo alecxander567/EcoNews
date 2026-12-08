@@ -11,6 +11,7 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
+import { RetryButton } from "../../../components/ui/RetryButton";
 import {
   radius,
   spacing,
@@ -239,14 +240,10 @@ export function CommunityDetailScreen() {
             We could not load this community. Check your connection and try
             again.
           </Text>
-          <Pressable
-            accessibilityRole="button"
+          <RetryButton
             accessibilityLabel="Try loading the community again"
             onPress={() => void community.refetch()}
-            style={styles.retryButton}
-          >
-            <Text style={styles.retryLabel}>Try again</Text>
-          </Pressable>
+          />
         </View>
       </Screen>
     );
@@ -542,14 +539,10 @@ export function CommunityDetailScreen() {
                 <Text style={styles.stateText}>
                   Could not load posts. Check your connection and try again.
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
+                <RetryButton
                   accessibilityLabel="Try loading posts again"
                   onPress={() => void posts.refetch()}
-                  style={styles.retryButton}
-                >
-                  <Text style={styles.retryLabel}>Try again</Text>
-                </Pressable>
+                />
               </View>
             ) : null}
 
@@ -603,6 +596,7 @@ const createStyles = (colors: ThemeColors) =>
       textAlign: "center",
     },
     retryButton: {
+      alignSelf: "center",
       minHeight: 44,
       paddingHorizontal: spacing.lg,
       borderRadius: radius.md,

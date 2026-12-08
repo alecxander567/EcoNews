@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
+import { RetryButton } from "../../../components/ui/RetryButton";
 import {
   radius,
   spacing,
@@ -211,14 +212,10 @@ export function FindFriendsScreen() {
                 <Text style={styles.empty}>
                   Could not load people. Check your connection and try again.
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
+                <RetryButton
                   accessibilityLabel="Try loading people again"
                   onPress={() => void refetch()}
-                  style={styles.retryButton}
-                >
-                  <Text style={styles.retryLabel}>Try again</Text>
-                </Pressable>
+                />
               </View>
             ) : null}
 
@@ -303,6 +300,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "flex-start",
     },
     retryButton: {
+      alignSelf: "center",
       minHeight: 44,
       paddingHorizontal: spacing.lg,
       borderRadius: radius.md,

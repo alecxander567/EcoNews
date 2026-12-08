@@ -16,6 +16,7 @@ import {
   LoadingState,
 } from "../../../components/ui/StateViews";
 import { Screen } from "../../../components/ui/Screen";
+import { RetryButton } from "../../../components/ui/RetryButton";
 import {
   radius,
   spacing,
@@ -142,17 +143,10 @@ export function ChallengesScreen() {
                 <Text style={styles.inlineErrorText}>
                   Your points and badges could not be loaded.
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
+                <RetryButton
                   accessibilityLabel="Try loading your progress again"
                   onPress={() => void profile.refetch()}
-                  style={({ pressed }) => [
-                    styles.inlineRetry,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.inlineRetryLabel}>Try again</Text>
-                </Pressable>
+                />
               </View>
             ) : null}
 

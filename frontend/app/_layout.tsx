@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthLoadingScreen } from "../src/features/auth/screens/AuthLoadingScreen";
+import { ConnectionErrorScreen } from "../src/components/ui/ConnectionErrorScreen";
 import { useAuthBootstrap } from "../src/features/auth/hooks/useAuthBootstrap";
 import {
   useNotificationDeepLinks,
@@ -22,13 +23,17 @@ function RootNavigator() {
   const headerStyle = {
     backgroundColor: scheme === "dark" ? colors.surface : colors.primary,
   };
-  const status = useAuthBootstrap();
+  const { status, retry } = useAuthBootstrap();
 
   usePushRegistration(status === "authenticated");
   useNotificationDeepLinks(status === "authenticated");
 
   if (status === "booting") {
     return <AuthLoadingScreen />;
+  }
+
+  if (status === "unreachable") {
+    return <ConnectionErrorScreen onRetry={retry} />;
   }
 
   return (

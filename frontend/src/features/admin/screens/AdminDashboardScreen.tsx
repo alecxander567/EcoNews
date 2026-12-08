@@ -74,7 +74,9 @@ function AdminDashboardContent() {
           />
         </View>
 
-        {overview.isError ? (
+        {overview.isPending ? (
+          <Text style={styles.loading}>Loading counts…</Text>
+        ) : overview.isError ? (
           <Text style={styles.error}>
             Counts could not be loaded. Pull the queue screens to refresh.
           </Text>
@@ -179,6 +181,11 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 13,
       lineHeight: 19,
       color: colors.danger,
+    },
+    loading: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.textMuted,
     },
     footnote: {
       marginTop: spacing.md,

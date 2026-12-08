@@ -11,6 +11,7 @@ import {
 interface PrimaryButtonProps {
   label: string;
   onPress: () => void;
+  accessibilityLabel?: string;
   loading?: boolean;
   disabled?: boolean;
 }
@@ -18,6 +19,7 @@ interface PrimaryButtonProps {
 export function PrimaryButton({
   label,
   onPress,
+  accessibilityLabel,
   loading = false,
   disabled = false,
 }: PrimaryButtonProps) {
@@ -28,7 +30,7 @@ export function PrimaryButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       onPress={onPress}

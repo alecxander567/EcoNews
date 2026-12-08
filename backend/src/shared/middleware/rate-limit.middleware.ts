@@ -1,4 +1,4 @@
-import type { Request, RequestHandler } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 
 import { env } from '../../config/env';
 import { HttpError } from '../errors/http-error';
@@ -25,17 +25,27 @@ function pruneExpired(now: number): void {
   }
 }
 
+function applyRateLimitHeaders(
+  res: Response,
+  bucket: RateLimitBucket,
+  options: { windowMs: number; max: number },
+): void {
+  res.setHeader('RateLimit-Limit', String(options.max));
+  res.setHeader('RateLimit-Remaining', String(Math.max(0, options.max - bucket.count)));
+  res.setHeader('RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)));
+}
+
 /**
  * Small in-memory fixed-window limiter for sensitive endpoints.
- * This is intentionally instance-local; a shared store is introduced in the
- * release-hardening phase when the API scales beyond one process.
+ * This is intentionally instance-local; a shared store is required when the
+ * API scales beyond one process.
  */
 export function createRateLimiter(options: { windowMs: number; max: number }): RequestHandler {
   if (env.NODE_ENV === 'test') {
     return (_req, _res, next) => next();
   }
 
-  return (req, _res, next) => {
+  return (req, res, next) => {
     const now = Date.now();
     pruneExpired(now);
 
@@ -43,20 +53,34 @@ export function createRateLimiter(options: { windowMs: number; max: number }): R
     const bucket = buckets.get(key);
 
     if (!bucket || bucket.resetAt <= now) {
-      buckets.set(key, { count: 1, resetAt: now + options.windowMs });
+      const fresh = { count: 1, resetAt: now + options.windowMs };
+      buckets.set(key, fresh);
+      applyRateLimitHeaders(res, fresh, options);
       next();
       return;
     }
 
     if (bucket.count >= options.max) {
+      applyRateLimitHeaders(res, bucket, options);
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
       next(new HttpError(429, 'Too many attempts. Please try again later.', 'RATE_LIMITED'));
       return;
     }
 
     bucket.count += 1;
+    applyRateLimitHeaders(res, bucket, options);
     next();
   };
 }
+
+/**
+ * Broad abuse protection applied to every versioned API route except health
+ * probes. Dedicated limiters below stay in place for sensitive writes.
+ */
+export const globalRateLimiter = createRateLimiter({
+  windowMs: env.GLOBAL_RATE_LIMIT_WINDOW_MS,
+  max: env.GLOBAL_RATE_LIMIT_MAX,
+});
 
 export const authRateLimiter = createRateLimiter({
   windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,

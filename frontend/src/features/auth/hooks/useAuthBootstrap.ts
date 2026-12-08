@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 
 import { HttpError } from "../../../lib/api/client";
+import { wakeServer } from "../../../lib/api/serverWake";
 import { useAuthStore, type AuthStatus } from "../../../stores/auth.store";
 import { configureAuthBridge } from "../services/auth-bridge";
 import { authService } from "../services/auth.service";
@@ -8,8 +9,24 @@ import { sessionStorage } from "../services/session.storage";
 
 let bootstrapPromise: Promise<void> | null = null;
 
+/** True when the request did not produce a usable HTTP answer from the API. */
+function isApiUnreachable(error: unknown): boolean {
+  return (
+    error instanceof HttpError && (error.status === 0 || error.status >= 500)
+  );
+}
+
 async function bootstrapSession(): Promise<void> {
   configureAuthBridge();
+
+  // A suspended API host answers nothing until it is woken. Do it behind the
+  // branded loading screen so the first real request is not lost to a cold
+  // start. When it never answers, keep the stored session and show a retryable
+  // connection screen instead of silently signing the user out.
+  if (!(await wakeServer())) {
+    useAuthStore.getState().setUnreachable();
+    return;
+  }
 
   try {
     const refreshToken = await sessionStorage.getRefreshToken();
@@ -23,6 +40,11 @@ async function bootstrapSession(): Promise<void> {
     await sessionStorage.setRefreshToken(result.tokens.refreshToken);
     useAuthStore.getState().setAuthenticated(result.tokens.accessToken);
   } catch (error) {
+    if (isApiUnreachable(error)) {
+      useAuthStore.getState().setUnreachable();
+      return;
+    }
+
     const sessionIsInvalid =
       error instanceof HttpError &&
       (error.status === 401 || error.status === 403);
@@ -37,18 +59,36 @@ async function bootstrapSession(): Promise<void> {
   }
 }
 
+function startBootstrap(): Promise<void> {
+  if (!bootstrapPromise) {
+    bootstrapPromise = bootstrapSession().finally(() => {
+      bootstrapPromise = null;
+    });
+  }
+
+  return bootstrapPromise;
+}
+
 /**
  * Restores a session once per app launch by rotating the stored refresh token.
- * The route guard stays on the boot screen until the outcome is known.
+ * The route guard stays on the boot screen until the outcome is known, and an
+ * unreachable API can be retried without discarding the stored session.
  */
-export function useAuthBootstrap(): AuthStatus {
+export function useAuthBootstrap(): { status: AuthStatus; retry: () => void } {
   const status = useAuthStore((state) => state.status);
 
   useEffect(() => {
-    if (!bootstrapPromise) {
-      bootstrapPromise = bootstrapSession();
-    }
+    void startBootstrap();
   }, []);
 
-  return status;
+  const retry = useCallback(() => {
+    if (bootstrapPromise) {
+      return;
+    }
+
+    useAuthStore.getState().beginBootstrap();
+    void startBootstrap();
+  }, []);
+
+  return { status, retry };
 }

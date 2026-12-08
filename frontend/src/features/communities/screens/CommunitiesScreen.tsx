@@ -13,6 +13,7 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
+import { RetryButton } from "../../../components/ui/RetryButton";
 import {
   radius,
   spacing,
@@ -384,14 +385,10 @@ export function CommunitiesScreen() {
                   Could not load communities. Check your connection and try
                   again.
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
+                <RetryButton
                   accessibilityLabel="Try loading communities again"
                   onPress={() => void refetch()}
-                  style={styles.retryButton}
-                >
-                  <Text style={styles.retryLabel}>Try again</Text>
-                </Pressable>
+                />
               </View>
             ) : null}
 
@@ -651,6 +648,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
     },
     retryButton: {
+      alignSelf: "center",
       minHeight: 44,
       paddingHorizontal: spacing.lg,
       borderRadius: radius.md,

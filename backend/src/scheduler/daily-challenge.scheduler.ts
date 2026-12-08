@@ -29,11 +29,22 @@ export async function runDailyChallengeGeneration(now: Date = new Date()): Promi
   const date = utcDateString(now);
 
   if ((await challengesRepository.countDailyChallenges(prisma, date)) > 0) {
+    // Challenges can exist while the fan-out was interrupted (crash, provider
+    // failure, or a deploy between the write and the notification). Retrying here
+    // heals the missing inbox rows instead of leaving the day unnotified.
+    await challengesService.ensureDailyChallengesAvailable(date);
     return false;
   }
 
   const created = await challengesService.generateDailySelection(date);
-  return created.length > 0;
+
+  if (created.length === 0) {
+    // Another instance may have won the race; make sure its users are notified.
+    await challengesService.ensureDailyChallengesAvailable(date);
+    return false;
+  }
+
+  return true;
 }
 
 /**

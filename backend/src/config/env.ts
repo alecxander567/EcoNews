@@ -19,11 +19,17 @@ const envSchema = z.object({
   API_PREFIX: z.string().startsWith('/').default('/api/v1'),
   CORS_ORIGIN: z.string().min(1).default('*'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  // Number of trusted reverse-proxy hops in front of the API. Required for the
+  // real client IP (and therefore rate limiting) behind Render or similar.
+  TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
   DATABASE_URL: z.string().min(1),
   // DIRECT_URL: z.string().url().optional(),
   ACCESS_TOKEN_SECRET: z.string().min(32),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
+  // Broad per-IP protection for every versioned API route (health probes excluded).
+  GLOBAL_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+  GLOBAL_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
   ARTICLE_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),

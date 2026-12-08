@@ -14,16 +14,26 @@ import { notificationsRouter } from './modules/notifications/notifications.route
 import { adminRouter, reportsRouter } from './modules/moderation/moderation.routes';
 import { errorMiddleware } from './shared/middleware/error.middleware';
 import { notFoundMiddleware } from './shared/middleware/not-found.middleware';
+import { globalRateLimiter } from './shared/middleware/rate-limit.middleware';
+import { requestContext } from './shared/middleware/request-context.middleware';
 
 export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
+  // Only trust forwarded client addresses when explicitly deployed behind a
+  // known number of proxies; otherwise a client could spoof its IP.
+  app.set('trust proxy', env.TRUST_PROXY);
+  app.use(requestContext);
   app.use(cors({ origin: corsOrigins, credentials: env.CORS_ORIGIN !== '*' }));
   app.use(express.json({ limit: '1mb' }));
 
+  // Health probes stay outside the global limiter so orchestrators can poll
+  // them regardless of client traffic.
   app.use('/health', healthRouter);
   app.use(`${env.API_PREFIX}/health`, healthRouter);
+
+  app.use(env.API_PREFIX, globalRateLimiter);
   app.use(`${env.API_PREFIX}/articles`, articlesRouter);
   app.use(`${env.API_PREFIX}/auth`, authRouter);
   app.use(`${env.API_PREFIX}/users`, usersRouter);

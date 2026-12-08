@@ -33,21 +33,46 @@ function conflict(message: string, code: string): HttpError {
 }
 
 /**
- * One "challenges are ready" notification per user per day. Generation can run
- * from a request or a future scheduler, so the dedupe key keeps it idempotent.
+ * One "challenges are ready" notification per active user per day. Generation
+ * can run from a request, the scheduler, or a retry, so the dedupe key keeps it
+ * idempotent and only users still missing the row are written.
+ *
+ * Returns how many users were missing it when the fan-out started.
  */
-async function notifyDailyChallengesAvailable(date: string): Promise<void> {
-  const userIds = await notificationsRepository.findActiveUserIds();
+async function ensureDailyChallengesNotified(date: string): Promise<number> {
+  const dedupePrefix = `challenge_available:${date}:`;
+  const [activeUserIds, notifiedUserIds] = await Promise.all([
+    notificationsRepository.findActiveUserIds(),
+    notificationsRepository.findUserIdsWithDedupeKeyPrefix(dedupePrefix),
+  ]);
+
+  if (activeUserIds.length === 0) {
+    return 0;
+  }
+
+  const notified = new Set(notifiedUserIds);
+  const missing = activeUserIds.filter((userId) => !notified.has(userId));
+
+  if (missing.length === 0) {
+    return 0;
+  }
 
   await notificationsService.notifyMany(
-    userIds.map((userId) => ({
+    missing.map((userId) => ({
       userId,
       type: 'CHALLENGE_AVAILABLE' as const,
       referenceType: 'DAILY_CHALLENGE',
       referenceId: null,
-      dedupeKey: `challenge_available:${date}:${userId}`,
+      dedupeKey: `${dedupePrefix}${userId}`,
     })),
   );
+
+  logger.info('Daily challenge notifications backfilled', {
+    date,
+    recipients: missing.length,
+  });
+
+  return missing.length;
 }
 
 function todayDateString(): string {
@@ -158,10 +183,25 @@ export const challengesService = {
     }
 
     if (created.length > 0) {
-      await notifyDailyChallengesAvailable(targetDate);
+      await ensureDailyChallengesNotified(targetDate);
     }
 
     return created;
+  },
+
+  /**
+   * Retries the daily "challenges are ready" fan-out after a partial failure.
+   * The dedupe key makes this safe to call on every scheduler tick: only active
+   * users still missing the notification are written.
+   */
+  async ensureDailyChallengesAvailable(date?: string): Promise<number> {
+    const targetDate = date ?? todayDateString();
+
+    if ((await challengesRepository.countDailyChallenges(prisma, targetDate)) === 0) {
+      return 0;
+    }
+
+    return ensureDailyChallengesNotified(targetDate);
   },
   async completeChallenge(
     dailyChallengeId: string,

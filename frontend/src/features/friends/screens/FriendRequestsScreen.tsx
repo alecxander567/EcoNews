@@ -9,6 +9,7 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
+import { RetryButton } from "../../../components/ui/RetryButton";
 import {
   radius,
   spacing,
@@ -69,14 +70,10 @@ function InlineRetry({
   return (
     <View style={styles.inlineState}>
       <Text style={styles.empty}>{message}</Text>
-      <Pressable
-        accessibilityRole="button"
+      <RetryButton
         accessibilityLabel="Try loading friend requests again"
         onPress={onRetry}
-        style={styles.retryButton}
-      >
-        <Text style={styles.retryLabel}>Try again</Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -374,6 +371,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "flex-start",
     },
     retryButton: {
+      alignSelf: "center",
       minHeight: 44,
       paddingHorizontal: spacing.lg,
       borderRadius: radius.md,

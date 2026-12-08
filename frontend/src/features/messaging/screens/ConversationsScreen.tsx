@@ -17,6 +17,7 @@ import {
   LoadingState,
 } from "../../../components/ui/StateViews";
 import { Screen } from "../../../components/ui/Screen";
+import { RetryButton } from "../../../components/ui/RetryButton";
 import {
   radius,
   spacing,
@@ -150,17 +151,10 @@ export function ConversationsScreen() {
                     <Text style={styles.inlineText}>
                       Could not load your friends.
                     </Text>
-                    <Pressable
-                      accessibilityRole="button"
+                    <RetryButton
                       accessibilityLabel="Try loading your friends again"
                       onPress={() => void friends.refetch()}
-                      style={({ pressed }) => [
-                        styles.inlineRetry,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.inlineRetryLabel}>Try again</Text>
-                    </Pressable>
+                    />
                   </View>
                 ) : null}
 

@@ -17,7 +17,7 @@ export function AuthLoadingScreen() {
       <View style={styles.content}>
         <AppLogo size={88} />
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.label}>Preparing your session…</Text>
+        <Text style={styles.label}>Getting things ready…</Text>
       </View>
     </Screen>
   );

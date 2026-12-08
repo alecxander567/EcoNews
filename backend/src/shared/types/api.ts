@@ -9,6 +9,8 @@ export interface ApiFailure {
     code: string;
     message: string;
     details?: unknown;
+    /** Correlation id, also returned in the x-request-id response header. */
+    requestId?: string;
   };
 }
 

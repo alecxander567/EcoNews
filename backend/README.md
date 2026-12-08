@@ -9,16 +9,17 @@ src/
   app.ts                     # Express app factory
   server.ts                  # Process entrypoint and graceful shutdown
   config/                    # Validated environment variables
-      infrastructure/
+  infrastructure/
     database/                # Prisma client and connectivity check
     logging/                 # Structured logger
+    metrics/                 # In-process request/error counters exposed by the health module
     news/                    # News provider adapters, feed/HTML parsing, URL safety
     push/                    # Replaceable push provider + FCM HTTP v1 adapter
   scheduler/                 # Opt-in in-process news ingestion scheduler
   sockets/                   # Authenticated Socket.IO gateway and event contracts
   shared/
     errors/                  # Shared HTTP error type
-    middleware/              # Validation, rate limiting, 404, error handling
+    middleware/              # Request context, validation, rate limiting, 404, error handling
     types/                   # Shared API response contracts
     utils/                   # Async handler and response helpers
   modules/
@@ -26,7 +27,7 @@ src/
     auth/                    # signup, login, refresh rotation, logout
     challenges/              # daily selection, completion, points, streaks, badges
     friends/                 # friend requests, friendships, block-aware lookups
-    health/                  # Health check, including database status
+    health/                  # Liveness, readiness, metrics, and combined status
     messages/                # conversations, message history, read receipts
     moderation/              # content reports, admin queue, roles, audit log
     notifications/           # inbox, read state, push-token registry, emission
@@ -44,10 +45,12 @@ tests/
   communities.test.ts        # Phase 5 community, post, and moderation tests
   messaging.test.ts          # Phase 6 REST and Socket.IO messaging tests
   challenges.test.ts         # Phase 7 challenge, points, streak, and retry tests
+  challenges-scheduler.test.ts # Scheduler ticks, daily fan-out, and notification backfill
   notifications.test.ts      # Phase 8 inbox, token ownership, dedupe, and push tests
   news-ingestion.test.ts     # Phase 9 ingestion, health, and SSRF preview tests
   moderation.test.ts         # Phase 10 reports, queue, roles, and audit tests
   article-submission-review.test.ts # Phase 10 submission approval and overview tests
+  observability.test.ts      # Phase 11 request correlation, probes, and metrics tests
 ```
 
 Module boundaries are routes -> controllers -> services -> repositories. Validation and module DTOs stay close to their module. Identity, articles, interactions, profiles/friendships, communities, messaging, challenges/gamification, notifications, and governance are persisted; later domains remain deferred to later phases.
@@ -73,10 +76,13 @@ npm run dev
 | `API_PREFIX`                                   | `/api/v1`               | Versioned API base path.                                                                |
 | `CORS_ORIGIN`                                  | `*`                     | Comma-separated allowed origins; `*` for development only.                              |
 | `LOG_LEVEL`                                    | `info`                  | `debug`, `info`, `warn`, `error`.                                                       |
+| `TRUST_PROXY`                                  | `0`                     | Trusted reverse-proxy hops; set `1` behind Render so rate limits use the client IP.     |
 | `DATABASE_URL`                                 | required                | Local MySQL connection string, e.g. `mysql://user:password@localhost:3306/econews`.     |
 | `ACCESS_TOKEN_SECRET`                          | required                | HMAC secret of at least 32 characters. Never commit the real value.                     |
 | `ACCESS_TOKEN_TTL_SECONDS`                     | `900`                   | Access-token lifetime in seconds.                                                       |
 | `REFRESH_TOKEN_TTL_DAYS`                       | `30`                    | Refresh-session lifetime in days.                                                       |
+| `GLOBAL_RATE_LIMIT_WINDOW_MS`                  | `60000`                 | Broad fixed window for every versioned API route (health excluded).                     |
+| `GLOBAL_RATE_LIMIT_MAX`                        | `300`                   | Maximum requests per window and client IP before `429`.                                 |
 | `AUTH_RATE_LIMIT_WINDOW_MS`                    | `900000`                | Fixed-window size for authentication endpoints.                                         |
 | `AUTH_RATE_LIMIT_MAX`                          | `30`                    | Maximum authentication attempts per window and client.                                  |
 | `ARTICLE_WRITE_RATE_LIMIT_WINDOW_MS`           | `600000`                | Fixed-window size for votes, bookmarks, and comment writes.                             |
@@ -91,6 +97,9 @@ npm run dev
 | `MESSAGE_WRITE_RATE_LIMIT_MAX`                 | `120`                   | Maximum messaging writes per window and client.                                         |
 | `CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS`         | `60000`                 | Fixed-window size for challenge generation, completion, and revocation writes.          |
 | `CHALLENGE_WRITE_RATE_LIMIT_MAX`               | `60`                    | Maximum challenge writes per window and client.                                         |
+| `CHALLENGE_SCHEDULER_ENABLED`                  | `true`                  | Generate the daily selection after the configured UTC hour.                             |
+| `CHALLENGE_GENERATION_HOUR_UTC`                | `6`                     | UTC hour after which the scheduler generates (0-23).                                    |
+| `CHALLENGE_SCHEDULER_INTERVAL_MINUTES`         | `15`                    | Scheduler tick interval; also the retry cadence for the notification fan-out.           |
 | `OPEN_METEO_API_KEY`                           | unset                   | Optional Open-Meteo key sent as `apikey`; the public endpoint works without it.         |
 | `OPEN_METEO_LATITUDE` / `OPEN_METEO_LONGITUDE` | unset                   | Shared location for daily challenge weather. Challenges are not generated when unset.   |
 | `OPEN_METEO_TIMEZONE`                          | `auto`                  | Timezone passed to the Open-Meteo forecast request.                                     |
@@ -134,6 +143,16 @@ npm run dev
 
 `.env` is gitignored; never commit real credentials. The seed is idempotent: rerunning it keeps the existing identity and ensures the configured roles exist. It does not overwrite the existing password or profile.
 
+## Observability and release hardening
+
+- Every request gets an `x-request-id` correlation id (safe client values are preserved, others replaced). It is echoed in the header, included as `error.requestId` in failure envelopes, and attached to structured logs.
+- `/health/live` is a dependency-free liveness probe, `/health/ready` returns `503` when the database is unreachable, and `/health/metrics` exposes in-process request/status/method counters, latency, and error-code counts. `/health` remains the always-200 combined status.
+- All versioned API routes share a broad per-IP rate limit (`GLOBAL_RATE_LIMIT_*`); dedicated buckets still cover sensitive writes. Responses carry `RateLimit-*` headers and `Retry-After` on `429`.
+- `TRUST_PROXY` must match the deployment topology so the limiter sees the real client IP.
+- The limiter and metrics are instance-local; a shared limiter store and a metrics backend are deployment follow-ups.
+
+See [`docs/operations.md`](../docs/operations.md) for backups, retention, migration rollback/forward-fix, deployment variables, and the mobile release checklist, and [`docs/contracts`](../docs/contracts) for the REST and Socket.IO contracts.
+
 ## Database provider decision
 
 Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use portable UUID string IDs, explicit relation names, and Prisma enums so the hosted provider can be switched without redesigning the domain. **Before the first production deployment, switch the datasource to PostgreSQL, create a fresh production migration chain against Neon, and verify it on a blank database.** MySQL development migrations must not be treated as production PostgreSQL migrations. Do not maintain two drifting schemas.
@@ -153,7 +172,10 @@ Phase 1 keeps one Prisma schema and applies it to local MySQL. The models use po
 
 | Method | Path                                                                 | Description                                                                  |
 | ------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| GET    | `/health`                                                            | Health check with database status.                                           |
+| GET    | `/health`                                                            | Combined health status with database state (always 200).                     |
+| GET    | `/health/live`                                                       | Liveness probe; no dependencies.                                             |
+| GET    | `/health/ready`                                                      | Readiness probe; 503 when the database is unreachable.                       |
+| GET    | `/health/metrics`                                                    | In-process request, latency, and error-code counters.                        |
 | GET    | `/api/v1/health`                                                     | Versioned health check with database status.                                 |
 | POST   | `/api/v1/auth/signup`                                                | Create an identity and issue a session.                                      |
 | POST   | `/api/v1/auth/login`                                                 | Authenticate and issue a session.                                            |
@@ -365,8 +387,9 @@ Phase 7 is complete. It adds `challenge_categories`, `challenge_templates`, `dai
 - Revocation marks the completion `REVOKED`, deletes its reward transaction, recomputes the point total from the remaining transactions, and recomputes the streak. Totals cannot go negative.
 - `GET /challenges/me/gamification` returns points, current and longest streak, earned badges, and recent completions; `GET /challenges/me/completions` paginates the full history.
 - Proof links accept absolute HTTP/HTTPS URLs only. Challenge writes share the `CHALLENGE_WRITE_RATE_LIMIT_*` in-process limiter.
+- The in-process challenge scheduler (`CHALLENGE_SCHEDULER_ENABLED`, `CHALLENGE_GENERATION_HOUR_UTC`, `CHALLENGE_SCHEDULER_INTERVAL_MINUTES`) generates the shared selection after the configured UTC hour and fans out one `CHALLENGE_AVAILABLE` notification per active user. The fan-out is retried on later ticks with the same per-user dedupe key, so a crash or provider failure between the challenge write and the notification does not lose the badge. A lazy `GET /challenges` still generates the day immediately (and notifies) when nobody has opened the app yet.
 
-The daily selection is generated lazily rather than by a scheduler, generation is not yet restricted to an admin role, and no badge award rule engine exists; those are documented Phase 7 limitations. Badge rows already present in `user_badges` are returned. Challenge behavior is covered by `backend/tests/challenges.test.ts` and the pure weather-builder tests in `backend/tests/challenges-weather.test.ts`.
+Generation is not yet restricted to an admin role and no badge award rule engine exists; those are documented Phase 7 limitations. Badge rows already present in `user_badges` are returned. Challenge behavior is covered by `backend/tests/challenges.test.ts`, the scheduler/notification retry tests in `backend/tests/challenges-scheduler.test.ts`, and the pure weather-builder tests in `backend/tests/challenges-weather.test.ts`.
 
 ## Notifications
 
@@ -415,4 +438,4 @@ Coverage includes duplicate email/username, invalid email and password, refresh 
 
 ## Status
 
-Phases 1-10 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, profiles/mutual friendships, communities/community posts, messaging/realtime delivery, daily challenges/gamification, the notification inbox with push delivery, news ingestion with SSRF-safe previews, and reporting/moderation/administration. The six identity tables, seven news read-model tables, four interaction tables, two social tables, eight community tables, five messaging tables, ten challenge/gamification tables, two notification tables, and two governance tables (`content_reports`, `admin_logs`) are migrated. Auth/users, profile analytics, article, interaction, friend, community, messaging, challenge, notification, ingestion, moderation, and admin endpoints are tested, category and challenge-template seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile, friend, community, messaging, challenge, notification, reporting, and admin-console flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance, community creation, challenge completion, report review, role changes, and submission approval are transactional, and friendship, community, messaging, challenge, notification, reporting, and administration writes are rate-limited. The mobile screens have not been run on a device. Push delivery uses FCM when credentials are configured and degrades to inbox-only when they are absent; provider delivery has not been exercised against live Firebase/APNs credentials. PostgreSQL migration, shared rate limiting, email verification, password reset, badge award rules, scheduled challenge generation, a durable push queue, and email providers are deferred to later phases.
+Phases 1-11 are implemented on the backend: identity/authentication, the persistent article read model, article interactions/submissions, profiles/mutual friendships, communities/community posts, messaging/realtime delivery, daily challenges/gamification, the notification inbox with push delivery, news ingestion with SSRF-safe previews, and reporting/moderation/administration. The six identity tables, seven news read-model tables, four interaction tables, two social tables, eight community tables, five messaging tables, ten challenge/gamification tables, two notification tables, and two governance tables (`content_reports`, `admin_logs`) are migrated. Auth/users, profile analytics, article, interaction, friend, community, messaging, challenge, notification, ingestion, moderation, and admin endpoints are tested, category and challenge-template seeding is idempotent, and optional local demo articles are available behind `SEED_DEMO_ARTICLES=true`. The mobile profile, friend, community, messaging, challenge, notification, reporting, and admin-console flows are implemented and typecheck; see [`frontend/README.md`](../frontend/README.md). Friend-request acceptance, community creation, challenge completion, report review, role changes, and submission approval are transactional, and friendship, community, messaging, challenge, notification, reporting, and administration writes are rate-limited. The mobile screens have not been run on a device. Push delivery uses FCM when credentials are configured and degrades to inbox-only when they are absent; provider delivery has not been exercised against live Firebase/APNs credentials. Phase 11 adds request correlation, liveness/readiness/metrics probes, a global API rate limiter, and the operations and contract documentation. A PostgreSQL production baseline, a shared rate-limit store, email verification, password reset, badge award rules, a durable push queue, and email providers are deployment follow-ups.

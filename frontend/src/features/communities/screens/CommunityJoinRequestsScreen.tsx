@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
+import { RetryButton } from "../../../components/ui/RetryButton";
 import {
   radius,
   spacing,
@@ -137,16 +138,13 @@ export function CommunityJoinRequestsScreen() {
             ) : null}
 
             {requests.isError && !requests.data ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Try loading join requests again"
-                onPress={() => void requests.refetch()}
-                style={styles.retryButton}
-              >
-                <Text style={styles.retryLabel}>
-                  Could not load join requests. Try again.
-                </Text>
-              </Pressable>
+              <>
+                <Text style={styles.empty}>Could not load join requests.</Text>
+                <RetryButton
+                  accessibilityLabel="Try loading join requests again"
+                  onPress={() => void requests.refetch()}
+                />
+              </>
             ) : null}
 
             {review.approve.isError || review.reject.isError ? (
@@ -223,6 +221,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
     },
     retryButton: {
+      alignSelf: "center",
       minHeight: 44,
       paddingHorizontal: spacing.lg,
       borderRadius: radius.md,

@@ -14,6 +14,7 @@ import {
   useThemedStyles,
   type ThemeColors,
 } from "../../../theme";
+import { RetryButton } from "../../../components/ui/RetryButton";
 import type { UserProfileAnalytics } from "../types/analytics";
 
 interface ProfileAnalyticsCardProps {
@@ -52,17 +53,10 @@ export function ProfileAnalyticsCard({
         <Text style={styles.mutedText}>
           We could not load your reading insights right now.
         </Text>
-        <Pressable
-          accessibilityRole="button"
+        <RetryButton
           accessibilityLabel="Retry loading reading insights"
           onPress={onRetry}
-          style={({ pressed }) => [
-            styles.retryButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.retryLabel}>Try again</Text>
-        </Pressable>
+        />
       </View>
     );
   }
@@ -166,7 +160,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
     },
     retryButton: {
-      alignSelf: "flex-start",
+      alignSelf: "center",
       minHeight: 36,
       paddingHorizontal: spacing.md,
       borderRadius: radius.sm,

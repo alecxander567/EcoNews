@@ -11,6 +11,7 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
+import { RetryButton } from "../../../components/ui/RetryButton";
 import {
   radius,
   spacing,
@@ -124,16 +125,13 @@ export function CommunityInviteFriendsScreen() {
             ) : null}
 
             {friends.isError && !friends.data ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Try loading your friends again"
-                onPress={() => void friends.refetch()}
-                style={styles.retryButton}
-              >
-                <Text style={styles.retryLabel}>
-                  Could not load your friends. Try again.
-                </Text>
-              </Pressable>
+              <>
+                <Text style={styles.empty}>Could not load your friends.</Text>
+                <RetryButton
+                  accessibilityLabel="Try loading your friends again"
+                  onPress={() => void friends.refetch()}
+                />
+              </>
             ) : null}
 
             {invite.isError ? (
@@ -215,7 +213,14 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
     },
     retryButton: {
-      paddingVertical: spacing.sm,
+      alignSelf: "center",
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
     },
     retryLabel: {
       fontSize: 13,

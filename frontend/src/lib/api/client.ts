@@ -1,4 +1,5 @@
 import { env } from "../../config/env";
+import { requestServerWake } from "./serverWake";
 import type { ApiFailure } from "./types";
 
 export class HttpError extends Error {
@@ -67,6 +68,9 @@ async function send(
     if ((error as { name?: string } | null)?.name === "AbortError") {
       throw error;
     }
+    // The host may be suspended; wake it behind the loading overlay while the
+    // caller shows its normal error/retry state.
+    void requestServerWake();
     throw new HttpError(
       "Unable to reach EcoNews. Check your connection and try again.",
       0,
@@ -114,6 +118,12 @@ export async function request<T>(
     options,
     canUseToken ? accessTokenProvider() : null,
   );
+
+  // A gateway error from a sleeping host is not an application failure; start
+  // waking it so the next attempt succeeds.
+  if (response.status === 502) {
+    void requestServerWake();
+  }
 
   if (
     response.status === 401 &&

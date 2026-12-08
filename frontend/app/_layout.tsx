@@ -9,7 +9,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthLoadingScreen } from "../src/features/auth/screens/AuthLoadingScreen";
 import { ConnectionErrorScreen } from "../src/components/ui/ConnectionErrorScreen";
+import { ServerWakeOverlay } from "../src/components/ui/ServerWakeOverlay";
 import { useAuthBootstrap } from "../src/features/auth/hooks/useAuthBootstrap";
+import { useServerForegroundWake } from "../src/hooks/useServerForegroundWake";
 import {
   useNotificationDeepLinks,
   usePushRegistration,
@@ -25,6 +27,7 @@ function RootNavigator() {
   };
   const { status, retry } = useAuthBootstrap();
 
+  useServerForegroundWake(status !== "booting");
   usePushRegistration(status === "authenticated");
   useNotificationDeepLinks(status === "authenticated");
 
@@ -274,6 +277,7 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <StatusBar style={scheme === "dark" ? "light" : "dark"} />
           <RootNavigator />
+          <ServerWakeOverlay />
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

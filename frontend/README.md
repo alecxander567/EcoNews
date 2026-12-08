@@ -8,6 +8,9 @@ Initial setup for the React Native app. Frontend only: data comes from the `back
 app/                         # Expo Router routes (thin composition only)
   sign-in.tsx                # Unauthenticated sign-in route
   sign-up.tsx                # Unauthenticated sign-up route
+  forgot-password.tsx        # Unauthenticated password-reset request route
+  reset-password.tsx         # Reset-code verification modal
+  new-password.tsx           # New-password modal after code verification
   (tabs)/                    # Protected feed, bookmarks, and profile tabs
   article/[id].tsx           # Protected article detail route
   search.tsx                 # Protected search route, opened from the feed header
@@ -71,6 +74,8 @@ src/
 
 UI files render props and hook results; they never call `fetch`, storage APIs, or implement business rules. The root layout uses `Stack.Protected` to keep authenticated tabs and unauthenticated auth routes separate.
 
+Password reset is a two-step modal flow: `forgot-password` requests a 6-digit emailed code and shows a neutral "check your email" confirmation without revealing whether the address is registered; `reset-password` collects the email and code and exchanges them for a short-lived reset ticket; `new-password` collects the new password twice and, on success, clears the stored refresh token, every cached query, and the in-memory session before offering a sign-in link. The code and password screens are presented as modals and are available whether or not a session exists. The request confirmation deep-links into the code modal with the email prefilled, and the code screen also accepts a manually typed email when opened cold.
+
 The access token is kept in memory only. The refresh token is stored with Expo SecureStore and rotated on app launch and after an unauthorized response. The API client owns header injection and one refresh-and-retry attempt; it does not import auth feature code. On launch, a themed loading screen shows the app mark and "Getting things ready…" while `wakeServer` probes the unauthenticated health endpoint until the API answers (bounded to 60 seconds). This wakes a suspended hosting instance before the session refresh runs, without telling the user the server was asleep. If the API still does not answer, a themed connection-error screen explains the likely causes (no internet, service unavailable) and offers a retry that keeps the stored refresh token instead of signing the user out.
 
 ## Setup
@@ -106,7 +111,7 @@ Never put secrets in `EXPO_PUBLIC_*` variables. `.env` is gitignored; only `.env
 
 ## Status
 
-Phases 1-11 are implemented on the client (Phase 9 was backend-only): authentication with secure refresh-token storage and protected routes; persisted feed, search, categories, and article detail; authenticated voting, comments, and server-backed bookmarks with optimistic bookmark updates; an article submission form with recent-submission statuses; the social layer; communities; realtime messaging; daily challenges; the notification center with push registration; content reporting on articles and community posts; a role-gated admin console; and profile reading analytics.
+Phases 1-11 are implemented on the client (Phase 9 was backend-only): authentication with secure refresh-token storage and protected routes; persisted feed, search, categories, and article detail; authenticated voting, comments, and server-backed bookmarks with optimistic bookmark updates; an article submission form with recent-submission statuses; the social layer; communities; realtime messaging; daily challenges; the notification center with push registration; content reporting on articles and community posts; a role-gated admin console; profile reading analytics; and password reset through an emailed Brevo link.
 
 Profile analytics add `features/profile/types/analytics.ts`, `services/profile.service.ts`, and `hooks/useProfileAnalytics.ts` for `GET /users/me/analytics`, plus a presentational `ProfileAnalyticsCard` under a "Reading & interests" section of the profile screen. The card shows unique articles read, bookmarks, articles read in the last 30 days, the top interest category, and a per-category bar breakdown with reads, bookmarks, and share percentages, with loading, error/retry, and empty states. The card refetches whenever the profile screen regains focus, and toggling a bookmark invalidates `["profile", "analytics"]`. The profile's separate bookmark and email-verification tiles were removed as redundant, leaving the analytics card as the single activity summary. These screens typecheck but have not been run on a device.
 

@@ -33,7 +33,7 @@ Bring environmental information and environmental action together in one communi
 | Real-time               | Socket.IO                                            |
 | Media                   | Cloudinary or compatible object storage              |
 | Push notifications      | Firebase Cloud Messaging                             |
-| Email                   | Resend or replaceable email provider                 |
+| Email                   | Brevo (replaceable email provider boundary)          |
 | Backend hosting         | Render                                               |
 | Android builds          | Expo EAS Build                                       |
 
@@ -103,10 +103,14 @@ CLOUDINARY_API_SECRET=
 FIREBASE_PROJECT_ID=
 FIREBASE_CLIENT_EMAIL=
 FIREBASE_PRIVATE_KEY=
-RESEND_API_KEY=
+BREVO_API_KEY=
+BREVO_SENDER_EMAIL=
+BREVO_SENDER_NAME=EcoNews
+PASSWORD_RESET_CODE_TTL_MINUTES=10
+PASSWORD_RESET_TOKEN_TTL_MINUTES=10
 ```
 
-Use the actual variable names defined by the implementation. The backend currently requires `DATABASE_URL` and `ACCESS_TOKEN_SECRET`; `DATABASE_URL` is a PostgreSQL connection string (for example `postgresql://user:password@localhost:5432/econews?schema=public`) and `DIRECT_URL` is the direct, non-pooled connection used by Prisma migrations (Neon requires it; with a local server it can be the same URL). Local admin seed variables (`SEED_ADMIN_*`) are optional and documented in [`backend/README.md`](./backend/README.md). Set `SEED_DEMO_ARTICLES=true` to seed local demo articles for the persistent feed; never enable it in production. Push delivery is skipped when any `FIREBASE_*` value is missing, so the in-app notification inbox works without push credentials. Do not copy production credentials into local development.
+Use the actual variable names defined by the implementation. The backend currently requires `DATABASE_URL` and `ACCESS_TOKEN_SECRET`; `DATABASE_URL` is a PostgreSQL connection string (for example `postgresql://user:password@localhost:5432/econews?schema=public`) and `DIRECT_URL` is the direct, non-pooled connection used by Prisma migrations (Neon requires it; with a local server it can be the same URL). Local admin seed variables (`SEED_ADMIN_*`) are optional and documented in [`backend/README.md`](./backend/README.md). Set `SEED_DEMO_ARTICLES=true` to seed local demo articles for the persistent feed; never enable it in production. Push delivery is skipped when any `FIREBASE_*` value is missing, so the in-app notification inbox works without push credentials. Password reset emails a 6-digit code through Brevo when `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` are set; without them the forgot-password endpoint still answers generically and the delivery is logged as skipped. Do not copy production credentials into local development.
 
 Expected mobile configuration may include:
 

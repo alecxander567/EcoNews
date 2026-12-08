@@ -1,20 +1,47 @@
 import { Prisma } from '@prisma/client';
 
+import { env } from '../../config/env';
+import { getEmailProvider } from '../../infrastructure/email';
+import { logger } from '../../infrastructure/logging/logger';
 import { HttpError } from '../../shared/errors/http-error';
 import { usersRepository } from '../users/users.repository';
 import { toUserResponse } from '../users/users.mapper';
 import type { UserIdentityRecord } from '../users/users.types';
 import { authRepository } from './auth.repository';
 import {
+  createPasswordResetCode,
+  createPasswordResetTicket,
   createRefreshToken,
   hashPassword,
+  hashPasswordResetTicket,
   hashRefreshToken,
   issueAccessToken,
+  passwordResetCodeMatches,
   verifyDummyPassword,
   verifyPassword,
 } from './auth.security';
+import { buildPasswordResetEmail } from './auth.emails';
 import type { AuthResult, AuthTokens, SessionMetadata } from './auth.types';
-import type { LogoutInput, RefreshTokenInput, SignInInput, SignUpInput } from './auth.validation';
+import type {
+  ForgotPasswordInput,
+  LogoutInput,
+  RefreshTokenInput,
+  ResetPasswordInput,
+  SignInInput,
+  SignUpInput,
+  VerifyResetCodeInput,
+} from './auth.validation';
+import type { VerifiedPasswordResetCode } from './auth.types';
+
+const PASSWORD_RESET_MAX_ATTEMPTS = 5;
+
+function invalidResetCode(): HttpError {
+  return new HttpError(
+    400,
+    'That reset code is invalid or has expired. Request a new one.',
+    'INVALID_RESET_CODE',
+  );
+}
 
 function buildTokens(
   userId: string,
@@ -157,5 +184,97 @@ export const authService = {
 
   async logout(input: LogoutInput): Promise<void> {
     await authRepository.revokeSessionByTokenHash(hashRefreshToken(input.refreshToken));
+  },
+
+  /**
+   * Always resolves the same way so callers cannot discover whether an email is
+   * registered. Delivery problems are logged and never surface to the caller.
+   */
+  async requestPasswordReset(input: ForgotPasswordInput): Promise<void> {
+    const user = await usersRepository.findIdentityByEmail(input.email.toLowerCase());
+
+    if (!user || user.accountStatus !== 'ACTIVE') {
+      return;
+    }
+
+    const issuedCode = createPasswordResetCode();
+    await authRepository.replacePasswordResetCode(user.id, issuedCode);
+
+    try {
+      const delivery = await getEmailProvider().send(
+        buildPasswordResetEmail({
+          to: user.email,
+          code: issuedCode.code,
+          expiresInMinutes: env.PASSWORD_RESET_CODE_TTL_MINUTES,
+        }),
+      );
+
+      if (delivery.status === 'FAILED') {
+        logger.warn('Password reset email delivery failed', {
+          userId: user.id,
+          provider: getEmailProvider().name,
+          errorCode: delivery.errorCode,
+        });
+      } else if (delivery.status === 'SKIPPED') {
+        logger.warn('Password reset email skipped: email provider is not configured', {
+          userId: user.id,
+        });
+      }
+    } catch (error) {
+      logger.error('Password reset email threw unexpectedly', {
+        userId: user.id,
+        error: error instanceof Error ? error.message : 'unknown',
+      });
+    }
+  },
+
+  /**
+   * Verifies the emailed 6-digit code and issues a short-lived ticket for the
+   * password change. Unknown accounts and wrong codes share one response.
+   */
+  async verifyResetCode(input: VerifyResetCodeInput): Promise<VerifiedPasswordResetCode> {
+    const user = await usersRepository.findIdentityByEmail(input.email.toLowerCase());
+
+    if (!user || user.accountStatus !== 'ACTIVE') {
+      throw invalidResetCode();
+    }
+
+    const record = await authRepository.findLatestActivePasswordResetCode(user.id);
+
+    if (!record || record.attempts >= PASSWORD_RESET_MAX_ATTEMPTS) {
+      throw invalidResetCode();
+    }
+
+    if (!passwordResetCodeMatches(input.code, record.codeHash)) {
+      await authRepository.incrementPasswordResetCodeAttempts(record.id);
+      throw invalidResetCode();
+    }
+
+    const ticket = createPasswordResetTicket();
+
+    if (!(await authRepository.issuePasswordResetTicket(record.id, ticket))) {
+      throw invalidResetCode();
+    }
+
+    return {
+      resetToken: ticket.token,
+      expiresInSeconds: env.PASSWORD_RESET_TOKEN_TTL_MINUTES * 60,
+    };
+  },
+
+  async resetPassword(input: ResetPasswordInput): Promise<void> {
+    const passwordHash = await hashPassword(input.password);
+    const updated = await authRepository.resetPasswordWithTicket(
+      hashPasswordResetTicket(input.token),
+      passwordHash,
+    );
+
+    if (!updated) {
+      throw new HttpError(
+        400,
+        'This password reset session is invalid or has expired. Request a new code.',
+        'INVALID_RESET_TOKEN',
+      );
+    }
   },
 };

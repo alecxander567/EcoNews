@@ -2,12 +2,23 @@ import { Router } from 'express';
 
 import { authRateLimiter } from '../../shared/middleware/rate-limit.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
-import { login, logout, refresh, signUp } from './auth.controller';
 import {
+  forgotPassword,
+  login,
+  logout,
+  refresh,
+  resetPassword,
+  signUp,
+  verifyResetCode,
+} from './auth.controller';
+import {
+  forgotPasswordSchema,
   logoutSchema,
   refreshTokenRequestSchema,
+  resetPasswordSchema,
   signInSchema,
   signUpSchema,
+  verifyResetCodeSchema,
 } from './auth.validation';
 
 export const authRouter = Router();
@@ -21,3 +32,21 @@ authRouter.post(
   refresh,
 );
 authRouter.post('/logout', authRateLimiter, validate(logoutSchema, 'body', 'body'), logout);
+authRouter.post(
+  '/forgot-password',
+  authRateLimiter,
+  validate(forgotPasswordSchema, 'body', 'body'),
+  forgotPassword,
+);
+authRouter.post(
+  '/verify-reset-code',
+  authRateLimiter,
+  validate(verifyResetCodeSchema, 'body', 'body'),
+  verifyResetCode,
+);
+authRouter.post(
+  '/reset-password',
+  authRateLimiter,
+  validate(resetPasswordSchema, 'body', 'body'),
+  resetPassword,
+);

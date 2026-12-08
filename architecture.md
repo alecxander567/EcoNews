@@ -111,7 +111,7 @@ flowchart TB
 - Render backend service.
 - Cloudinary or compatible object storage.
 - Firebase Cloud Messaging.
-- Resend or another replaceable email provider.
+- Brevo (transactional email), behind a replaceable email provider boundary.
 - EAS Build for Android APK generation.
 
 Do not commit secrets. Use environment variables and separate development, staging, and production configuration.
@@ -1000,7 +1000,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 
 **Goal:** Establish the first real persisted domain and a trustworthy authentication context that later phases can use.
 
-**Schema/models:** `users`, `user_profiles`, `user_settings`, `user_sessions`, `user_roles`, `user_blocks`.
+**Schema/models:** `users`, `user_profiles`, `user_settings`, `user_sessions`, `password_reset_codes`, `user_roles`, `user_blocks`.
 
 **Backend:**
 
@@ -1022,8 +1022,9 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 - First migration for `users`, `user_profiles`, `user_settings`, `user_sessions`, `user_roles`, and `user_blocks`.
 - `auth` and `users` modules with signup, login, logout, refresh-token rotation, and current-user lookup.
 - bcrypt password hashing, hashed opaque refresh tokens, atomic session rotation, and account-status enforcement in middleware and refresh.
+- Password reset through `password_reset_codes`: a 6-digit code with a 10-minute lifetime, HMAC-SHA256 under the server secret, and a five-attempt limit; verification exchanges the code for a short-lived opaque ticket, and redeeming the ticket changes the password and revokes all sessions in one transaction. The request endpoint returns a generic `202` for every address and invalidates earlier codes. Email goes through a replaceable provider boundary with a Brevo adapter; an unconfigured or failing provider is logged and never changes the response.
 - Idempotent local admin/test seed behind optional `SEED_ADMIN_*` variables.
-- Mobile auth screens with React Hook Form + Zod validation, SecureStore refresh-token persistence, in-memory access tokens, API refresh-and-retry, protected route groups, and the authenticated profile shell.
+- Mobile auth screens with React Hook Form + Zod validation, SecureStore refresh-token persistence, in-memory access tokens, API refresh-and-retry, protected route groups, and the authenticated profile shell, plus a two-step password-reset flow: forgot-password requests a code, a modal verifies the code, and a second modal sets the new password. Both modals are available without a session, and a successful reset clears the stored session before returning to sign-in.
 - Integration tests against a separate `econews_test` database.
 
 **Exit criteria:**

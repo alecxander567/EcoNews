@@ -48,6 +48,10 @@ function RootNavigator() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
+      {/* The reset flow can be opened whether or not a session exists. */}
+      <Stack.Screen name="reset-password" options={{ presentation: "modal" }} />
+      <Stack.Screen name="new-password" options={{ presentation: "modal" }} />
+
       <Stack.Protected guard={status === "authenticated"}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
@@ -262,6 +266,7 @@ function RootNavigator() {
       <Stack.Protected guard={status === "unauthenticated"}>
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-up" />
+        <Stack.Screen name="forgot-password" />
       </Stack.Protected>
     </Stack>
   );

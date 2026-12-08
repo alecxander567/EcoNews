@@ -13,6 +13,23 @@ export interface IssuedRefreshToken {
   expiresAt: Date;
 }
 
+export interface IssuedPasswordResetCode {
+  code: string;
+  hash: string;
+  expiresAt: Date;
+}
+
+export interface IssuedPasswordResetTicket {
+  token: string;
+  hash: string;
+  expiresAt: Date;
+}
+
+export interface VerifiedPasswordResetCode {
+  resetToken: string;
+  expiresInSeconds: number;
+}
+
 export interface IssuedAccessToken {
   token: string;
   expiresIn: number;

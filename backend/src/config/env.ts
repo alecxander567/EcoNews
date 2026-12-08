@@ -32,6 +32,17 @@ const envSchema = z.object({
   GLOBAL_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+  // Password reset uses a 6-digit emailed code and, after verification, a
+  // short-lived single-use ticket. Neither value is stored in plain text.
+  PASSWORD_RESET_CODE_TTL_MINUTES: z.coerce.number().int().positive().max(60).default(10),
+  PASSWORD_RESET_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().max(60).default(10),
+
+  // Brevo transactional email. Password reset requests return the same generic
+  // response when this is unconfigured; the request is only logged.
+  BREVO_API_KEY: z.string().trim().optional(),
+  BREVO_SENDER_EMAIL: z.string().trim().optional(),
+  BREVO_SENDER_NAME: z.string().trim().min(1).default('EcoNews'),
+  BREVO_TIMEOUT_MS: z.coerce.number().int().positive().max(30_000).default(10_000),
   ARTICLE_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
   ARTICLE_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(3_600_000),

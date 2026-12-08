@@ -45,7 +45,33 @@ export const logoutSchema = z
   })
   .strict();
 
+export const forgotPasswordSchema = z
+  .object({
+    email: emailSchema,
+  })
+  .strict();
+
+export const verifyResetCodeSchema = z
+  .object({
+    email: emailSchema,
+    code: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'Enter the 6-digit code from your email.'),
+  })
+  .strict();
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().trim().min(20, 'Reset token is invalid.').max(200),
+    password: passwordSchema,
+  })
+  .strict();
+
 export type SignUpInput = z.infer<typeof signUpSchema>;
 export type SignInInput = z.infer<typeof signInSchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenRequestSchema>;
 export type LogoutInput = z.infer<typeof logoutSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type VerifyResetCodeInput = z.infer<typeof verifyResetCodeSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

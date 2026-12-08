@@ -1,6 +1,6 @@
 import { Link } from "expo-router";
 import { Controller } from "react-hook-form";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { PrimaryButton } from "../../../components/ui/PrimaryButton";
 import { spacing, useThemedStyles, type ThemeColors } from "../../../theme";
@@ -65,6 +65,12 @@ export function SignInScreen() {
         )}
       />
 
+      <View style={styles.forgotRow}>
+        <Link href="/forgot-password" style={styles.link}>
+          Forgot password?
+        </Link>
+      </View>
+
       {errorMessage ? (
         <Text style={styles.formError}>{errorMessage}</Text>
       ) : null}
@@ -88,6 +94,10 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
       fontWeight: "700",
       color: colors.primary,
+    },
+    forgotRow: {
+      alignItems: "flex-end",
+      marginTop: -spacing.xs,
     },
     formError: {
       fontSize: 13,

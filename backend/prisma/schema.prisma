@@ -48,6 +48,7 @@ model User {
   profile                  UserProfile?
   settings                 UserSettings?
   sessions                 UserSession[]
+  passwordResetCodes       PasswordResetCode[]
   roles                    UserRole[]
   blockedUsers             UserBlock[]              @relation("UserBlocksInitiated")
   blockedByUsers           UserBlock[]              @relation("UserBlocksReceived")
@@ -134,6 +135,26 @@ model UserSession {
   @@index([userId])
   @@index([expiresAt])
   @@map("user_sessions")
+}
+
+model PasswordResetCode {
+  id              String    @id @default(uuid()) @db.VarChar(36)
+  userId          String    @map("user_id") @db.VarChar(36)
+  // HMAC of the emailed 6-digit code; the code itself is never stored.
+  codeHash        String    @unique @map("code_hash") @db.VarChar(64)
+  attempts        Int       @default(0)
+  expiresAt       DateTime  @map("expires_at")
+  // Set once the code is verified; the ticket authorizes the password change.
+  verifiedAt      DateTime? @map("verified_at")
+  ticketHash      String?   @unique @map("ticket_hash") @db.VarChar(64)
+  ticketExpiresAt DateTime? @map("ticket_expires_at")
+  usedAt          DateTime? @map("used_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_codes")
 }
 
 model UserRole {

@@ -48,6 +48,11 @@ export interface SignInRequest {
   deviceId?: string;
 }
 
+export interface VerifyResetCodeResult {
+  resetToken: string;
+  expiresInSeconds: number;
+}
+
 export interface SignUpRequest extends SignInRequest {
   username: string;
   displayName: string;

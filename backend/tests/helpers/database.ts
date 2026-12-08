@@ -49,6 +49,7 @@ export async function resetDatabase(): Promise<void> {
   await prisma.friendRequest.deleteMany();
   await prisma.userBlock.deleteMany();
   await prisma.userRole.deleteMany();
+  await prisma.passwordResetCode.deleteMany();
   await prisma.userSession.deleteMany();
   await prisma.userSettings.deleteMany();
   await prisma.userProfile.deleteMany();

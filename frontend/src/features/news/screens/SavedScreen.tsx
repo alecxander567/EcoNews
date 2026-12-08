@@ -21,7 +21,7 @@ export function SavedScreen() {
   const savedArticles = data?.items ?? [];
 
   return (
-    <Screen>
+    <Screen edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <Text style={styles.headline}>Bookmarks</Text>
         <Text style={styles.subtitle}>
@@ -94,6 +94,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     list: {
       paddingHorizontal: spacing.lg,
-      paddingBottom: spacing.xxl,
+      paddingBottom: spacing.lg,
     },
   });

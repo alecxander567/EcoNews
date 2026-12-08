@@ -44,7 +44,7 @@ export function HomeScreen() {
 
   if (isPending) {
     return (
-      <Screen>
+      <Screen edges={["top", "left", "right"]}>
         <LoadingState label="Loading the latest stories…" />
       </Screen>
     );
@@ -52,7 +52,7 @@ export function HomeScreen() {
 
   if (isError) {
     return (
-      <Screen>
+      <Screen edges={["top", "left", "right"]}>
         <ErrorState
           message={articleErrorMessage(error)}
           onRetry={() => void refetch()}
@@ -74,7 +74,7 @@ export function HomeScreen() {
   ];
 
   return (
-    <Screen>
+    <Screen edges={["top", "left", "right"]}>
       <FlatList
         data={articles}
         keyExtractor={(article) => article.id}
@@ -237,7 +237,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     list: {
       padding: spacing.lg,
-      paddingBottom: spacing.xxl,
+      paddingBottom: spacing.lg,
     },
     header: {
       gap: spacing.xs,

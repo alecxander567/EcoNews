@@ -11,7 +11,7 @@ import {
 } from "react-native";
 
 import { PrimaryButton } from "../../../components/ui/PrimaryButton";
-import { Screen } from "../../../components/ui/Screen";
+import { KeyboardScreen } from "../../../components/ui/KeyboardScreen";
 import {
   radius,
   spacing,
@@ -32,17 +32,17 @@ export function EditProfileScreen() {
 
   if (isLoading && !user) {
     return (
-      <Screen>
+      <KeyboardScreen>
         <View style={styles.loading}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.loadingText}>Loading your profile…</Text>
         </View>
-      </Screen>
+      </KeyboardScreen>
     );
   }
 
   return (
-    <Screen>
+    <KeyboardScreen>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.headline}>Edit profile</Text>
         <Text style={styles.subtitle}>
@@ -193,7 +193,7 @@ export function EditProfileScreen() {
           <Text style={styles.backLabel}>Cancel</Text>
         </Pressable>
       </ScrollView>
-    </Screen>
+    </KeyboardScreen>
   );
 }
 

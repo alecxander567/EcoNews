@@ -30,12 +30,15 @@ export function AuthScreenLayout({
   return (
     <Screen>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.flex}
       >
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
+          showsVerticalScrollIndicator={false}
         >
           <AppLogo size={76} />
 
@@ -63,6 +66,7 @@ const createStyles = (colors: ThemeColors) =>
       flexGrow: 1,
       justifyContent: "center",
       padding: spacing.xl,
+      paddingBottom: spacing.xxl,
       gap: spacing.xl,
     },
     header: {

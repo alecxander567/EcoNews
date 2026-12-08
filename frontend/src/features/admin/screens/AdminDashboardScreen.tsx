@@ -33,7 +33,7 @@ function AdminDashboardContent() {
   const counts = overview.data;
 
   return (
-    <Screen>
+    <Screen edges={["top", "left", "right"]}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <Text style={styles.headline}>Admin console</Text>
@@ -135,7 +135,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     content: {
       padding: spacing.lg,
-      paddingBottom: spacing.xxl,
+      paddingBottom: spacing.lg,
       gap: spacing.sm,
     },
     header: {

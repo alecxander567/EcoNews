@@ -155,7 +155,7 @@ export function ChatScreen() {
     <Screen>
       <KeyboardAvoidingView
         style={styles.root}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <View style={styles.header}>
           <Text style={styles.title} numberOfLines={1}>

@@ -13,7 +13,7 @@ import {
 } from "react-native";
 
 import { PrimaryButton } from "../../../components/ui/PrimaryButton";
-import { Screen } from "../../../components/ui/Screen";
+import { KeyboardScreen } from "../../../components/ui/KeyboardScreen";
 import {
   radius,
   spacing,
@@ -62,7 +62,7 @@ export function SubmitArticleScreen() {
   } = useMySubmissions(1, 5);
 
   return (
-    <Screen>
+    <KeyboardScreen>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.headline}>Submit a story</Text>
         <Text style={styles.subtitle}>
@@ -365,7 +365,7 @@ export function SubmitArticleScreen() {
           </View>
         )}
       </ScrollView>
-    </Screen>
+    </KeyboardScreen>
   );
 }
 

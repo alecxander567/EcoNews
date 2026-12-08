@@ -13,7 +13,11 @@ import {
 } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
-import { RetryButton } from "../../../components/ui/RetryButton";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "../../../components/ui/StateViews";
 import {
   radius,
   spacing,
@@ -231,8 +235,27 @@ export function CommunitiesScreen() {
 
   const communities = data?.items ?? [];
 
+  if (isPending && !data) {
+    return (
+      <Screen edges={["top", "left", "right"]}>
+        <LoadingState label="Loading communities…" />
+      </Screen>
+    );
+  }
+
+  if (isError && !data) {
+    return (
+      <Screen edges={["top", "left", "right"]}>
+        <ErrorState
+          message="Could not load communities. Check your connection and try again."
+          onRetry={() => void refetch()}
+        />
+      </Screen>
+    );
+  }
+
   return (
-    <Screen>
+    <Screen edges={["top", "left", "right"]}>
       <FlatList
         data={communities}
         keyExtractor={(item) => item.id}
@@ -379,29 +402,18 @@ export function CommunitiesScreen() {
               </View>
             ) : null}
 
-            {isError && !data ? (
-              <View style={styles.inlineState}>
-                <Text style={styles.empty}>
-                  Could not load communities. Check your connection and try
-                  again.
-                </Text>
-                <RetryButton
-                  accessibilityLabel="Try loading communities again"
-                  onPress={() => void refetch()}
-                />
-              </View>
-            ) : null}
-
-            {isPending && !data ? (
-              <ActivityIndicator color={colors.primary} />
-            ) : null}
-
             {data && communities.length === 0 ? (
-              <Text style={styles.empty}>
-                {search
-                  ? `No communities match “${search}”.`
-                  : "No communities yet. Start the first one."}
-              </Text>
+              <EmptyState
+                icon="🌱"
+                title={
+                  search ? "No matching communities" : "No communities yet"
+                }
+                message={
+                  search
+                    ? `Nothing matches “${search}”. Try a different search.`
+                    : "Start the first one and invite your friends."
+                }
+              />
             ) : null}
           </View>
         }
@@ -415,7 +427,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     content: {
       padding: spacing.lg,
-      paddingBottom: spacing.xxl,
+      paddingBottom: spacing.lg,
       gap: spacing.sm,
     },
     header: {
@@ -638,29 +650,11 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "center",
       backgroundColor: colors.primary,
     },
-    inlineState: {
-      gap: spacing.sm,
-      alignItems: "flex-start",
-    },
     empty: {
       fontSize: 13,
       lineHeight: 19,
       color: colors.textMuted,
-    },
-    retryButton: {
-      alignSelf: "center",
-      minHeight: 44,
-      paddingHorizontal: spacing.lg,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.primary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    retryLabel: {
-      fontSize: 13,
-      fontWeight: "700",
-      color: colors.primary,
+      textAlign: "center",
     },
     disabled: {
       opacity: 0.6,

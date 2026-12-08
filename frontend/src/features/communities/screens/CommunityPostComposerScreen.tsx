@@ -14,7 +14,7 @@ import {
 } from "react-native";
 
 import { PrimaryButton } from "../../../components/ui/PrimaryButton";
-import { Screen } from "../../../components/ui/Screen";
+import { KeyboardScreen } from "../../../components/ui/KeyboardScreen";
 import {
   radius,
   spacing,
@@ -54,7 +54,7 @@ export function CommunityPostComposerScreen() {
     const isPending = submitted.status === "PENDING";
 
     return (
-      <Screen>
+      <KeyboardScreen>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.success}>
             <Ionicons
@@ -76,12 +76,12 @@ export function CommunityPostComposerScreen() {
             />
           </View>
         </ScrollView>
-      </Screen>
+      </KeyboardScreen>
     );
   }
 
   return (
-    <Screen>
+    <KeyboardScreen>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -270,7 +270,7 @@ export function CommunityPostComposerScreen() {
           <Text style={styles.backLabel}>Back to community</Text>
         </Pressable>
       </ScrollView>
-    </Screen>
+    </KeyboardScreen>
   );
 }
 

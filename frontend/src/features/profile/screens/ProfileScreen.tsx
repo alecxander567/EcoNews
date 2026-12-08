@@ -79,7 +79,7 @@ export function ProfileScreen() {
 
   if (isLoading && !user) {
     return (
-      <Screen>
+      <Screen edges={["top", "left", "right"]}>
         <View style={styles.state}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.stateText}>Loading your profile…</Text>
@@ -90,7 +90,7 @@ export function ProfileScreen() {
 
   if (isError && !user) {
     return (
-      <Screen>
+      <Screen edges={["top", "left", "right"]}>
         <View style={styles.state}>
           <Ionicons
             name="cloud-offline-outline"
@@ -114,7 +114,7 @@ export function ProfileScreen() {
   }
 
   return (
-    <Screen>
+    <Screen edges={["top", "left", "right"]}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.headline}>Profile</Text>
 
@@ -427,7 +427,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     content: {
       padding: spacing.lg,
-      paddingBottom: spacing.xxl,
+      paddingBottom: spacing.lg,
       gap: spacing.md,
     },
     state: {

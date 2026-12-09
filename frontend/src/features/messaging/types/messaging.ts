@@ -64,6 +64,10 @@ export interface ConversationReadState {
   readMessageIds: string[];
 }
 
+export interface UnreadMessageCount {
+  count: number;
+}
+
 export interface SendMessageInput {
   content: string;
   clientMessageId: string;

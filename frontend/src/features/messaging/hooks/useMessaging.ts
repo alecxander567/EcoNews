@@ -4,13 +4,16 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useCallback } from "react";
 
+import { useAppForeground } from "../../../hooks/useAppForeground";
 import { messagingService } from "../services/messaging.service";
 import type { Conversation } from "../types/messaging";
 
 export const messagingKeys = {
   all: ["conversations"] as const,
   list: ["conversations", "list"] as const,
+  unread: ["conversations", "unread-count"] as const,
   detail: (conversationId: string) =>
     ["conversations", conversationId] as const,
   messages: (conversationId: string) =>
@@ -22,6 +25,24 @@ export function useConversations() {
   return useQuery({
     queryKey: messagingKeys.list,
     queryFn: () => messagingService.listConversations({ page: 1, limit: 25 }),
+    refetchInterval: 30_000,
+  });
+}
+
+/** Polls the total unread message count so the header badge stays fresh. */
+export function useUnreadMessageCount(enabled = true) {
+  const queryClient = useQueryClient();
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: messagingKeys.all });
+  }, [queryClient]);
+
+  useAppForeground(refresh);
+
+  return useQuery({
+    queryKey: messagingKeys.unread,
+    queryFn: ({ signal }) => messagingService.unreadCount(signal),
+    enabled,
+    staleTime: 15_000,
     refetchInterval: 30_000,
   });
 }

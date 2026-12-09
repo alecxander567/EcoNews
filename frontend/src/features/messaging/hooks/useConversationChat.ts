@@ -63,6 +63,7 @@ export function useConversationChat(conversationId: string) {
       queryKey: messagingKeys.detail(conversationId),
     });
     void queryClient.invalidateQueries({ queryKey: messagingKeys.list });
+    void queryClient.invalidateQueries({ queryKey: messagingKeys.unread });
   }, [conversationId, queryClient]);
 
   useEffect(() => {
@@ -114,6 +115,7 @@ export function useConversationChat(conversationId: string) {
         queryKey: messagingKeys.detail(conversationId),
       });
       void queryClient.invalidateQueries({ queryKey: messagingKeys.list });
+      void queryClient.invalidateQueries({ queryKey: messagingKeys.unread });
     };
 
     socket.on("connect", onConnect);
@@ -234,6 +236,9 @@ export function useConversationChat(conversationId: string) {
               void queryClient.invalidateQueries({
                 queryKey: messagingKeys.list,
               });
+              void queryClient.invalidateQueries({
+                queryKey: messagingKeys.unread,
+              });
               return;
             }
           } catch {
@@ -246,6 +251,7 @@ export function useConversationChat(conversationId: string) {
           queryKey: messagingKeys.detail(conversationId),
         });
         void queryClient.invalidateQueries({ queryKey: messagingKeys.list });
+        void queryClient.invalidateQueries({ queryKey: messagingKeys.unread });
       } catch {
         // A read receipt failing must never block reading the conversation.
       }

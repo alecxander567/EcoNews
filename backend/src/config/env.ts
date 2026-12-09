@@ -68,7 +68,7 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((value) => value === 'true'),
-  CHALLENGE_GENERATION_HOUR_UTC: z.coerce.number().int().min(0).max(23).default(6),
+  CHALLENGE_GENERATION_HOUR_UTC: z.coerce.number().int().min(0).max(23).default(0),
   CHALLENGE_SCHEDULER_INTERVAL_MINUTES: z.coerce.number().int().positive().max(1440).default(15),
 
   // Notification read state and push-token registration writes.

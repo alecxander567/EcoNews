@@ -81,6 +81,10 @@ export interface ConversationReadStateDto {
   readMessageIds: string[];
 }
 
+export interface UnreadMessageCountDto {
+  count: number;
+}
+
 export interface PaginatedConversations {
   items: ConversationDto[];
   page: number;

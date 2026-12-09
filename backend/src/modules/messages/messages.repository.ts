@@ -136,6 +136,22 @@ function viewerLastReadAt(record: ConversationRecord, viewerId: string): Date {
   return member?.lastReadAt ?? new Date(0);
 }
 
+/**
+ * Conversations a user can open: direct/group chats they are a member of, plus
+ * community chats they can see through an active community membership.
+ */
+function visibleConversationWhere(userId: string): Prisma.ConversationWhereInput {
+  return {
+    OR: [
+      { members: { some: { userId } } },
+      {
+        conversationType: 'COMMUNITY',
+        community: { members: { some: { userId, status: 'ACTIVE' } } },
+      },
+    ],
+  };
+}
+
 function pageMeta(total: number, page: number, limit: number) {
   return {
     page,
@@ -257,15 +273,7 @@ export const messagesRepository = {
   ): Promise<PaginatedConversations> {
     // A community conversation is visible to whoever is an active community
     // member at read time, even when their conversation_members row is stale.
-    const where: Prisma.ConversationWhereInput = {
-      OR: [
-        { members: { some: { userId } } },
-        {
-          conversationType: 'COMMUNITY',
-          community: { members: { some: { userId, status: 'ACTIVE' } } },
-        },
-      ],
-    };
+    const where = visibleConversationWhere(userId);
 
     const [records, total] = await prisma.$transaction([
       prisma.conversation.findMany({
@@ -300,6 +308,32 @@ export const messagesRepository = {
         OR: [{ senderId: { not: userId } }, { senderId: null }],
       },
     });
+  },
+
+  /** Total unread messages across every conversation the viewer can open. */
+  async countUnreadTotal(userId: string): Promise<number> {
+    const conversations = await prisma.conversation.findMany({
+      where: visibleConversationWhere(userId),
+      select: {
+        id: true,
+        members: {
+          where: { userId },
+          select: { lastReadAt: true },
+        },
+      },
+    });
+
+    const counts = await Promise.all(
+      conversations.map((conversation) =>
+        messagesRepository.countUnread(
+          conversation.id,
+          userId,
+          conversation.members[0]?.lastReadAt ?? new Date(0),
+        ),
+      ),
+    );
+
+    return counts.reduce((total, count) => total + count, 0);
   },
 
   findParticipantIds(conversationId: string): Promise<string[]> {

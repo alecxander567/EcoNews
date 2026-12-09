@@ -107,7 +107,7 @@ npm run dev
 | `CHALLENGE_WRITE_RATE_LIMIT_WINDOW_MS`         | `60000`                 | Fixed-window size for challenge generation, completion, and revocation writes.          |
 | `CHALLENGE_WRITE_RATE_LIMIT_MAX`               | `60`                    | Maximum challenge writes per window and client.                                         |
 | `CHALLENGE_SCHEDULER_ENABLED`                  | `true`                  | Generate the daily selection after the configured UTC hour.                             |
-| `CHALLENGE_GENERATION_HOUR_UTC`                | `6`                     | UTC hour after which the scheduler generates (0-23).                                    |
+| `CHALLENGE_GENERATION_HOUR_UTC`                | `0`                     | UTC hour after which the scheduler generates (0-23).                                    |
 | `CHALLENGE_SCHEDULER_INTERVAL_MINUTES`         | `15`                    | Scheduler tick interval; also the retry cadence for the notification fan-out.           |
 | `OPEN_METEO_API_KEY`                           | unset                   | Optional Open-Meteo key sent as `apikey`; the public endpoint works without it.         |
 | `OPEN_METEO_LATITUDE` / `OPEN_METEO_LONGITUDE` | unset                   | Shared location for daily challenge weather. Challenges are not generated when unset.   |

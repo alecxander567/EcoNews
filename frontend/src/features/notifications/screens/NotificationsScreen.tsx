@@ -1,10 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { router } from "expo-router";
+import { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Linking,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -19,7 +18,6 @@ import {
   LoadingState,
 } from "../../../components/ui/StateViews";
 import {
-  radius,
   spacing,
   useTheme,
   useThemedStyles,
@@ -32,7 +30,6 @@ import {
   useNotificationInbox,
   useUnreadNotificationCount,
 } from "../hooks/useNotifications";
-import { usePushPermissionState } from "../hooks/usePushNotifications";
 import type { AppNotification } from "../types/notifications";
 import { notificationTarget } from "../utils/notificationDisplay";
 
@@ -43,14 +40,7 @@ export function NotificationsScreen() {
   const unread = useUnreadNotificationCount();
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
-  const permission = usePushPermissionState();
   const [refreshing, setRefreshing] = useState(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      void permission.refresh();
-    }, [permission.refresh]),
-  );
 
   const items = inbox.data?.pages.flatMap((page) => page.items) ?? [];
   const unreadCount =
@@ -127,27 +117,6 @@ export function NotificationsScreen() {
               all land here.
             </Text>
 
-            {permission.status === "undetermined" ? (
-              <PermissionBanner
-                title="Stay in the loop"
-                message="Turn on push notifications to hear about new activity, even when EcoNews is closed."
-                actionLabel={
-                  permission.isRequesting ? "Enabling…" : "Enable notifications"
-                }
-                disabled={permission.isRequesting}
-                onPress={() => void permission.requestPermission()}
-              />
-            ) : null}
-
-            {permission.status === "denied" ? (
-              <PermissionBanner
-                title="Push notifications are off"
-                message="You will still see everything in this inbox. Enable notifications in system settings to get alerts."
-                actionLabel="Open settings"
-                onPress={() => void Linking.openSettings()}
-              />
-            ) : null}
-
             <View style={styles.actionsRow}>
               <Text style={styles.unreadLabel}>
                 {unreadCount === 0
@@ -197,44 +166,6 @@ export function NotificationsScreen() {
   );
 }
 
-function PermissionBanner({
-  title,
-  message,
-  actionLabel,
-  disabled = false,
-  onPress,
-}: {
-  title: string;
-  message: string;
-  actionLabel: string;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View style={styles.banner}>
-      <View style={styles.bannerText}>
-        <Text style={styles.bannerTitle}>{title}</Text>
-        <Text style={styles.bannerMessage}>{message}</Text>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={actionLabel}
-        accessibilityState={{ disabled, busy: disabled }}
-        disabled={disabled}
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.bannerButton,
-          disabled && styles.disabled,
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text style={styles.bannerButtonLabel}>{actionLabel}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     content: {
@@ -250,42 +181,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
       lineHeight: 20,
       color: colors.textMuted,
-    },
-    banner: {
-      backgroundColor: colors.surface,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: spacing.md,
-      gap: spacing.sm,
-    },
-    bannerText: {
-      gap: 2,
-    },
-    bannerTitle: {
-      fontSize: 14,
-      fontWeight: "700",
-      color: colors.text,
-    },
-    bannerMessage: {
-      fontSize: 13,
-      lineHeight: 18,
-      color: colors.textMuted,
-    },
-    bannerButton: {
-      alignSelf: "flex-start",
-      minHeight: 40,
-      paddingHorizontal: spacing.md,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: colors.primary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    bannerButtonLabel: {
-      fontSize: 13,
-      fontWeight: "700",
-      color: colors.primary,
     },
     actionsRow: {
       flexDirection: "row",

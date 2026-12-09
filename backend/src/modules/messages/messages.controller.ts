@@ -37,6 +37,12 @@ export const listConversations = asyncHandler(async (_req, res) => {
   sendSuccess(res, await messagesService.listConversations(userId, input));
 });
 
+export const getUnreadCount = asyncHandler(async (_req, res) => {
+  const userId = authenticatedUserId(res);
+
+  sendSuccess(res, await messagesService.getUnreadCount(userId));
+});
+
 export const startDirectConversation = asyncHandler(async (_req, res) => {
   const userId = authenticatedUserId(res);
   const input = body<CreateDirectConversationInput>(res);

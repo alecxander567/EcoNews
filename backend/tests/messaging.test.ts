@@ -387,6 +387,26 @@ describe('messaging REST', () => {
     expect(receipt).not.toBeNull();
   });
 
+  it('reports total unread messages for the header badge', async () => {
+    const alice = await createUser('alice@example.com', 'alice_river', 'Alice');
+    const bob = await createUser('bob@example.com', 'bob_river', 'Bob');
+    await makeFriends(alice, bob);
+    const conversationId = await createDirectConversation(alice, bob);
+
+    await sendMessage(alice, conversationId, 'First.');
+    await sendMessage(alice, conversationId, 'Second.');
+
+    const bobUnread = await request(app).get(`${API}/conversations/unread-count`).set(bob.auth);
+    expect(bobUnread.status).toBe(200);
+    expect(bobUnread.body.data.count).toBe(2);
+
+    const aliceUnread = await request(app).get(`${API}/conversations/unread-count`).set(alice.auth);
+    expect(aliceUnread.body.data.count).toBe(0);
+
+    const unauthenticated = await request(app).get(`${API}/conversations/unread-count`);
+    expect(unauthenticated.status).toBe(401);
+  });
+
   it('rejects invalid message payloads and unknown conversations', async () => {
     const alice = await createUser('alice@example.com', 'alice_river', 'Alice');
     const bob = await createUser('bob@example.com', 'bob_river', 'Bob');

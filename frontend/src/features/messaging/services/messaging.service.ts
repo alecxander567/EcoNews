@@ -7,6 +7,7 @@ import type {
   PaginatedConversations,
   PaginatedMessages,
   SendMessageInput,
+  UnreadMessageCount,
 } from "../types/messaging";
 
 /** API calls for messaging. No UI, cache, or socket logic lives here. */
@@ -16,6 +17,12 @@ export const messagingService = {
   ): Promise<PaginatedConversations> {
     return request<PaginatedConversations>("/conversations", {
       query: { ...query },
+    });
+  },
+
+  unreadCount(signal?: AbortSignal): Promise<UnreadMessageCount> {
+    return request<UnreadMessageCount>("/conversations/unread-count", {
+      signal,
     });
   },
 

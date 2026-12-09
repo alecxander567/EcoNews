@@ -5,6 +5,7 @@ import { messageWriteRateLimiter } from '../../shared/middleware/rate-limit.midd
 import { validate } from '../../shared/middleware/validate.middleware';
 import {
   getConversation,
+  getUnreadCount,
   listConversations,
   listMessages,
   listParticipants,
@@ -31,6 +32,9 @@ messagesRouter.get(
   validate(conversationQuerySchema, 'query', 'query'),
   listConversations,
 );
+
+// Static path before the ":conversationId" route below.
+messagesRouter.get('/unread-count', authenticate, getUnreadCount);
 
 messagesRouter.post(
   '/direct',

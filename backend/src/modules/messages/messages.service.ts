@@ -14,6 +14,7 @@ import type {
   MessageParticipantDto,
   PaginatedChatMessages,
   PaginatedConversations,
+  UnreadMessageCountDto,
 } from './messages.types';
 import type {
   ConversationQueryInput,
@@ -222,6 +223,10 @@ export const messagesService = {
     query: ConversationQueryInput,
   ): Promise<PaginatedConversations> {
     return messagesRepository.findConversationPage(userId, query.page, query.limit);
+  },
+
+  async getUnreadCount(userId: string): Promise<UnreadMessageCountDto> {
+    return { count: await messagesRepository.countUnreadTotal(userId) };
   },
 
   async getConversation(conversationId: string, userId: string): Promise<ConversationDto> {

@@ -21,6 +21,7 @@ import {
 } from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { useOpenCommunityConversation } from "../../messaging/hooks/useMessaging";
+import { CommunityAuthorAvatar } from "../components/CommunityAuthorAvatar";
 import { CommunityPostMedia } from "../components/CommunityPostMedia";
 import {
   useCommunity,
@@ -98,12 +99,20 @@ function PostRow({
     );
   };
 
+  const authorName = post.author?.displayName || "Community member";
+
   return (
     <View style={styles.post}>
       <View style={styles.postHeader}>
-        <Text style={styles.author} numberOfLines={1}>
-          {post.author?.displayName || "Community member"}
-        </Text>
+        <View style={styles.postIdentity}>
+          <CommunityAuthorAvatar
+            name={authorName}
+            avatarUrl={post.author?.avatarUrl ?? null}
+          />
+          <Text style={styles.author} numberOfLines={1}>
+            {authorName}
+          </Text>
+        </View>
         <Text style={styles.postDate}>{formatDate(post.createdAt)}</Text>
       </View>
 
@@ -775,6 +784,12 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    postIdentity: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
       gap: spacing.sm,
     },
     author: {

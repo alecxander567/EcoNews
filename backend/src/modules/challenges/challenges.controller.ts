@@ -52,6 +52,11 @@ export const revokeChallengeCompletion = asyncHandler(async (_req, res) => {
   sendSuccess(res, { revoked: true });
 });
 
+export const listBadges = asyncHandler(async (_req, res) => {
+  const userId = authenticatedUserId(res);
+  sendSuccess(res, await challengesService.listBadges(userId));
+});
+
 export const getGamificationProfile = asyncHandler(async (_req, res) => {
   const userId = authenticatedUserId(res);
   sendSuccess(res, await challengesService.getGamificationProfile(userId));

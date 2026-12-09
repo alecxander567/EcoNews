@@ -104,6 +104,12 @@ export const articlePreviewRateLimiter = createRateLimiter({
   max: env.ARTICLE_PREVIEW_RATE_LIMIT_MAX,
 });
 
+/** Covers profile edits and avatar uploads. */
+export const profileWriteRateLimiter = createRateLimiter({
+  windowMs: env.PROFILE_WRITE_RATE_LIMIT_WINDOW_MS,
+  max: env.PROFILE_WRITE_RATE_LIMIT_MAX,
+});
+
 /** Covers friend-request and friendship writes. */
 export const friendWriteRateLimiter = createRateLimiter({
   windowMs: env.FRIEND_WRITE_RATE_LIMIT_WINDOW_MS,

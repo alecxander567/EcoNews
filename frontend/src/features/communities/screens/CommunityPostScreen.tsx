@@ -15,6 +15,7 @@ import {
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { ReportAction } from "../../reports/components/ReportAction";
 import { useReportTarget } from "../../reports/hooks/useReportTarget";
+import { CommunityAuthorAvatar } from "../components/CommunityAuthorAvatar";
 import { CommunityComments } from "../components/CommunityComments";
 import { CommunityPostMedia } from "../components/CommunityPostMedia";
 import {
@@ -131,9 +132,16 @@ export function CommunityPostScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.post}>
           <View style={styles.postHeader}>
-            <Text style={styles.author} numberOfLines={1}>
-              {data.author?.displayName || "Community member"}
-            </Text>
+            <View style={styles.postIdentity}>
+              <CommunityAuthorAvatar
+                name={data.author?.displayName || "Community member"}
+                avatarUrl={data.author?.avatarUrl ?? null}
+                size={44}
+              />
+              <Text style={styles.author} numberOfLines={1}>
+                {data.author?.displayName || "Community member"}
+              </Text>
+            </View>
             <Text style={styles.postDate}>{formatDate(data.createdAt)}</Text>
           </View>
 
@@ -299,6 +307,12 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    postIdentity: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
       gap: spacing.sm,
     },
     author: {

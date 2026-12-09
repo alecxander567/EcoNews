@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, type ComponentProps } from "react";
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +17,7 @@ import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { useSignOut } from "../../auth/hooks/useSignOut";
 import { authErrorMessage } from "../../auth/utils/errors";
 import type { AccountStatus } from "../../auth/types/auth";
+import { useGamificationProfile } from "../../challenges/hooks/useChallenges";
 import { useUnreadNotificationCount } from "../../notifications/hooks/useNotifications";
 import {
   radius,
@@ -64,18 +66,23 @@ export function ProfileScreen() {
   const unreadCount = unreadNotifications.data?.count ?? 0;
   const analytics = useProfileAnalytics();
   const refetchAnalytics = analytics.refetch;
+  const gamification = useGamificationProfile();
+  const refetchGamification = gamification.refetch;
   const { signOut, isSigningOut } = useSignOut();
   const { data: user, error, isError, isLoading, refetch } = useCurrentUser();
 
   useFocusEffect(
     useCallback(() => {
       void refetchAnalytics();
-    }, [refetchAnalytics]),
+      void refetchGamification();
+    }, [refetchAnalytics, refetchGamification]),
   );
 
   const displayName = user?.profile?.displayName ?? "EcoNews member";
   const username = user?.profile?.username;
   const initial = displayName.trim().charAt(0).toUpperCase() || "E";
+  const badges = gamification.data?.badges ?? [];
+  const badgeTotal = gamification.data?.allBadges.length ?? 0;
 
   if (isLoading && !user) {
     return (
@@ -121,7 +128,15 @@ export function ProfileScreen() {
         <View style={styles.card}>
           <View style={styles.identityRow}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarLetter}>{initial}</Text>
+              {user?.profile?.avatarUrl ? (
+                <Image
+                  source={{ uri: user.profile.avatarUrl }}
+                  style={styles.avatarImage}
+                  accessibilityLabel="Your profile photo"
+                />
+              ) : (
+                <Text style={styles.avatarLetter}>{initial}</Text>
+              )}
             </View>
             <View style={styles.identity}>
               <Text style={styles.name}>{displayName}</Text>
@@ -159,6 +174,32 @@ export function ProfileScreen() {
               <Text style={styles.metaText} numberOfLines={1}>
                 {user.profile.websiteUrl}
               </Text>
+            </View>
+          ) : null}
+
+          {badges.length > 0 ? (
+            <View style={styles.badgeGroup}>
+              <View style={styles.badgeHeader}>
+                <Ionicons
+                  name="ribbon-outline"
+                  size={14}
+                  color={colors.textMuted}
+                />
+                <Text style={styles.badgeHeaderLabel}>
+                  Badges {badges.length}
+                  {badgeTotal > 0 ? `/${badgeTotal}` : ""}
+                </Text>
+              </View>
+              <View style={styles.badgeChips}>
+                {badges.map((entry) => (
+                  <View key={entry.badge.id} style={styles.badgeChip}>
+                    <Ionicons name="ribbon" size={12} color={colors.primary} />
+                    <Text style={styles.badgeChipLabel} numberOfLines={1}>
+                      {entry.badge.name}
+                    </Text>
+                  </View>
+                ))}
+              </View>
             </View>
           ) : null}
         </View>
@@ -469,6 +510,44 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: "800",
       color: colors.text,
     },
+    badgeGroup: {
+      gap: spacing.xs,
+      marginTop: spacing.xs,
+    },
+    badgeHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+    },
+    badgeHeaderLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      color: colors.textMuted,
+    },
+    badgeChips: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.xs,
+    },
+    badgeChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      maxWidth: "100%",
+      paddingVertical: 4,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.sm,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    badgeChipLabel: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.text,
+    },
     card: {
       backgroundColor: colors.surface,
       borderRadius: radius.md,
@@ -486,11 +565,16 @@ const createStyles = (colors: ThemeColors) =>
       width: 56,
       height: 56,
       borderRadius: 28,
+      overflow: "hidden",
       backgroundColor: colors.accent,
       borderWidth: 2,
       borderColor: colors.secondary,
       alignItems: "center",
       justifyContent: "center",
+    },
+    avatarImage: {
+      width: "100%",
+      height: "100%",
     },
     avatarLetter: {
       fontSize: 24,

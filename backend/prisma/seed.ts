@@ -4,6 +4,7 @@ import 'dotenv/config';
 import { PrismaClient, type ArticleSourceType, type PlatformRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
+import { POINT_BADGE_CATALOG } from '../src/modules/challenges/challenges.badges';
 import { ARTICLE_CATEGORIES, DEMO_ARTICLES, DEMO_SOURCE } from './seed-data';
 
 const prisma = new PrismaClient();
@@ -398,9 +399,26 @@ async function seedChallenges(): Promise<void> {
   );
 }
 
+async function seedBadges(): Promise<void> {
+  for (const badge of POINT_BADGE_CATALOG) {
+    await prisma.badge.upsert({
+      where: { name: badge.name },
+      update: {
+        description: badge.description,
+        criteriaType: badge.criteriaType,
+        criteriaValue: badge.criteriaValue,
+      },
+      create: badge,
+    });
+  }
+
+  console.log(`Seeded ${POINT_BADGE_CATALOG.length} badges.`);
+}
+
 async function main(): Promise<void> {
   await seedCategories();
   await seedChallenges();
+  await seedBadges();
   await seedDemoArticles();
   await seedIngestionSources();
 

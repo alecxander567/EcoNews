@@ -53,6 +53,9 @@ const envSchema = z.object({
   ARTICLE_PREVIEW_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
   FRIEND_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
   FRIEND_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
+  // Profile writes, including avatar uploads.
+  PROFILE_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
+  PROFILE_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   COMMUNITY_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
   COMMUNITY_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   MESSAGE_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
@@ -81,6 +84,13 @@ const envSchema = z.object({
   REPORT_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
   ADMIN_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   ADMIN_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+
+  // Cloudinary image hosting. Avatar uploads answer 503 while any value is missing.
+  CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+  CLOUDINARY_API_KEY: z.string().trim().optional(),
+  CLOUDINARY_API_SECRET: z.string().trim().optional(),
+  CLOUDINARY_UPLOAD_FOLDER: z.string().trim().min(1).default('econews/avatars'),
+  CLOUDINARY_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(15_000),
 
   // Firebase Cloud Messaging service account. Push is disabled when any value is missing.
   FIREBASE_PROJECT_ID: z.string().optional(),

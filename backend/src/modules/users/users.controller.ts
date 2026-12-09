@@ -1,5 +1,6 @@
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
+import { HttpError } from '../../shared/errors/http-error';
 import { asyncHandler } from '../../shared/utils/async-handler';
 import { sendSuccess } from '../../shared/utils/response';
 import { usersService } from './users.service';
@@ -40,4 +41,22 @@ export const updateMyProfile = asyncHandler(async (_req, res) => {
   const userId = (res.locals.authUser as UserResponse).id;
   const input = body<UpdateProfileInput>(res);
   sendSuccess(res, await usersService.updateMyProfile(userId, input));
+});
+
+export const uploadMyAvatar = asyncHandler(async (req: Request, res) => {
+  const userId = (res.locals.authUser as UserResponse).id;
+  const file = req.file;
+
+  if (!file) {
+    throw new HttpError(400, 'Choose an image to upload.', 'IMAGE_REQUIRED');
+  }
+
+  sendSuccess(
+    res,
+    await usersService.updateMyAvatar(userId, {
+      buffer: file.buffer,
+      mimeType: file.mimetype,
+      filename: file.originalname,
+    }),
+  );
 });

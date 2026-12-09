@@ -1,6 +1,8 @@
 import { Router } from 'express';
 
 import { authenticate } from '../auth/auth.middleware';
+import { createImageUploadMiddleware } from '../../shared/middleware/image-upload.middleware';
+import { profileWriteRateLimiter } from '../../shared/middleware/rate-limit.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
 import {
   getCurrentUser,
@@ -8,6 +10,7 @@ import {
   getPublicProfile,
   searchUsers,
   updateMyProfile,
+  uploadMyAvatar,
 } from './users.controller';
 import { userIdParamsSchema, updateProfileSchema, userSearchQuerySchema } from './users.validation';
 
@@ -29,6 +32,15 @@ usersRouter.get(
 usersRouter.patch(
   '/me/profile',
   authenticate,
+  profileWriteRateLimiter,
   validate(updateProfileSchema, 'body', 'body'),
   updateMyProfile,
+);
+
+usersRouter.post(
+  '/me/avatar',
+  authenticate,
+  profileWriteRateLimiter,
+  createImageUploadMiddleware('avatar'),
+  uploadMyAvatar,
 );

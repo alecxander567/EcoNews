@@ -44,6 +44,7 @@ export interface ChallengeCompletionResult {
   completion: ChallengeCompletion;
   pointsAwarded: number;
   alreadyCompleted: boolean;
+  badgesEarned: Badge[];
 }
 
 export interface Badge {
@@ -58,6 +59,12 @@ export interface Badge {
 export interface UserBadge {
   badge: Badge;
   earnedAt: string;
+}
+
+/** A catalog badge with the viewer's progress towards it. */
+export interface BadgeProgress extends Badge {
+  earnedAt: string | null;
+  progressPercent: number;
 }
 
 export interface UserPoints {
@@ -77,6 +84,8 @@ export interface GamificationProfile {
   points: UserPoints;
   streak: UserStreak;
   badges: UserBadge[];
+  allBadges: BadgeProgress[];
+  nextBadge: BadgeProgress | null;
   completions: ChallengeCompletionSummary[];
 }
 

@@ -7,6 +7,7 @@ import {
   completeChallenge,
   generateDailyChallenge,
   getGamificationProfile,
+  listBadges,
   listDailyChallenges,
   listUserChallengeCompletions,
   revokeChallengeCompletion,
@@ -53,6 +54,8 @@ challengesRouter.post(
 );
 
 challengesRouter.get('/me/gamification', authenticate, getGamificationProfile);
+
+challengesRouter.get('/me/badges', authenticate, listBadges);
 
 challengesRouter.get(
   '/me/completions',

@@ -68,13 +68,16 @@ export function ChallengesScreen() {
       {
         onSuccess: (result) => {
           setCompletingId(null);
+          const earnedBadges = result.badgesEarned.map((badge) => badge.name);
           Alert.alert(
             result.alreadyCompleted
               ? "Already completed"
               : "Challenge complete",
             result.alreadyCompleted
               ? "You already completed this challenge today."
-              : `You earned ${result.pointsAwarded} points.`,
+              : earnedBadges.length > 0
+                ? `You earned ${result.pointsAwarded} points and a new badge: ${earnedBadges.join(", ")}.`
+                : `You earned ${result.pointsAwarded} points.`,
           );
         },
         onError: (error) => {
@@ -109,6 +112,8 @@ export function ChallengesScreen() {
   const streak = profile.data?.streak.currentStreak ?? 0;
   const longestStreak = profile.data?.streak.longestStreak ?? 0;
   const badges = profile.data?.badges ?? [];
+  const allBadges = profile.data?.allBadges ?? [];
+  const nextBadge = profile.data?.nextBadge ?? null;
 
   return (
     <Screen>
@@ -150,7 +155,11 @@ export function ChallengesScreen() {
               </View>
             ) : null}
 
-            <BadgeList badges={badges} />
+            <BadgeList
+              badges={badges}
+              allBadges={allBadges}
+              nextBadge={nextBadge}
+            />
 
             <Text style={styles.sectionTitle}>Today</Text>
           </View>

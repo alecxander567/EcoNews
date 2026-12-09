@@ -541,3 +541,105 @@ describe('Daily challenges', () => {
     expect(profile.body.data.points.totalPoints).toBe(sum._sum.points ?? 0);
   });
 });
+
+describe('Point badges', () => {
+  async function grantPoints(userId: string, points: number): Promise<void> {
+    await prisma.pointTransaction.create({
+      data: {
+        userId,
+        points,
+        transactionType: 'ADMIN_ADJUSTMENT',
+        idempotencyKey: `test-points:${userId}`,
+      },
+    });
+    await prisma.userPoints.upsert({
+      where: { userId },
+      create: { userId, totalPoints: points, currentLevel: 1 },
+      update: { totalPoints: points },
+    });
+  }
+
+  it('awards every badge under the point total and reports the next badge', async () => {
+    const user = await createUser();
+    await grantPoints(user.id, 300);
+
+    const profile = await request(app).get(`${API}/challenges/me/gamification`).set(user.auth);
+
+    expect(profile.status).toBe(200);
+    expect(profile.body.data.allBadges).toHaveLength(52);
+    expect(
+      profile.body.data.badges
+        .map((entry: { badge: { criteriaValue: number } }) => entry.badge.criteriaValue)
+        .sort((a: number, b: number) => a - b),
+    ).toEqual([100, 150, 230]);
+    expect(profile.body.data.nextBadge.criteriaValue).toBe(320);
+    expect(profile.body.data.nextBadge.progressPercent).toBe(93);
+  });
+
+  it('does not award the same badge twice', async () => {
+    const user = await createUser();
+    await grantPoints(user.id, 300);
+
+    await request(app).get(`${API}/challenges/me/gamification`).set(user.auth);
+    await request(app).get(`${API}/challenges/me/gamification`).set(user.auth);
+
+    expect(await prisma.userBadge.count({ where: { userId: user.id } })).toBe(3);
+    expect(
+      await prisma.notification.count({
+        where: { userId: user.id, notificationType: 'BADGE_EARNED' },
+      }),
+    ).toBe(0);
+  });
+
+  it('completing a challenge that crosses a threshold awards and notifies the badge', async () => {
+    const user = await createUser();
+    await seedChallengeCategories();
+    await grantPoints(user.id, 95);
+
+    const generated = await request(app)
+      .post(`${API}/challenges/daily-challenges`)
+      .set(user.auth)
+      .send({ date: todayIso() });
+    const dailyChallengeId = generated.body.data[0].id;
+
+    const response = await request(app)
+      .post(`${API}/challenges/daily-challenges/${dailyChallengeId}/complete`)
+      .set(user.auth)
+      .send({});
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.badgesEarned).toHaveLength(1);
+    expect(response.body.data.badgesEarned[0].name).toBe('Sprout Starter');
+
+    const notifications = await prisma.notification.count({
+      where: { userId: user.id, notificationType: 'BADGE_EARNED' },
+    });
+    expect(notifications).toBe(1);
+  });
+
+  it('GET /me/badges lists the full catalog with earned state and progress', async () => {
+    const user = await createUser();
+    await grantPoints(user.id, 300);
+
+    const response = await request(app).get(`${API}/challenges/me/badges`).set(user.auth);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toHaveLength(52);
+    expect(response.body.data[0]).toMatchObject({
+      name: 'Sprout Starter',
+      criteriaValue: 100,
+      progressPercent: 100,
+    });
+    expect(response.body.data[0].earnedAt).toEqual(expect.any(String));
+    expect(response.body.data[3]).toMatchObject({
+      name: 'Compost Cadet',
+      criteriaValue: 320,
+      earnedAt: null,
+    });
+  });
+
+  it('requires authentication for the badge catalog', async () => {
+    const response = await request(app).get(`${API}/challenges/me/badges`);
+    expect(response.status).toBe(401);
+  });
+});

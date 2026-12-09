@@ -11,10 +11,12 @@ import type {
 
 import { prisma } from '../../infrastructure/database/prisma';
 import type {
+  BadgeDto,
   DailyChallengeDto,
   ChallengeTemplateDto,
   UserChallengeCompletionDto,
 } from './challenges.types';
+import type { BadgeDefinition } from './challenges.badges';
 
 type Tx = Prisma.TransactionClient;
 
@@ -455,9 +457,91 @@ export const challengesRepository = {
     return { items: items.map(toUserChallengeCompletionDto), total };
   },
 
+  /**
+   * Keeps the stored catalog in step with the code catalog. Badges are keyed by
+   * their unique name, so this is safe to run on every award check.
+   */
+  async syncBadgeCatalog(tx: Tx, catalog: BadgeDefinition[]): Promise<void> {
+    const existing = await tx.badge.findMany({
+      where: { name: { in: catalog.map((badge) => badge.name) } },
+    });
+    const byName = new Map(existing.map((badge) => [badge.name, badge]));
+
+    const missing = catalog.filter((badge) => !byName.has(badge.name));
+    if (missing.length > 0) {
+      await tx.badge.createMany({ data: missing });
+    }
+
+    for (const badge of catalog) {
+      const current = byName.get(badge.name);
+      if (
+        current &&
+        (current.criteriaType !== badge.criteriaType ||
+          current.criteriaValue !== badge.criteriaValue ||
+          current.description !== badge.description)
+      ) {
+        await tx.badge.update({
+          where: { id: current.id },
+          data: {
+            criteriaType: badge.criteriaType,
+            criteriaValue: badge.criteriaValue,
+            description: badge.description,
+          },
+        });
+      }
+    }
+  },
+
+  /**
+   * Grants the named badges, skipping ones the user already owns. Returns the
+   * ids that were newly granted so the caller can notify about them.
+   */
+  async grantBadgesByNames(tx: Tx, userId: string, names: string[]): Promise<string[]> {
+    if (names.length === 0) {
+      return [];
+    }
+
+    const badges = await tx.badge.findMany({
+      where: { name: { in: names } },
+      select: { id: true },
+    });
+
+    if (badges.length === 0) {
+      return [];
+    }
+
+    const owned = await tx.userBadge.findMany({
+      where: { userId, badgeId: { in: badges.map((badge) => badge.id) } },
+      select: { badgeId: true },
+    });
+    const ownedIds = new Set(owned.map((row) => row.badgeId));
+    const newIds = badges.map((badge) => badge.id).filter((id) => !ownedIds.has(id));
+
+    if (newIds.length > 0) {
+      await tx.userBadge.createMany({
+        data: newIds.map((badgeId) => ({ userId, badgeId })),
+        skipDuplicates: true,
+      });
+    }
+
+    return newIds;
+  },
+
+  async findBadgesByIds(tx: Tx, ids: string[]): Promise<BadgeDto[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const records = await tx.badge.findMany({
+      where: { id: { in: ids } },
+      orderBy: [{ criteriaValue: 'asc' }],
+    });
+    return records.map(toBadgeDto);
+  },
+
   async listBadges(tx: Tx): Promise<BadgeDto[]> {
     const records = await tx.badge.findMany({
-      orderBy: [{ name: 'asc' }],
+      orderBy: [{ criteriaValue: 'asc' }, { name: 'asc' }],
     });
     return records.map(toBadgeDto);
   },
@@ -484,12 +568,3 @@ export const challengesRepository = {
     });
   },
 };
-
-interface BadgeDto {
-  id: string;
-  name: string;
-  description: string;
-  iconUrl: string | null;
-  criteriaType: string;
-  criteriaValue: number;
-}

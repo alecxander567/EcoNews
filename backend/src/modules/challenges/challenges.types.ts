@@ -69,6 +69,7 @@ export interface ChallengeCompletionResult {
   completion: ChallengeCompletionDto;
   pointsAwarded: number;
   alreadyCompleted: boolean;
+  badgesEarned: BadgeDto[];
 }
 
 export interface ChallengeCompletionDto {
@@ -94,6 +95,12 @@ export interface UserBadgeDto {
   earnedAt: string;
 }
 
+/** A catalog badge with the viewer's progress towards it. */
+export interface BadgeProgressDto extends BadgeDto {
+  earnedAt: string | null;
+  progressPercent: number;
+}
+
 export interface UserPointsDto {
   userId: string;
   totalPoints: number;
@@ -111,6 +118,8 @@ export interface GamificationProfileDto {
   points: UserPointsDto;
   streak: UserStreakDto;
   badges: UserBadgeDto[];
+  allBadges: BadgeProgressDto[];
+  nextBadge: BadgeProgressDto | null;
   completions: ChallengeCompletionDto[];
 }
 

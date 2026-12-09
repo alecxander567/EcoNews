@@ -8,19 +8,33 @@ import {
   useThemedStyles,
   type ThemeColors,
 } from "../../../theme";
-import type { UserBadge } from "../types/challenges";
+import type { BadgeProgress, UserBadge } from "../types/challenges";
 
-export function BadgeList({ badges }: { badges: UserBadge[] }) {
+interface BadgeListProps {
+  badges: UserBadge[];
+  allBadges?: BadgeProgress[];
+  nextBadge?: BadgeProgress | null;
+}
+
+export function BadgeList({
+  badges,
+  allBadges = [],
+  nextBadge,
+}: BadgeListProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  const total = allBadges.length;
+  const title = total > 0 ? `Badges (${badges.length}/${total})` : "Badges";
+
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Badges</Text>
+      <Text style={styles.sectionTitle}>{title}</Text>
 
       {badges.length === 0 ? (
         <View style={styles.card}>
           <Text style={styles.emptyText}>
-            Complete challenges to start earning badges.
+            Complete challenges to start earning badges. The first badge needs
+            100 points.
           </Text>
         </View>
       ) : (
@@ -44,6 +58,41 @@ export function BadgeList({ badges }: { badges: UserBadge[] }) {
           ))}
         </View>
       )}
+
+      {nextBadge ? (
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={styles.icon}>
+              <Ionicons
+                name="lock-closed-outline"
+                size={16}
+                color={colors.textMuted}
+              />
+            </View>
+            <View style={styles.body}>
+              <Text style={styles.name}>Next: {nextBadge.name}</Text>
+              <Text style={styles.description}>{nextBadge.description}</Text>
+            </View>
+          </View>
+          <View
+            style={styles.track}
+            accessibilityRole="progressbar"
+            accessibilityLabel={`${nextBadge.name} progress`}
+            accessibilityValue={{
+              min: 0,
+              max: 100,
+              now: nextBadge.progressPercent,
+            }}
+          >
+            <View
+              style={[styles.fill, { width: `${nextBadge.progressPercent}%` }]}
+            />
+          </View>
+          <Text style={styles.description}>
+            {nextBadge.progressPercent}% reached
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -99,5 +148,16 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 12,
       lineHeight: 17,
       color: colors.textMuted,
+    },
+    track: {
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.background,
+      overflow: "hidden",
+    },
+    fill: {
+      height: "100%",
+      borderRadius: 3,
+      backgroundColor: colors.primary,
     },
   });

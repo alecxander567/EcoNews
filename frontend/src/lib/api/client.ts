@@ -18,6 +18,8 @@ type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 interface RequestOptions {
   method?: HttpMethod;
   body?: unknown;
+  /** Multipart body. When set, `body` is ignored and no JSON content type is sent. */
+  form?: FormData;
   signal?: AbortSignal;
   query?: Record<string, string | number | undefined>;
   /** Send the current access token when one exists. Defaults to true. */
@@ -48,7 +50,7 @@ async function send(
 ): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
 
-  if (options.body !== undefined) {
+  if (options.body !== undefined && !options.form) {
     headers["Content-Type"] = "application/json";
   }
 
@@ -60,8 +62,11 @@ async function send(
     return await fetch(url, {
       method: options.method ?? "GET",
       headers,
-      body:
-        options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: options.form
+        ? options.form
+        : options.body !== undefined
+          ? JSON.stringify(options.body)
+          : undefined,
       signal: options.signal,
     });
   } catch (error) {

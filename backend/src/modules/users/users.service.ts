@@ -1,3 +1,4 @@
+import { mediaStorage } from '../../infrastructure/media';
 import { HttpError } from '../../shared/errors/http-error';
 import { articlesService } from '../articles/articles.service';
 import { friendsRepository } from '../friends/friends.repository';
@@ -118,6 +119,40 @@ export const usersService = {
       location: input.location,
       websiteUrl: input.websiteUrl,
     });
+
+    return toPublicProfileResponse(updated);
+  },
+
+  /**
+   * Uploads an avatar through the media provider, then stores the returned CDN
+   * URL. The client never picks the URL; a failed upload leaves the old one.
+   */
+  async updateMyAvatar(
+    userId: string,
+    file: { buffer: Buffer; mimeType: string; filename?: string },
+  ): Promise<PublicProfileResponse> {
+    const user = await usersRepository.findIdentityById(userId);
+
+    if (!user || user.accountStatus !== 'ACTIVE') {
+      throw new HttpError(403, 'This account is not active.', 'ACCOUNT_INACTIVE');
+    }
+
+    if (!mediaStorage.isConfigured()) {
+      throw new HttpError(
+        503,
+        'Profile photo upload is not available right now.',
+        'MEDIA_NOT_CONFIGURED',
+      );
+    }
+
+    const uploaded = await mediaStorage.uploadImage({
+      buffer: file.buffer,
+      mimeType: file.mimeType,
+      filename: file.filename,
+      folder: `econews/avatars/${userId}`,
+    });
+
+    const updated = await usersRepository.updateAvatar(userId, uploaded.url);
 
     return toPublicProfileResponse(updated);
   },

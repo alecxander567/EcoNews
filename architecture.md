@@ -851,7 +851,7 @@ The original entity inventory includes `user_roles` as platform roles. Community
 - A community may have one shared community conversation.
 - Direct conversations have exactly two participants in the initial product; group conversations have multiple participants.
 - A challenge template can be selected for many dates; a daily challenge can have many user completions.
-- A user can earn each badge once.
+- A user can earn each badge once. Badges use the `TOTAL_POINTS` criterion; the 52 badge thresholds live in `backend/src/modules/challenges/challenges.badges.ts` and are never revoked once earned.
 - Notifications belong to a recipient and may optionally reference an actor and target.
 
 ## 9. API design principles
@@ -1124,7 +1124,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 **Delivered (backend):**
 
 - Migration `20261203084009_phase_4_profiles_and_friendships` for `friend_requests` and `user_friends`, followed by `20261203085304_phase_4_remove_unique_friend_request_constraint`.
-- `users` module additions: `GET /users/:userId` returns an explicit public profile DTO and hides it with `PROFILE_NOT_FOUND` when either user has blocked the other; `PATCH /users/me/profile` updates display name, bio, location, and website URL for the authenticated `ACTIVE` account and rejects an empty or non-strict payload.
+- `users` module additions: `GET /users/:userId` returns an explicit public profile DTO and hides it with `PROFILE_NOT_FOUND` when either user has blocked the other; `PATCH /users/me/profile` updates display name, bio, location, and website URL for the authenticated `ACTIVE` account and rejects an empty or non-strict payload. `POST /users/me/avatar` accepts one JPEG, PNG, or WebP image up to 5 MB, uploads it through the media storage provider, and stores the returned CDN URL on `user_profiles.avatar_url`.
 - `friends` module with send, accept, decline, cancel, received list, sent list, friend list, remove friend, and friendship-status endpoints. All are authenticated from server-side context and paginated with `page`/`limit`.
 - `GET /users?search=` discovers people: it matches `ACTIVE` public profiles by username or display name, excludes the viewer and both directions of a block, paginates, and adds a `relationship` field (`NONE`, `FRIEND`, `PENDING_SENT`, `PENDING_RECEIVED`) from two batched lookups so the client can disable or redirect the add action.
 - Service-enforced invariants: no self-requests, one pending request per unordered pair in either direction, no request between blocked users, no duplicate friendship, and only the receiver responds or the sender cancels. Friendships store a sorted `(user_id_low, user_id_high)` pair.
@@ -1201,7 +1201,7 @@ This roadmap is the execution plan for the baseline above. The full 45-entity de
 **Known Phase 5 limitations:**
 
 - The mobile screens typecheck and bundle but have not been exercised on a device or emulator.
-- The composer sends text only. Attachment metadata is accepted by the API, but no media storage provider exists yet, so file uploads remain deferred until Cloudinary or compatible object storage is integrated.
+- The composer sends text only. Attachment metadata is accepted by the API, so community and message file uploads remain deferred; Cloudinary now stores profile photos only.
 
 **Exit criteria:**
 

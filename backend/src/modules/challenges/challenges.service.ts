@@ -11,9 +11,17 @@ import {
   userChallengeCompletionInclude,
 } from './challenges.repository';
 import { generateAiChallenges } from './challenges.ai';
+import {
+  POINT_BADGE_CATALOG,
+  badgesEarnedAt,
+  badgeProgressPercent,
+  nextBadgeFor,
+} from './challenges.badges';
 import { buildWeatherChallenges } from './challenges.weather';
 import { prisma } from '../../infrastructure/database/prisma';
 import type {
+  BadgeDto,
+  BadgeProgressDto,
   ChallengeCompletionResult,
   DailyChallengeDto,
   GamificationProfileDto,
@@ -77,6 +85,24 @@ async function ensureDailyChallengesNotified(date: string): Promise<number> {
 
 function todayDateString(): string {
   return new Date().toISOString().split('T')[0];
+}
+
+/**
+ * Grants every point badge the user has reached and returns the new ones. Runs
+ * inside the caller's transaction so a point change and its badge commit
+ * together. Badges are never revoked, so a later refund keeps them earned.
+ */
+async function awardPointBadges(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  totalPoints: number,
+): Promise<BadgeDto[]> {
+  await challengesRepository.syncBadgeCatalog(tx, POINT_BADGE_CATALOG);
+
+  const earnedNames = badgesEarnedAt(totalPoints).map((badge) => badge.name);
+  const newIds = await challengesRepository.grantBadgesByNames(tx, userId, earnedNames);
+
+  return challengesRepository.findBadgesByIds(tx, newIds);
 }
 
 function isRetryableWriteConflict(error: unknown): boolean {
@@ -225,7 +251,7 @@ export const challengesService = {
 
     if (existing && existing.status !== 'REVOKED') {
       // Idempotent: a completion already exists for this user and challenge.
-      return { completion: existing, pointsAwarded: 0, alreadyCompleted: true };
+      return { completion: existing, pointsAwarded: 0, alreadyCompleted: true, badgesEarned: [] };
     }
 
     try {
@@ -233,7 +259,12 @@ export const challengesService = {
         // Re-check inside the transaction so concurrent completes cannot double-reward.
         const claimed = await challengesRepository.findUserCompletion(tx, userId, dailyChallengeId);
         if (claimed && claimed.status !== 'REVOKED') {
-          return { completion: claimed, pointsAwarded: 0, alreadyCompleted: true };
+          return {
+            completion: claimed,
+            pointsAwarded: 0,
+            alreadyCompleted: true,
+            badgesEarned: [] as BadgeDto[],
+          };
         }
 
         const completion = claimed
@@ -265,10 +296,18 @@ export const challengesService = {
         await challengesRepository.upsertUserPoints(tx, userId, points);
         await challengesRepository.upsertUserStreak(tx, userId, new Date());
 
+        const pointsRecord = await challengesRepository.findUserPoints(tx, userId);
+        const badgesEarned = await awardPointBadges(
+          tx,
+          userId,
+          pointsRecord?.totalPoints ?? points,
+        );
+
         return {
           completion,
           pointsAwarded: points,
           alreadyCompleted: false,
+          badgesEarned,
         };
       });
 
@@ -282,6 +321,10 @@ export const challengesService = {
         });
       }
 
+      for (const badge of result.badgesEarned) {
+        await notificationsService.notifyBadgeEarned(userId, badge.id);
+      }
+
       return result;
     } catch (error) {
       if (isRetryableWriteConflict(error)) {
@@ -293,7 +336,12 @@ export const challengesService = {
           dailyChallengeId,
         );
         if (duplicate && duplicate.status !== 'REVOKED') {
-          return { completion: duplicate, pointsAwarded: 0, alreadyCompleted: true };
+          return {
+            completion: duplicate,
+            pointsAwarded: 0,
+            alreadyCompleted: true,
+            badgesEarned: [],
+          };
         }
       }
       throw error;
@@ -334,6 +382,14 @@ export const challengesService = {
   },
 
   async getGamificationProfile(userId: string): Promise<GamificationProfileDto> {
+    // Points may predate the badge catalog, so reconcile once before reading.
+    const currentPoints = await challengesRepository.findUserPoints(prisma, userId);
+    if (currentPoints && currentPoints.totalPoints > 0) {
+      await prisma.$transaction(async (tx) => {
+        await awardPointBadges(tx, userId, currentPoints.totalPoints);
+      });
+    }
+
     const [pointsRecord, streakRecord, badges, completions] = await Promise.all([
       challengesRepository.findUserPoints(prisma, userId),
       challengesRepository.findUserStreak(prisma, userId),
@@ -360,12 +416,62 @@ export const challengesService = {
         }
       : { userId, currentStreak: 0, longestStreak: 0, lastActivityDate: null };
 
+    const earnedAt = new Map(badges.map((entry) => [entry.badge.id, entry.earnedAt]));
+    const nextThresholdValue = nextBadgeFor(points.totalPoints)?.criteriaValue ?? null;
+    const allBadges = await challengesService.listBadgeProgress(
+      userId,
+      points.totalPoints,
+      earnedAt,
+    );
+
     return {
       points,
       streak,
       badges,
+      allBadges,
+      nextBadge:
+        nextThresholdValue === null
+          ? null
+          : (allBadges.find((badge) => badge.criteriaValue === nextThresholdValue) ?? null),
       completions: completions.items,
     };
+  },
+
+  /** Every catalog badge with the viewer's earned date and progress. */
+  async listBadgeProgress(
+    userId: string,
+    totalPoints: number,
+    knownEarnedAt?: Map<string, string>,
+  ): Promise<BadgeProgressDto[]> {
+    const stored = await challengesRepository.listBadges(prisma);
+    const earned =
+      knownEarnedAt ??
+      new Map(
+        (await challengesRepository.listUserBadges(prisma, userId)).map((entry) => [
+          entry.badge.id,
+          entry.earnedAt,
+        ]),
+      );
+
+    return stored.map((badge) => ({
+      ...badge,
+      earnedAt: earned.get(badge.id) ?? null,
+      progressPercent: badgeProgressPercent(totalPoints, badge.criteriaValue),
+    }));
+  },
+
+  async listBadges(userId: string): Promise<BadgeProgressDto[]> {
+    const pointsRecord = await challengesRepository.findUserPoints(prisma, userId);
+    const totalPoints = pointsRecord?.totalPoints ?? 0;
+
+    // Keep stored rows in step with the catalog even for freshly seeded data.
+    await prisma.$transaction(async (tx) => {
+      await challengesRepository.syncBadgeCatalog(tx, POINT_BADGE_CATALOG);
+      await awardPointBadges(tx, userId, totalPoints);
+    });
+
+    // The repository returns the catalog lowest threshold first.
+    return challengesService.listBadgeProgress(userId, totalPoints);
   },
 
   async listUserChallengeCompletions(

@@ -1,7 +1,9 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Controller } from "react-hook-form";
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +22,7 @@ import {
   type ThemeColors,
 } from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
+import { useAvatarPicker } from "../hooks/useAvatarPicker";
 import { useEditProfileForm } from "../hooks/useEditProfileForm";
 
 export function EditProfileScreen() {
@@ -29,6 +32,10 @@ export function EditProfileScreen() {
   const { control, submit, isSubmitting, errorMessage } = useEditProfileForm(
     user?.profile,
   );
+  const avatar = useAvatarPicker();
+  const avatarUrl = user?.profile?.avatarUrl ?? null;
+  const initial =
+    (user?.profile?.displayName ?? "E").trim().charAt(0).toUpperCase() || "E";
 
   if (isLoading && !user) {
     return (
@@ -48,6 +55,49 @@ export function EditProfileScreen() {
         <Text style={styles.subtitle}>
           Update how other members see you across EcoNews.
         </Text>
+
+        <View style={styles.avatarBlock}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change profile photo"
+            accessibilityHint="Opens your photo library"
+            accessibilityState={{
+              disabled: avatar.isBusy,
+              busy: avatar.isBusy,
+            }}
+            disabled={avatar.isBusy}
+            onPress={() => void avatar.chooseAvatar()}
+            style={({ pressed }) => [
+              styles.avatarButton,
+              pressed && !avatar.isBusy && styles.pressed,
+            ]}
+          >
+            <View style={styles.avatar}>
+              {avatarUrl ? (
+                <Image
+                  source={{ uri: avatarUrl }}
+                  style={styles.avatarImage}
+                  accessibilityLabel="Your profile photo"
+                />
+              ) : (
+                <Text style={styles.avatarLetter}>{initial}</Text>
+              )}
+            </View>
+            <View style={styles.cameraBadge}>
+              {avatar.isBusy ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Ionicons name="camera" size={18} color={colors.onPrimary} />
+              )}
+            </View>
+          </Pressable>
+          <Text style={styles.avatarHint}>
+            Tap the photo to change it. JPEG, PNG, or WebP, up to 5 MB.
+          </Text>
+          {avatar.errorMessage ? (
+            <Text style={styles.fieldError}>{avatar.errorMessage}</Text>
+          ) : null}
+        </View>
 
         <Controller
           control={control}
@@ -225,6 +275,53 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
       lineHeight: 21,
       color: colors.textMuted,
+    },
+    avatarBlock: {
+      alignItems: "center",
+      gap: spacing.xs,
+    },
+    avatarButton: {
+      width: 128,
+      height: 128,
+    },
+    avatar: {
+      width: 128,
+      height: 128,
+      borderRadius: 64,
+      overflow: "hidden",
+      backgroundColor: colors.accent,
+      borderWidth: 3,
+      borderColor: colors.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarImage: {
+      width: "100%",
+      height: "100%",
+    },
+    avatarLetter: {
+      fontSize: 44,
+      fontWeight: "800",
+      color: colors.primary,
+    },
+    cameraBadge: {
+      position: "absolute",
+      right: 0,
+      bottom: 0,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      borderWidth: 2,
+      borderColor: colors.surface,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarHint: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.textMuted,
+      textAlign: "center",
     },
     field: {
       gap: spacing.xs,

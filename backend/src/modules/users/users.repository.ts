@@ -158,6 +158,25 @@ export const usersRepository = {
     };
   },
 
+  async updateAvatar(userId: string, avatarUrl: string): Promise<PublicProfileRecord> {
+    const updated = await prisma.userProfile.update({
+      where: { userId },
+      data: { avatarUrl },
+      include: { user: { select: { id: true, createdAt: true } } },
+    });
+
+    return {
+      id: updated.user.id,
+      username: updated.username,
+      displayName: updated.displayName,
+      bio: updated.bio,
+      avatarUrl: updated.avatarUrl,
+      location: updated.location,
+      websiteUrl: updated.websiteUrl,
+      createdAt: updated.user.createdAt,
+    };
+  },
+
   createIdentity(input: CreateIdentityInput): Promise<UserIdentityRecord> {
     return prisma.user.create({
       data: {

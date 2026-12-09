@@ -97,7 +97,7 @@ npm run dev
 | `ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS`      | `3600000`               | Fixed-window size for article submissions.                                              |
 | `ARTICLE_SUBMISSION_RATE_LIMIT_MAX`            | `10`                    | Maximum article submissions per window and client.                                      |
 | `ARTICLE_PREVIEW_RATE_LIMIT_WINDOW_MS`         | `900000`                | Fixed-window size for link-preview fetches.                                             |
-| `ARTICLE_PREVIEW_RATE_LIMIT_MAX`               | `60`                    | Maximum link-preview fetches per window and client.                                      |
+| `ARTICLE_PREVIEW_RATE_LIMIT_MAX`               | `60`                    | Maximum link-preview fetches per window and client.                                     |
 | `FRIEND_WRITE_RATE_LIMIT_WINDOW_MS`            | `600000`                | Fixed-window size for friend-request and friendship writes.                             |
 | `FRIEND_WRITE_RATE_LIMIT_MAX`                  | `60`                    | Maximum friend writes per window and client.                                            |
 | `COMMUNITY_WRITE_RATE_LIMIT_WINDOW_MS`         | `600000`                | Fixed-window size for community membership, post, vote, comment, and moderation writes. |
@@ -213,6 +213,7 @@ Never use `prisma migrate reset` or `db push --force-reset` against a shared or 
 | GET    | `/api/v1/users/me/analytics`                                         | Caller's reading and bookmarking interest analytics.                         |
 | GET    | `/api/v1/users/:userId`                                              | Public profile; requires authentication and hides blocked users.             |
 | PATCH  | `/api/v1/users/me/profile`                                           | Update the caller's display name, bio, location, and website URL.            |
+| POST   | `/api/v1/users/me/avatar`                                            | Upload a profile photo (JPEG, PNG, or WebP, max 5 MB) to Cloudinary.         |
 | POST   | `/api/v1/friends/requests`                                           | Send a friend request.                                                       |
 | GET    | `/api/v1/friends/requests/received`                                  | Paginated pending requests received by the caller.                           |
 | GET    | `/api/v1/friends/requests/sent`                                      | Paginated pending requests sent by the caller.                               |
@@ -234,7 +235,8 @@ Never use `prisma migrate reset` or `db push --force-reset` against a shared or 
 | POST   | `/api/v1/challenges/daily-challenges`                                | Generate the shared selection for a date idempotently.                       |
 | POST   | `/api/v1/challenges/daily-challenges/:dailyChallengeId/complete`     | Complete a challenge once and award points and streak.                       |
 | POST   | `/api/v1/challenges/daily-challenges/:dailyChallengeId/revoke`       | Revoke the caller's completion and recompute rewards.                        |
-| GET    | `/api/v1/challenges/me/gamification`                                 | Points, streak, badges, and recent completions for the caller.               |
+| GET    | `/api/v1/challenges/me/gamification`                                 | Points, streak, badges, badge progress, and recent completions.              |
+| GET    | `/api/v1/challenges/me/badges`                                       | Full badge catalog with the caller's earned date and progress.               |
 | GET    | `/api/v1/challenges/me/completions`                                  | Paginated completion history for the caller.                                 |
 | GET    | `/api/v1/notifications`                                              | Paginated inbox; optional `unreadOnly`, `page`, `limit`.                     |
 | GET    | `/api/v1/notifications/unread-count`                                 | Unread notification count for the caller.                                    |
@@ -352,6 +354,7 @@ Phase 4 adds the social identity layer.
 - `GET /users?search=` lists active public profiles matching a username or display name (two-character minimum, `page`/`limit`). The viewer and both block directions are excluded, and each result carries a `relationship` of `NONE`, `FRIEND`, `PENDING_SENT`, or `PENDING_RECEIVED` so clients can drive the add-friend action.
 - `GET /users/:userId` returns an explicit public profile DTO with no email, tokens, or session metadata. It requires authentication and returns `PROFILE_NOT_FOUND` when either side has blocked the other; `GET /users/me` stays the authenticated contract.
 - `PATCH /users/me/profile` updates `displayName`, `bio`, `location`, and `websiteUrl` for the authenticated `ACTIVE` account. The body is strict and an empty payload is rejected.
+- `POST /users/me/avatar` accepts one `avatar` image in a multipart body (JPEG, PNG, or WebP, max 5 MB), signs the upload server-side, sends it to Cloudinary, and stores the returned `secure_url` on the profile. It answers `503 MEDIA_NOT_CONFIGURED` when the `CLOUDINARY_*` values are missing, and a failed upload keeps the previous photo.
 - Friend requests are sent with `receiverId`, listed for sender and receiver, accepted or declined only by the receiver, and cancelled or deleted only by the sender. Self-requests, duplicate pending requests in either direction, requests involving a block, and requests between existing friends are rejected.
 
 ## Communities and community posts
@@ -413,7 +416,8 @@ Phase 7 is complete. It adds `challenge_categories`, `challenge_templates`, `dai
 - `GET /challenges` returns a paginated list for a UTC date (today by default). When today has no rows, the first read asks Gemini (Google AI) for five JSON challenges using the date and, when available, the Open-Meteo forecast as context. The response is strictly validated (exactly five unique challenges, allowed category slugs, bounded points) before anything is written. If AI generation is unavailable or invalid, the deterministic weather selection is used; if weather is also unavailable, the day has no challenges. Generated templates and daily rows commit in one transaction, so concurrent generation conflicts roll back cleanly. A configured Open-Meteo key is attempted first; if the provider rejects it, the adapter falls back to the keyless public endpoint.
 - Completion validates the challenge, writes the completion and optional proof, creates a `CHALLENGE_COMPLETED` transaction with the deterministic key `challenge:<userId>:<dailyChallengeId>`, increments the point balance, and updates the streak in one transaction. Sequential and concurrent duplicates return the stored completion with `alreadyCompleted: true` and no extra points.
 - Revocation marks the completion `REVOKED`, deletes its reward transaction, recomputes the point total from the remaining transactions, and recomputes the streak. Totals cannot go negative.
-- `GET /challenges/me/gamification` returns points, current and longest streak, earned badges, and recent completions; `GET /challenges/me/completions` paginates the full history.
+- `GET /challenges/me/gamification` returns points, current and longest streak, earned badges, the full catalog with progress (`allBadges`), the next unearned badge (`nextBadge`), and recent completions; `GET /challenges/me/completions` paginates the full history.
+- Badges live in `src/modules/challenges/challenges.badges.ts`: 52 `TOTAL_POINTS` badges with rising thresholds from 100 to 118,840 points. Awarding runs in the same transaction as the point change, inserts missing catalog rows by name, grants newly reached badges once (`skipDuplicates`), and sends one `BADGE_EARNED` notification per new badge. The gamification and badge reads also reconcile stored badges, so point totals that predate the catalog are covered. Revocation never removes an earned badge. `npm run db:seed` upserts the same catalog.
 - Proof links accept absolute HTTP/HTTPS URLs only. Challenge writes share the `CHALLENGE_WRITE_RATE_LIMIT_*` in-process limiter.
 - The in-process challenge scheduler (`CHALLENGE_SCHEDULER_ENABLED`, `CHALLENGE_GENERATION_HOUR_UTC`, `CHALLENGE_SCHEDULER_INTERVAL_MINUTES`) generates the shared selection after the configured UTC hour and fans out one `CHALLENGE_AVAILABLE` notification per active user. The fan-out is retried on later ticks with the same per-user dedupe key, so a crash or provider failure between the challenge write and the notification does not lose the badge. A lazy `GET /challenges` still generates the day immediately (and notifies) when nobody has opened the app yet.
 

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import {
+  articlePreviewRateLimiter,
   articleSubmissionRateLimiter,
   articleWriteRateLimiter,
 } from '../../shared/middleware/rate-limit.middleware';
@@ -48,7 +49,7 @@ articlesRouter.get('/categories', listCategories);
 articlesRouter.post(
   '/url-preview',
   authenticate,
-  articleSubmissionRateLimiter,
+  articlePreviewRateLimiter,
   validate(urlPreviewSchema, 'body', 'body'),
   previewArticleUrl,
 );

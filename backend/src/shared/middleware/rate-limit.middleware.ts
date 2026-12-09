@@ -98,6 +98,12 @@ export const articleSubmissionRateLimiter = createRateLimiter({
   max: env.ARTICLE_SUBMISSION_RATE_LIMIT_MAX,
 });
 
+/** Covers link-preview fetches; separate from submissions so previews never exhaust them. */
+export const articlePreviewRateLimiter = createRateLimiter({
+  windowMs: env.ARTICLE_PREVIEW_RATE_LIMIT_WINDOW_MS,
+  max: env.ARTICLE_PREVIEW_RATE_LIMIT_MAX,
+});
+
 /** Covers friend-request and friendship writes. */
 export const friendWriteRateLimiter = createRateLimiter({
   windowMs: env.FRIEND_WRITE_RATE_LIMIT_WINDOW_MS,

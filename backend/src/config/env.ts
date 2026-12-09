@@ -47,6 +47,10 @@ const envSchema = z.object({
   ARTICLE_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(3_600_000),
   ARTICLE_SUBMISSION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  // Link previews are read-only but fetch an external page, so they get their
+  // own quota instead of sharing the strict submission limit.
+  ARTICLE_PREVIEW_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
+  ARTICLE_PREVIEW_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
   FRIEND_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
   FRIEND_WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
   COMMUNITY_WRITE_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
@@ -103,7 +107,7 @@ const envSchema = z.object({
   NASA_API_KEY: z.string().optional(),
 
   // Phase 9 SSRF-safe URL previews.
-  URL_PREVIEW_TIMEOUT_MS: z.coerce.number().int().positive().max(30_000).default(5_000),
+  URL_PREVIEW_TIMEOUT_MS: z.coerce.number().int().positive().max(30_000).default(10_000),
   URL_PREVIEW_MAX_BYTES: z.coerce.number().int().positive().max(5_242_880).default(1_048_576),
   URL_PREVIEW_MAX_REDIRECTS: z.coerce.number().int().min(0).max(10).default(3),
 

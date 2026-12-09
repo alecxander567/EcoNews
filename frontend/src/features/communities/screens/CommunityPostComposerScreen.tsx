@@ -155,8 +155,8 @@ export function CommunityPostComposerScreen() {
 
               {previewError ? (
                 <Text style={styles.fieldError}>
-                  We could not read that page. You can still fill the fields
-                  yourself.
+                  {previewError.message ||
+                    "We could not read that page. You can still fill the fields yourself."}
                 </Text>
               ) : null}
 

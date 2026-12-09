@@ -96,6 +96,8 @@ npm run dev
 | `ARTICLE_WRITE_RATE_LIMIT_MAX`                 | `120`                   | Maximum article interaction writes per window and client.                               |
 | `ARTICLE_SUBMISSION_RATE_LIMIT_WINDOW_MS`      | `3600000`               | Fixed-window size for article submissions.                                              |
 | `ARTICLE_SUBMISSION_RATE_LIMIT_MAX`            | `10`                    | Maximum article submissions per window and client.                                      |
+| `ARTICLE_PREVIEW_RATE_LIMIT_WINDOW_MS`         | `900000`                | Fixed-window size for link-preview fetches.                                             |
+| `ARTICLE_PREVIEW_RATE_LIMIT_MAX`               | `60`                    | Maximum link-preview fetches per window and client.                                      |
 | `FRIEND_WRITE_RATE_LIMIT_WINDOW_MS`            | `600000`                | Fixed-window size for friend-request and friendship writes.                             |
 | `FRIEND_WRITE_RATE_LIMIT_MAX`                  | `60`                    | Maximum friend writes per window and client.                                            |
 | `COMMUNITY_WRITE_RATE_LIMIT_WINDOW_MS`         | `600000`                | Fixed-window size for community membership, post, vote, comment, and moderation writes. |
@@ -136,7 +138,7 @@ npm run dev
 | `GDELT_PROJECT_RSS_URL`                        | unset                   | GDELT feed URL seeded as an RSS source (use `https://blog.gdeltproject.org/feed/`).     |
 | `MONGABAY_RSS_URL`                             | unset                   | Mongabay feed URL seeded as an RSS source.                                              |
 | `NOAA_RSS_URL` / `UNEP_RSS_URL`                | unset                   | Optional RSS feed URLs seeded as sources; leave unset until a real feed URL is known.   |
-| `URL_PREVIEW_TIMEOUT_MS`                       | `5000`                  | URL preview fetch timeout in milliseconds.                                              |
+| `URL_PREVIEW_TIMEOUT_MS`                       | `10000`                 | URL preview fetch timeout in milliseconds.                                              |
 | `URL_PREVIEW_MAX_BYTES`                        | `1048576`               | Maximum HTML bytes read for a preview (5 MiB maximum).                                  |
 | `URL_PREVIEW_MAX_REDIRECTS`                    | `3`                     | Maximum revalidated redirects per preview (10 maximum).                                 |
 | `FIREBASE_PROJECT_ID`                          | unset                   | FCM project id; push is disabled when any Firebase value is missing.                    |

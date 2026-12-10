@@ -1,5 +1,6 @@
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
+import { HttpError } from '../../shared/errors/http-error';
 import { asyncHandler } from '../../shared/utils/async-handler';
 import { sendSuccess } from '../../shared/utils/response';
 import type { AuthenticatedContext } from '../auth/auth.types';
@@ -64,6 +65,25 @@ export const joinCommunity = asyncHandler(async (_req, res) => {
   const userId = authenticatedUserId(res);
 
   sendSuccess(res, await communitiesService.joinCommunity(communityId, userId));
+});
+
+export const uploadCommunityCover = asyncHandler(async (req: Request, res) => {
+  const { communityId } = params<CommunityIdParamsInput>(res);
+  const userId = authenticatedUserId(res);
+  const file = req.file;
+
+  if (!file) {
+    throw new HttpError(400, 'Choose an image to upload.', 'IMAGE_REQUIRED');
+  }
+
+  sendSuccess(
+    res,
+    await communitiesService.uploadCover(communityId, userId, {
+      buffer: file.buffer,
+      mimeType: file.mimetype,
+      filename: file.originalname,
+    }),
+  );
 });
 
 export const listJoinRequests = asyncHandler(async (_req, res) => {

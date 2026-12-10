@@ -8,6 +8,7 @@ import {
 import { communitiesService } from "../services/communities.service";
 import type {
   Community,
+  CommunityImageAsset,
   CommunityInvitation,
   CommunityMember,
   CommunityPost,
@@ -165,6 +166,19 @@ export function useJoinCommunity(communityId: string) {
       });
       void queryClient.invalidateQueries({ queryKey: communitiesKey });
       void queryClient.invalidateQueries({ queryKey: membersKey(communityId) });
+    },
+  });
+}
+
+/** Uploads a new cover photo and refreshes the cached community. */
+export function useUploadCommunityCover(communityId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation<Community, Error, CommunityImageAsset>({
+    mutationFn: (asset) => communitiesService.uploadCover(communityId, asset),
+    onSuccess: (community) => {
+      queryClient.setQueryData(communityKey(communityId), community);
+      void queryClient.invalidateQueries({ queryKey: communitiesKey });
     },
   });
 }

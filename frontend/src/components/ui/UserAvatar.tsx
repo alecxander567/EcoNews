@@ -1,22 +1,21 @@
 import { Image, StyleSheet, Text, View } from "react-native";
 
-import { useThemedStyles, type ThemeColors } from "../../../theme";
+import { useThemedStyles, type ThemeColors } from "../../theme";
+
+interface UserAvatarProps {
+  name: string;
+  avatarUrl?: string | null;
+  size?: number;
+}
 
 /**
- * Small round identity mark for a post or comment author. Shows the profile
- * photo, or the first letter of the name when no photo exists.
+ * Round identity mark for a member. Shows the profile photo when one exists,
+ * otherwise the first letter of the name on a themed background.
  */
-export function CommunityAuthorAvatar({
-  name,
-  avatarUrl,
-  size = 36,
-}: {
-  name: string;
-  avatarUrl: string | null;
-  size?: number;
-}) {
+export function UserAvatar({ name, avatarUrl, size = 40 }: UserAvatarProps) {
   const styles = useThemedStyles(createStyles);
-  const letter = name.trim().charAt(0).toUpperCase() || "E";
+  const label = name.trim() || "EcoNews member";
+  const letter = label.charAt(0).toUpperCase() || "E";
 
   return (
     <View
@@ -29,7 +28,7 @@ export function CommunityAuthorAvatar({
         <Image
           source={{ uri: avatarUrl }}
           style={styles.image}
-          accessibilityLabel={`${name} profile photo`}
+          accessibilityLabel={`${label} profile photo`}
         />
       ) : (
         <Text style={[styles.letter, { fontSize: Math.round(size * 0.42) }]}>

@@ -13,6 +13,7 @@ import {
 
 import { Screen } from "../../../components/ui/Screen";
 import { EmptyState, ErrorState } from "../../../components/ui/StateViews";
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import type { PlatformRole } from "../../auth/types/auth";
 import { useDebounce } from "../../../hooks/useDebounce";
 import {
@@ -104,11 +105,11 @@ function AdminMembersContent() {
             onPress={() => setSelected(item)}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
-            <View style={styles.avatar}>
-              <Text style={styles.avatarLetter}>
-                {item.displayName.trim().charAt(0).toUpperCase() || "E"}
-              </Text>
-            </View>
+            <UserAvatar
+              name={item.displayName}
+              avatarUrl={item.avatarUrl}
+              size={38}
+            />
             <View style={styles.rowText}>
               <Text style={styles.name}>{item.displayName}</Text>
               <Text style={styles.username}>@{item.username}</Text>
@@ -384,19 +385,6 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.surface,
-    },
-    avatar: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      backgroundColor: colors.accent,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    avatarLetter: {
-      fontSize: 16,
-      fontWeight: "800",
-      color: colors.primary,
     },
     rowText: {
       flex: 1,

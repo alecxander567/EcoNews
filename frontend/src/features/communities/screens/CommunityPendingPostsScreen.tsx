@@ -14,6 +14,7 @@ import {
 
 import { Screen } from "../../../components/ui/Screen";
 import { RetryButton } from "../../../components/ui/RetryButton";
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import {
   radius,
   spacing,
@@ -58,6 +59,11 @@ function PendingPostRow({
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
+        <UserAvatar
+          name={post.author?.displayName || "Community member"}
+          avatarUrl={post.author?.avatarUrl}
+          size={28}
+        />
         <Text style={styles.author} numberOfLines={1}>
           {post.author?.displayName || "Community member"}
         </Text>

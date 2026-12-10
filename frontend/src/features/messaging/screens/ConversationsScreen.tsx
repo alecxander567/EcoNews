@@ -18,6 +18,7 @@ import {
 } from "../../../components/ui/StateViews";
 import { Screen } from "../../../components/ui/Screen";
 import { RetryButton } from "../../../components/ui/RetryButton";
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import {
   radius,
   spacing,
@@ -170,11 +171,11 @@ export function ConversationsScreen() {
 
                   return (
                     <View key={friend.userId} style={styles.friendRow}>
-                      <View style={styles.avatar}>
-                        <Text style={styles.avatarLetter}>
-                          {name.trim().charAt(0).toUpperCase() || "E"}
-                        </Text>
-                      </View>
+                      <UserAvatar
+                        name={name}
+                        avatarUrl={friend.avatarUrl}
+                        size={34}
+                      />
                       <View style={styles.friendBody}>
                         <Text style={styles.friendName} numberOfLines={1}>
                           {name}
@@ -316,19 +317,6 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "center",
       gap: spacing.sm,
       minHeight: 48,
-    },
-    avatar: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: colors.accent,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    avatarLetter: {
-      fontSize: 14,
-      fontWeight: "800",
-      color: colors.primary,
     },
     friendBody: {
       flex: 1,

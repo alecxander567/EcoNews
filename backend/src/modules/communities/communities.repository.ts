@@ -336,6 +336,20 @@ export const communitiesRepository = {
     });
   },
 
+  async updateCover(
+    communityId: string,
+    coverUrl: string,
+    viewerId: string,
+  ): Promise<CommunityDto> {
+    const record = await prisma.community.update({
+      where: { id: communityId },
+      data: { coverUrl },
+      include: communityInclude(viewerId),
+    });
+
+    return toCommunityDto(record);
+  },
+
   findMembership(
     communityId: string,
     userId: string,

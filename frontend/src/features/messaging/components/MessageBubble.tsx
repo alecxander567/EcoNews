@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import {
   radius,
   spacing,
@@ -31,6 +32,13 @@ export function MessageBubble({
 
   return (
     <View style={[styles.row, isOwn ? styles.rowOwn : styles.rowOther]}>
+      {!isOwn && message.sender ? (
+        <UserAvatar
+          name={senderName}
+          avatarUrl={message.sender.avatarUrl}
+          size={28}
+        />
+      ) : null}
       <View
         style={[styles.bubble, isOwn ? styles.bubbleOwn : styles.bubbleOther]}
       >
@@ -95,6 +103,8 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     row: {
       flexDirection: "row",
+      alignItems: "flex-end",
+      gap: spacing.xs,
       marginVertical: spacing.xs,
     },
     rowOwn: {

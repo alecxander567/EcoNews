@@ -12,6 +12,7 @@ import {
 
 import { Screen } from "../../../components/ui/Screen";
 import { RetryButton } from "../../../components/ui/RetryButton";
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import {
   radius,
   spacing,
@@ -58,11 +59,7 @@ function InvitationRow({
 
   return (
     <View style={styles.row}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarLetter}>
-          {name.trim().charAt(0).toUpperCase() || "E"}
-        </Text>
-      </View>
+      <UserAvatar name={name} avatarUrl={invitee.avatarUrl} size={44} />
       <View style={styles.rowInfo}>
         <Text style={styles.name} numberOfLines={1}>
           {name}
@@ -271,19 +268,6 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
       backgroundColor: colors.surface,
       padding: spacing.md,
-    },
-    avatar: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      backgroundColor: colors.accent,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    avatarLetter: {
-      fontSize: 18,
-      fontWeight: "800",
-      color: colors.primary,
     },
     rowInfo: {
       flex: 1,

@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 
 import { assertSafeHttpUrl, UrlSafetyError } from '../../infrastructure/news/url-safety';
+import { mediaStorage } from '../../infrastructure/media';
 import { HttpError } from '../../shared/errors/http-error';
 import { normalizeArticleUrl } from '../articles/articles.url';
 import { friendsRepository } from '../friends/friends.repository';
@@ -266,6 +267,35 @@ export const communitiesService = {
 
   getCommunity(communityId: string, viewerId: string): Promise<CommunityDto> {
     return ensureCommunity(communityId, viewerId);
+  },
+
+  /**
+   * Uploads a community cover through the media provider and stores the
+   * returned CDN URL. Only owners and admins may change community branding.
+   */
+  async uploadCover(
+    communityId: string,
+    userId: string,
+    file: { buffer: Buffer; mimeType: string; filename?: string },
+  ): Promise<CommunityDto> {
+    await requireAdministrator(communityId, userId);
+
+    if (!mediaStorage.isConfigured()) {
+      throw new HttpError(
+        503,
+        'Community cover upload is not available right now.',
+        'MEDIA_NOT_CONFIGURED',
+      );
+    }
+
+    const uploaded = await mediaStorage.uploadImage({
+      buffer: file.buffer,
+      mimeType: file.mimeType,
+      filename: file.filename,
+      folder: `econews/communities/${communityId}/cover`,
+    });
+
+    return communitiesRepository.updateCover(communityId, uploaded.url, userId);
   },
 
   async joinCommunity(communityId: string, userId: string): Promise<CommunityDto> {

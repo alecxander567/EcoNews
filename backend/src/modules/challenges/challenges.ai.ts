@@ -69,16 +69,20 @@ export function buildChallengePrompt(input: {
     : 'Weather is unavailable; use the date and season.';
 
   return [
-    'You write short daily environmental challenges for the EcoNews app.',
+    'You write short daily environmental challenges for EcoNews, a community app in the Philippines.',
     `Date: ${input.date}.`,
     `Weather context: ${weatherLine}.`,
-    'Create exactly 5 challenges that are safe, specific, and doable in 10-60 minutes.',
+    'The people completing these are ordinary residents: students, workers, parents, and barangay neighbors.',
+    'Every challenge must be safe and doable in 10-60 minutes using things a normal household already has. Do not require spending money, traveling far, special skills, or special equipment.',
+    'Favor actions that fit Philippine daily life: reusing bags at the palengke or sari-sari store, saving water and electricity at home, managing household waste, tending plants, walking or taking public transport, cooking local vegetables, and helping neighbors during rainy or typhoon season.',
+    'Adapt outdoor tasks to the weather. Avoid dangerous activities such as wading in floodwater, electrical work, climbing trees, and heavy lifting.',
+    'Create exactly 5 challenges.',
     'Each challenge must use one of these category slugs:',
     CATEGORY_SLUGS.join(', '),
-    'Use points 10-25. Use HARD only for challenges that take real effort.',
+    'Use points 10-25: EASY for quick everyday actions, MEDIUM for tasks that take more effort. Never use HARD.',
     'Titles must be unique and at most 90 characters. Descriptions at most 280 characters.',
     'Return JSON only, matching this shape:',
-    '{"challenges":[{"title":"...","description":"...","difficulty":"EASY|MEDIUM|HARD","pointsReward":10,"categorySlug":"climate-action"}]}',
+    '{"challenges":[{"title":"...","description":"...","difficulty":"EASY|MEDIUM","pointsReward":10,"categorySlug":"climate-action"}]}',
     'Do not include markdown fences, commentary, or extra keys.',
   ].join('\n');
 }

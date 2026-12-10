@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -10,9 +11,11 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
 import { Screen } from "../../../components/ui/Screen";
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import {
   spacing,
   useTheme,
@@ -39,6 +42,12 @@ import {
 export function ChatScreen() {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  const headerHeight = useHeaderHeight();
+  const insets = useSafeAreaInsets();
+  // The screen's safe-area padding sits inside the view that is being avoided,
+  // so the keyboard offset must include it for the composer to clear the
+  // keyboard exactly.
+  const keyboardOffset = headerHeight + insets.bottom;
   const params = useLocalSearchParams<{ conversationId?: string | string[] }>();
   const conversationId = Array.isArray(params.conversationId)
     ? params.conversationId[0]
@@ -155,18 +164,28 @@ export function ChatScreen() {
     <Screen>
       <KeyboardAvoidingView
         style={styles.root}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior="padding"
+        keyboardVerticalOffset={keyboardOffset}
       >
         <View style={styles.header}>
-          <Text style={styles.title} numberOfLines={1}>
-            {title}
-          </Text>
-          <Text style={styles.subtitle}>
-            {data ? conversationSubtitle(data) : ""}
-            {data?.type === "COMMUNITY"
-              ? ` · ${data.participants.length} participants`
-              : ""}
-          </Text>
+          <UserAvatar
+            name={title}
+            avatarUrl={
+              data?.type === "COMMUNITY" ? undefined : others[0]?.avatarUrl
+            }
+            size={36}
+          />
+          <View style={styles.headerText}>
+            <Text style={styles.title} numberOfLines={1}>
+              {title}
+            </Text>
+            <Text style={styles.subtitle}>
+              {data ? conversationSubtitle(data) : ""}
+              {data?.type === "COMMUNITY"
+                ? ` · ${data.participants.length} participants`
+                : ""}
+            </Text>
+          </View>
         </View>
 
         <ConnectionBanner
@@ -188,6 +207,10 @@ export function ChatScreen() {
             data={messages.messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={
+              Platform.OS === "ios" ? "interactive" : "on-drag"
+            }
             renderItem={({ item }) => (
               <MessageBubble
                 message={item}
@@ -243,9 +266,15 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
     },
     header: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.md,
       paddingBottom: spacing.sm,
+    },
+    headerText: {
+      flex: 1,
       gap: 2,
     },
     title: {

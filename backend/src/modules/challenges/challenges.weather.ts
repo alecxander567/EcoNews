@@ -63,50 +63,91 @@ export function summarizeWeather(weather: DailyWeatherSnapshot): string {
 
 const GENERAL_POOL: ChallengePlan[] = [
   {
-    title: 'Use a reusable bag for every errand',
-    description: 'Keep one bag by the door or in your pack so a single trip needs no plastic.',
+    title: 'Bring a reusable bag to the palengke',
+    description:
+      'Keep a bayong or tote in your bag so a market or sari-sari store run needs no plastic.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'waste-reduction',
   },
   {
-    title: 'Eat one plant-based meal',
-    description: 'Build a meal around beans, grains, or vegetables instead of meat.',
-    difficulty: 'MEDIUM',
-    pointsReward: 15,
-    categorySlug: 'climate-action',
-  },
-  {
-    title: 'Turn off unused lights and devices',
-    description: 'Walk through your space and switch off anything that is not in use.',
-    difficulty: 'EASY',
-    pointsReward: 10,
-    categorySlug: 'climate-action',
-  },
-  {
-    title: 'Collect and recycle one item',
-    description: 'Pick up one piece of recyclable waste and put it in the right bin.',
+    title: 'Segregate one day of household waste',
+    description:
+      'Separate plastics, paper, and food scraps, and check what your barangay collects.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'waste-reduction',
   },
   {
-    title: 'Check a tap for leaks',
-    description: 'Inspect one tap or pipe and report or repair a drip you find.',
+    title: 'Cook a vegetable-based Filipino meal',
+    description:
+      'Use kangkong, talong, malunggay, or squash from the palengke for one meat-free meal.',
     difficulty: 'MEDIUM',
     pointsReward: 15,
+    categorySlug: 'climate-action',
+  },
+  {
+    title: 'Turn off unused fans, lights, and aircon',
+    description: 'Walk through your home and switch off appliances that nobody is using.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+    categorySlug: 'climate-action',
+  },
+  {
+    title: 'Walk or take public transport for one errand',
+    description:
+      'For a short trip, leave the car behind and walk, bike, or ride a jeepney or tricycle.',
+    difficulty: 'MEDIUM',
+    pointsReward: 15,
+    categorySlug: 'climate-action',
+  },
+  {
+    title: 'Air-dry your laundry',
+    description: 'Hang clothes under the sun or by a fan instead of running a dryer.',
+    difficulty: 'EASY',
+    pointsReward: 10,
     categorySlug: 'sustainable-living',
   },
   {
-    title: 'Learn one local recycling rule',
-    description: 'Look up what your area accepts and share the rule with someone.',
+    title: 'Water plants with rice-washing water',
+    description: 'Reuse the water from rinsing rice on your plants instead of pouring it out.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+    categorySlug: 'sustainable-living',
+  },
+  {
+    title: 'Unplug idle chargers and appliances',
+    description:
+      'Cut standby power by unplugging chargers, TVs, and rice cookers that are not in use.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+    categorySlug: 'climate-action',
+  },
+  {
+    title: 'Mend one item instead of replacing it',
+    description: 'Sew a torn bag or shirt, or fix a slipper with what you already have at home.',
+    difficulty: 'MEDIUM',
+    pointsReward: 15,
+    categorySlug: 'waste-reduction',
+  },
+  {
+    title: 'Pick up ten pieces of litter near your home',
+    description: 'Bring a bag and gloves, and clean a small patch of your street or school path.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'waste-reduction',
   },
   {
-    title: 'Share an environmental story',
-    description: 'Send one useful climate or nature story to a friend who would act on it.',
+    title: 'Learn your barangay’s waste collection schedule',
+    description:
+      'Ask or look up when recyclables and food waste are collected, then tell your household.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+    categorySlug: 'sustainable-living',
+  },
+  {
+    title: 'Share one local environmental story',
+    description: 'Send a useful story about your city or province to a friend who would act on it.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'climate-action',
@@ -115,36 +156,46 @@ const GENERAL_POOL: ChallengePlan[] = [
 
 const RAIN_POOL: ChallengePlan[] = [
   {
-    title: 'Do a 10-minute indoor declutter',
-    description: 'Clear one drawer or shelf and set aside items to reuse, donate, or recycle.',
-    difficulty: 'EASY',
-    pointsReward: 10,
-    categorySlug: 'waste-reduction',
-  },
-  {
-    title: 'Mend one item instead of replacing it',
-    description: 'Sew a seam, glue a handle, or tighten a loose part on something you already own.',
-    difficulty: 'MEDIUM',
-    pointsReward: 15,
-    categorySlug: 'waste-reduction',
-  },
-  {
-    title: 'Plan a low-waste meal',
-    description: 'Cook from what you already have and keep the leftovers for tomorrow.',
+    title: 'Harvest rainwater in a bucket',
+    description: 'Catch rain from the gutter and use it later on plants or for cleaning the floor.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'sustainable-living',
   },
   {
-    title: 'Unplug idle electronics for an hour',
-    description: 'Switch off chargers and standby devices while you work or rest.',
+    title: 'Check your household emergency kit',
+    description: 'Prepare water, a flashlight, batteries, and your documents in a waterproof bag.',
+    difficulty: 'MEDIUM',
+    pointsReward: 15,
+    categorySlug: 'sustainable-living',
+  },
+  {
+    title: 'Unplug electronics during a thunderstorm',
+    description:
+      'Switch off and unplug devices while lightning is nearby to protect them and save power.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'climate-action',
   },
   {
+    title: 'Clear leaves from a clogged gutter',
+    description:
+      'With gloves, remove leaves or plastic from a visible drain so rainwater can flow.',
+    difficulty: 'MEDIUM',
+    pointsReward: 15,
+    categorySlug: 'waste-reduction',
+  },
+  {
+    title: 'Plan a low-waste meal from what you have',
+    description: 'Cook from ingredients already at home and keep the leftovers for tomorrow.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+    categorySlug: 'sustainable-living',
+  },
+  {
     title: 'Read one local environmental story',
-    description: 'Spend a few minutes learning about an issue near you and one action it suggests.',
+    description:
+      'Spend a few minutes learning about an issue in your area and one action it suggests.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'climate-action',
@@ -153,32 +204,39 @@ const RAIN_POOL: ChallengePlan[] = [
 
 const HOT_POOL: ChallengePlan[] = [
   {
-    title: 'Shade a sunny window',
-    description: 'Close a curtain or blind during the hottest hours to cut cooling demand.',
+    title: 'Shade a sunny window at midday',
+    description: 'Close a curtain or blind during the hottest hours to reduce aircon use.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'climate-action',
   },
   {
-    title: 'Drink from a reusable bottle all day',
-    description: 'Stay hydrated without buying a single-use bottle.',
+    title: 'Drink from a reusable tumbler all day',
+    description: 'Stay hydrated without buying a single-use plastic bottle.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'sustainable-living',
   },
   {
-    title: 'Water a plant in the early morning',
-    description: 'Water before the heat peaks so less moisture evaporates.',
+    title: 'Water plants in the early morning or evening',
+    description: 'Water when the sun is weak so less moisture evaporates.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'biodiversity',
   },
   {
-    title: 'Skip one car trip',
-    description: 'Walk, cycle, or combine the errand with public transport instead.',
-    difficulty: 'MEDIUM',
-    pointsReward: 15,
+    title: 'Set aircon to 25°C and use a fan',
+    description: 'Each degree higher saves energy while a fan keeps the room comfortable.',
+    difficulty: 'EASY',
+    pointsReward: 10,
     categorySlug: 'climate-action',
+  },
+  {
+    title: 'Wear a hat and carry an umbrella',
+    description: 'Protect yourself from the heat index without turning to more aircon.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+    categorySlug: 'sustainable-living',
   },
 ];
 
@@ -215,25 +273,34 @@ const COLD_POOL: ChallengePlan[] = [
 
 const WINDY_POOL: ChallengePlan[] = [
   {
-    title: 'Secure loose outdoor items',
-    description: 'Bring in or tie down anything that could blow away or become litter.',
+    title: 'Secure loose items outside',
+    description:
+      'Bring in or tie down anything that could blow away during strong wind or a typhoon.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'climate-action',
   },
   {
     title: 'Air-dry laundry indoors',
-    description: 'Use a rack instead of a dryer while the wind makes outdoor drying unreliable.',
+    description: 'Use a rack instead of a dryer while wind makes outdoor drying unreliable.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'climate-action',
   },
   {
-    title: 'Inspect a tree or plant for storm damage',
+    title: 'Inspect a plant for storm damage',
     description: 'Check one nearby plant for broken branches or loose supports.',
     difficulty: 'EASY',
     pointsReward: 10,
     categorySlug: 'biodiversity',
+  },
+  {
+    title: 'Check on a neighbor or family member',
+    description:
+      'Send a message or knock to make sure someone nearby is safe and has what they need.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+    categorySlug: 'sustainable-living',
   },
 ];
 
@@ -250,7 +317,7 @@ const SUNNY_POOL: ChallengePlan[] = [
     description: 'Take a bag and gloves and collect one small patch of litter.',
     difficulty: 'MEDIUM',
     pointsReward: 15,
-    categorySlug: 'climate-action',
+    categorySlug: 'waste-reduction',
   },
   {
     title: 'Tend or plant a native plant',

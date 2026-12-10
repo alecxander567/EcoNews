@@ -56,5 +56,7 @@ describe('AI challenge generation', () => {
     expect(prompt).toContain('31°C high');
     expect(prompt).toContain('climate-action');
     expect(prompt).toContain('"challenges"');
+    expect(prompt).toContain('Philippines');
+    expect(prompt).toContain('Never use HARD');
   });
 });

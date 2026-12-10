@@ -103,6 +103,11 @@ export interface CreateCommunityInput {
   requiresPostApproval?: boolean;
 }
 
+/** An image selected on the device, ready for a multipart upload. */
+export interface CommunityImageAsset {
+  uri: string;
+}
+
 export interface CreateCommunityPostInput {
   title?: string;
   sourceUrl?: string;

@@ -3,6 +3,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "../../../components/ui/Screen";
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
 import { HttpError } from "../../../lib/api/client";
 import {
@@ -15,7 +16,6 @@ import {
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { ReportAction } from "../../reports/components/ReportAction";
 import { useReportTarget } from "../../reports/hooks/useReportTarget";
-import { CommunityAuthorAvatar } from "../components/CommunityAuthorAvatar";
 import { CommunityComments } from "../components/CommunityComments";
 import { CommunityPostMedia } from "../components/CommunityPostMedia";
 import {
@@ -133,7 +133,7 @@ export function CommunityPostScreen() {
         <View style={styles.post}>
           <View style={styles.postHeader}>
             <View style={styles.postIdentity}>
-              <CommunityAuthorAvatar
+              <UserAvatar
                 name={data.author?.displayName || "Community member"}
                 avatarUrl={data.author?.avatarUrl ?? null}
                 size={44}

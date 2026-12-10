@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import { authenticate } from '../auth/auth.middleware';
+import { createImageUploadMiddleware } from '../../shared/middleware/image-upload.middleware';
 import { communityWriteRateLimiter } from '../../shared/middleware/rate-limit.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
 import {
@@ -33,6 +34,7 @@ import {
   updateCommunityPostComment,
   updateMemberRole,
   updateMemberStatus,
+  uploadCommunityCover,
   voteOnCommunityPost,
 } from './communities.controller';
 import {
@@ -134,6 +136,15 @@ communitiesRouter.post(
   communityWriteRateLimiter,
   validate(communityIdParamsSchema, 'params', 'params'),
   joinCommunity,
+);
+
+communitiesRouter.post(
+  '/:communityId/cover',
+  authenticate,
+  communityWriteRateLimiter,
+  validate(communityIdParamsSchema, 'params', 'params'),
+  createImageUploadMiddleware('cover'),
+  uploadCommunityCover,
 );
 
 communitiesRouter.get(

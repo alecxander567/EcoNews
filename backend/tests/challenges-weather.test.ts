@@ -61,4 +61,16 @@ describe('weather challenge generation', () => {
       expect(allowed.has(plan.categorySlug)).toBe(true);
     }
   });
+
+  it('keeps every fallback challenge doable by a normal person', () => {
+    const plans = buildWeatherChallenges(
+      weather({ weatherCode: 95, temperatureMaxC: 34, precipitationProbabilityMax: 90 }),
+      '2026-12-06',
+    );
+
+    for (const plan of plans) {
+      expect(['EASY', 'MEDIUM']).toContain(plan.difficulty);
+      expect(plan.pointsReward).toBeLessThanOrEqual(25);
+    }
+  });
 });

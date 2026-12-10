@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import {
   radius,
   spacing,
@@ -67,13 +68,30 @@ export function NotificationRow({
         pressed && styles.pressed,
       ]}
     >
-      <View style={styles.iconCircle}>
-        <Ionicons
-          name={icons[notification.type]}
-          size={20}
-          color={colors.primary}
-        />
-      </View>
+      {notification.actor ? (
+        <View style={styles.avatarWrap}>
+          <UserAvatar
+            name={notification.actor.displayName || notification.actor.username}
+            avatarUrl={notification.actor.avatarUrl}
+            size={40}
+          />
+          <View style={styles.typeBadge}>
+            <Ionicons
+              name={icons[notification.type]}
+              size={10}
+              color={colors.onPrimary}
+            />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.iconCircle}>
+          <Ionicons
+            name={icons[notification.type]}
+            size={20}
+            color={colors.primary}
+          />
+        </View>
+      )}
 
       <View style={styles.body}>
         <Text
@@ -120,6 +138,21 @@ const createStyles = (colors: ThemeColors) =>
       height: 40,
       borderRadius: 20,
       backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarWrap: {
+      width: 40,
+      height: 40,
+    },
+    typeBadge: {
+      position: "absolute",
+      right: -4,
+      bottom: -4,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: colors.primary,
       alignItems: "center",
       justifyContent: "center",
     },

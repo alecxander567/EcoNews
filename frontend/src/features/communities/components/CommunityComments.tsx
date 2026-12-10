@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { RetryButton } from "../../../components/ui/RetryButton";
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import {
   radius,
   spacing,
@@ -287,6 +288,11 @@ export function CommunityComments({
                   style={styles.commentBody}
                 >
                   <View style={styles.commentHeader}>
+                    <UserAvatar
+                      name={author}
+                      avatarUrl={comment.author?.avatarUrl}
+                      size={28}
+                    />
                     <View style={styles.commentIdentity}>
                       <Text style={styles.author}>{author}</Text>
                       {username ? (

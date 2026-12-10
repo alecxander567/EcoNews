@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Pressable,
   StyleSheet,
   Switch,
@@ -18,6 +19,7 @@ import {
   ErrorState,
   LoadingState,
 } from "../../../components/ui/StateViews";
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import {
   radius,
   spacing,
@@ -58,6 +60,18 @@ function CommunityRow({ community }: { community: Community }) {
       }
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
+      {community.coverUrl ? (
+        <Image
+          source={{ uri: community.coverUrl }}
+          style={styles.coverThumb}
+          accessibilityLabel={`${community.name} cover photo`}
+        />
+      ) : (
+        <View style={[styles.coverThumb, styles.coverThumbFallback]}>
+          <Ionicons name="leaf-outline" size={22} color={colors.primary} />
+        </View>
+      )}
+
       <View style={styles.rowInfo}>
         <Text style={styles.name} numberOfLines={1}>
           {community.name}
@@ -321,6 +335,14 @@ export function CommunitiesScreen() {
 
                   return (
                     <View key={invitation.id} style={styles.invitationRow}>
+                      <UserAvatar
+                        name={
+                          invitation.inviter.displayName ||
+                          invitation.inviter.username
+                        }
+                        avatarUrl={invitation.inviter.avatarUrl}
+                        size={36}
+                      />
                       <View style={styles.invitationInfo}>
                         <Text style={styles.invitationTitle} numberOfLines={1}>
                           {invitation.community.name}
@@ -620,6 +642,16 @@ const createStyles = (colors: ThemeColors) =>
     rowInfo: {
       flex: 1,
       gap: spacing.xs,
+    },
+    coverThumb: {
+      width: 56,
+      height: 56,
+      borderRadius: radius.sm,
+      backgroundColor: colors.accent,
+    },
+    coverThumbFallback: {
+      alignItems: "center",
+      justifyContent: "center",
     },
     name: {
       fontSize: 16,

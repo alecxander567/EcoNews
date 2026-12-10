@@ -293,53 +293,95 @@ const CHALLENGE_CATEGORIES: SeedChallengeCategory[] = [
 const CHALLENGE_TEMPLATES: SeedChallengeTemplate[] = [
   {
     categorySlug: 'waste-reduction',
-    title: 'Carry a reusable water bottle',
-    description: 'Skip single-use plastic bottles for a full day.',
+    title: 'Bring a reusable bag to the palengke',
+    description: 'Use a bayong or tote for market and sari-sari store runs.',
     difficulty: 'EASY',
     pointsReward: 10,
   },
   {
     categorySlug: 'waste-reduction',
-    title: 'Use a reusable shopping bag',
-    description: 'Bring your own bags when grocery shopping.',
+    title: 'Segregate your household waste',
+    description: 'Separate plastics, paper, and food scraps before collection day.',
     difficulty: 'EASY',
     pointsReward: 10,
   },
   {
-    categorySlug: 'climate-action',
-    title: 'Eat one plant-based meal',
-    description: 'Prepare and enjoy a fully plant-based meal.',
+    categorySlug: 'waste-reduction',
+    title: 'Skip single-use plastic for one meal',
+    description: 'Bring your own utensils or decline plastic cutlery and straws.',
     difficulty: 'EASY',
+    pointsReward: 10,
+  },
+  {
+    categorySlug: 'waste-reduction',
+    title: 'Mend one item instead of replacing it',
+    description: 'Repair a torn bag, shirt, or slipper with what you have at home.',
+    difficulty: 'MEDIUM',
     pointsReward: 15,
   },
   {
     categorySlug: 'climate-action',
-    title: 'Walk or bike instead of driving',
-    description: 'Choose active transport for a trip under 3 km.',
+    title: 'Cook a vegetable-based Filipino meal',
+    description:
+      'Make a meat-free dish with kangkong, talong, malunggay, or squash from the palengke.',
     difficulty: 'MEDIUM',
-    pointsReward: 20,
+    pointsReward: 15,
   },
   {
-    categorySlug: 'biodiversity',
-    title: 'Plant a native plant or tree',
-    description: 'Add a native plant to support local pollinators.',
-    difficulty: 'MEDIUM',
-    pointsReward: 25,
-  },
-  {
-    categorySlug: 'sustainable-living',
-    title: 'Air-dry your laundry',
-    description: 'Skip the dryer and hang clothes to dry.',
+    categorySlug: 'climate-action',
+    title: 'Turn off unused fans, lights, and aircon',
+    description: 'Switch off appliances that nobody is using.',
     difficulty: 'EASY',
     pointsReward: 10,
   },
   {
     categorySlug: 'climate-action',
-    title: 'Switch to LED lighting',
-    description: 'Replace an incandescent bulb with an LED.',
+    title: 'Walk or take public transport for one errand',
+    description: 'Leave the car for a short trip and walk, bike, or ride a jeepney or tricycle.',
     difficulty: 'MEDIUM',
-    pointsReward: 20,
+    pointsReward: 15,
   },
+  {
+    categorySlug: 'sustainable-living',
+    title: 'Air-dry your laundry',
+    description: 'Hang clothes under the sun or by a fan instead of using a dryer.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+  },
+  {
+    categorySlug: 'sustainable-living',
+    title: 'Water plants with rice-washing water',
+    description: 'Reuse the water from rinsing rice on your plants.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+  },
+  {
+    categorySlug: 'sustainable-living',
+    title: 'Learn your barangay waste schedule',
+    description: 'Find out when recyclables and food waste are collected and tell your household.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+  },
+  {
+    categorySlug: 'biodiversity',
+    title: 'Tend a plant at home',
+    description: 'Water, weed, or repot a plant that feeds local pollinators.',
+    difficulty: 'EASY',
+    pointsReward: 10,
+  },
+];
+
+/**
+ * Generic templates from earlier seeds. They are deactivated instead of deleted
+ * because past daily challenges may still reference them.
+ */
+const RETIRED_CHALLENGE_TITLES = [
+  'Carry a reusable water bottle',
+  'Use a reusable shopping bag',
+  'Eat one plant-based meal',
+  'Walk or bike instead of driving',
+  'Plant a native plant or tree',
+  'Switch to LED lighting',
 ];
 
 async function seedChallenges(): Promise<void> {
@@ -358,6 +400,11 @@ async function seedChallenges(): Promise<void> {
     select: { id: true, slug: true },
   });
   const categoryBySlug = new Map(categories.map((category) => [category.slug, category.id]));
+
+  await prisma.challengeTemplate.updateMany({
+    where: { title: { in: RETIRED_CHALLENGE_TITLES } },
+    data: { isActive: false },
+  });
 
   for (const template of CHALLENGE_TEMPLATES) {
     const categoryId = categoryBySlug.get(template.categorySlug);

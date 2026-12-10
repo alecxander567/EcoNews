@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +13,7 @@ import {
 
 import { Screen } from "../../../components/ui/Screen";
 import { RetryButton } from "../../../components/ui/RetryButton";
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import {
   radius,
   spacing,
@@ -21,8 +23,8 @@ import {
 } from "../../../theme";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { useOpenCommunityConversation } from "../../messaging/hooks/useMessaging";
-import { CommunityAuthorAvatar } from "../components/CommunityAuthorAvatar";
 import { CommunityPostMedia } from "../components/CommunityPostMedia";
+import { useCommunityCoverPicker } from "../hooks/useCommunityCoverPicker";
 import {
   useCommunity,
   useCommunityPosts,
@@ -105,7 +107,7 @@ function PostRow({
     <View style={styles.post}>
       <View style={styles.postHeader}>
         <View style={styles.postIdentity}>
-          <CommunityAuthorAvatar
+          <UserAvatar
             name={authorName}
             avatarUrl={post.author?.avatarUrl ?? null}
           />
@@ -222,6 +224,7 @@ export function CommunityDetailScreen() {
   const posts = useCommunityPosts(communityId);
   const join = useJoinCommunity(communityId);
   const openChat = useOpenCommunityConversation();
+  const cover = useCommunityCoverPicker(communityId);
   const { data: user } = useCurrentUser();
 
   if (community.isPending && !community.data) {
@@ -265,6 +268,7 @@ export function CommunityDetailScreen() {
   const isBanned = data.viewer.status === "BANNED";
   const canModerate =
     role === "OWNER" || role === "ADMIN" || role === "MODERATOR";
+  const canManage = role === "OWNER" || role === "ADMIN";
   const canReview = canModerate && data.requiresPostApproval;
 
   return (
@@ -275,6 +279,68 @@ export function CommunityDetailScreen() {
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.header}>
+            <View style={styles.cover}>
+              {data.coverUrl ? (
+                <Image
+                  source={{ uri: data.coverUrl }}
+                  style={styles.coverImage}
+                  accessibilityLabel={`${data.name} cover photo`}
+                />
+              ) : (
+                <View style={[styles.coverImage, styles.coverPlaceholder]}>
+                  <Ionicons
+                    name="image-outline"
+                    size={30}
+                    color={colors.textMuted}
+                  />
+                  <Text style={styles.coverPlaceholderText}>
+                    No cover photo yet
+                  </Text>
+                </View>
+              )}
+
+              {canManage ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    data.coverUrl
+                      ? "Change the community cover photo"
+                      : "Add a community cover photo"
+                  }
+                  accessibilityState={{
+                    busy: cover.isBusy,
+                    disabled: cover.isBusy,
+                  }}
+                  disabled={cover.isBusy}
+                  onPress={() => void cover.chooseCover()}
+                  style={({ pressed }) => [
+                    styles.coverButton,
+                    cover.isBusy && styles.disabled,
+                    pressed && !cover.isBusy && styles.pressed,
+                  ]}
+                >
+                  {cover.isBusy ? (
+                    <ActivityIndicator size="small" color={colors.onPrimary} />
+                  ) : (
+                    <>
+                      <Ionicons
+                        name="camera-outline"
+                        size={16}
+                        color={colors.onPrimary}
+                      />
+                      <Text style={styles.coverButtonLabel}>
+                        {data.coverUrl ? "Change cover" : "Add cover"}
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+              ) : null}
+            </View>
+
+            {cover.errorMessage ? (
+              <Text style={styles.formError}>{cover.errorMessage}</Text>
+            ) : null}
+
             <Text style={styles.headline}>{data.name}</Text>
             <Text style={styles.subtitle}>
               {data.description ?? "A public EcoNews community."}
@@ -444,7 +510,7 @@ export function CommunityDetailScreen() {
                 </Pressable>
               ) : null}
 
-              {role === "OWNER" || role === "ADMIN" ? (
+              {canManage ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Invite your friends to this community"
@@ -468,7 +534,7 @@ export function CommunityDetailScreen() {
                 </Pressable>
               ) : null}
 
-              {role === "OWNER" || role === "ADMIN" ? (
+              {canManage ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Manage pending community invitations"
@@ -622,6 +688,50 @@ const createStyles = (colors: ThemeColors) =>
     header: {
       gap: spacing.sm,
       marginBottom: spacing.sm,
+    },
+    cover: {
+      position: "relative",
+      borderRadius: radius.md,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    coverImage: {
+      width: "100%",
+      height: 140,
+    },
+    coverPlaceholder: {
+      alignItems: "center",
+      justifyContent: "center",
+      gap: spacing.xs,
+      backgroundColor: colors.surfaceMuted,
+    },
+    coverPlaceholderText: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    coverButton: {
+      position: "absolute",
+      right: spacing.sm,
+      bottom: spacing.sm,
+      minHeight: 36,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.sm,
+      backgroundColor: colors.primary,
+    },
+    coverButtonLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.onPrimary,
+    },
+    formError: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.danger,
     },
     headline: {
       fontSize: 28,

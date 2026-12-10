@@ -1,6 +1,9 @@
+import { File } from "expo-file-system";
+
 import { request } from "../../../lib/api/client";
 import type {
   Community,
+  CommunityImageAsset,
   CommunityInvitation,
   CommunityMember,
   CommunityPost,
@@ -38,6 +41,21 @@ export const communitiesService = {
 
   createCommunity(input: CreateCommunityInput): Promise<Community> {
     return request<Community>("/communities", { method: "POST", body: input });
+  },
+
+  uploadCover(
+    communityId: string,
+    asset: CommunityImageAsset,
+  ): Promise<Community> {
+    const form = new FormData();
+    // Expo's fetch only serializes strings, Blobs, and expo-file-system files;
+    // React Native's `{ uri, name, type }` part is rejected.
+    form.append("cover", new File(asset.uri));
+
+    return request<Community>(
+      `/communities/${encodeURIComponent(communityId)}/cover`,
+      { method: "POST", form },
+    );
   },
 
   joinCommunity(communityId: string): Promise<Community> {

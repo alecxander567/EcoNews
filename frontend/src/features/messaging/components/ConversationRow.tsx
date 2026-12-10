@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 import {
   radius,
   spacing,
@@ -14,6 +15,7 @@ import {
   conversationTitle,
   formatConversationTime,
   messagePreview,
+  otherParticipants,
 } from "../utils/format";
 
 interface ConversationRowProps {
@@ -30,7 +32,10 @@ export function ConversationRow({
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const title = conversationTitle(conversation, viewerId);
-  const initial = title.trim().charAt(0).toUpperCase() || "E";
+  const avatarUrl =
+    conversation.type === "COMMUNITY"
+      ? undefined
+      : otherParticipants(conversation, viewerId)[0]?.avatarUrl;
   const lastMessageAt = conversation.lastMessage?.createdAt;
 
   return (
@@ -40,9 +45,7 @@ export function ConversationRow({
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <View style={styles.avatar}>
-        <Text style={styles.avatarLetter}>{initial}</Text>
-      </View>
+      <UserAvatar name={title} avatarUrl={avatarUrl} size={44} />
 
       <View style={styles.body}>
         <View style={styles.titleRow}>
@@ -97,21 +100,6 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
       backgroundColor: colors.surface,
       padding: spacing.md,
-    },
-    avatar: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      backgroundColor: colors.accent,
-      borderWidth: 1,
-      borderColor: colors.secondary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    avatarLetter: {
-      fontSize: 18,
-      fontWeight: "800",
-      color: colors.primary,
     },
     body: {
       flex: 1,

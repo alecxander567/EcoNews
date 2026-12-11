@@ -2,7 +2,7 @@ import { env } from '../../config/env';
 import { GoogleAiTextGenerator } from './google-ai.provider';
 import type { AiTextGenerator } from './ai.types';
 
-export type { AiTextGenerator, AiTextRequest } from './ai.types';
+export type { AiGroundedResult, AiSourceLink, AiTextGenerator, AiTextRequest } from './ai.types';
 
 function createAiTextGenerator(): AiTextGenerator {
   return new GoogleAiTextGenerator({

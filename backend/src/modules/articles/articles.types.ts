@@ -92,6 +92,16 @@ export interface ArticleDetailDto extends ArticleListItemDto {
   stats: ArticleDetailStatsDto;
 }
 
+export interface ArticleActionSourceDto {
+  title: string;
+  url: string;
+}
+
+export interface ArticleActionDto {
+  text: string;
+  sources: ArticleActionSourceDto[];
+}
+
 export interface ArticleQuery {
   category?: string;
   search?: string;

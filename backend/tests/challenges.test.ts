@@ -140,6 +140,7 @@ describe('Daily challenges', () => {
             categorySlug: 'climate-action',
           })),
         }),
+      generateGroundedText: async () => ({ status: 'failure', reason: 'not_configured' }),
     });
     const user = await createUser();
 

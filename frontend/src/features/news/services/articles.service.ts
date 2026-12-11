@@ -1,6 +1,7 @@
 import { request } from "../../../lib/api/client";
 import type {
   Article,
+  ArticleAction,
   ArticleCategory,
   ArticleDetail,
   ArticleQuery,
@@ -24,6 +25,13 @@ export const articlesService = {
     return request<ArticleDetail>(`/articles/${encodeURIComponent(id)}`, {
       signal,
     });
+  },
+
+  getAction(id: string, signal?: AbortSignal): Promise<ArticleAction> {
+    return request<ArticleAction>(
+      `/articles/${encodeURIComponent(id)}/action`,
+      { signal },
+    );
   },
 
   listCategories(signal?: AbortSignal): Promise<ArticleCategory[]> {

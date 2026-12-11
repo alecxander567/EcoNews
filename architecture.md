@@ -441,6 +441,8 @@ CREATE TABLE articles (
   image_url TEXT,
   publisher_name VARCHAR(200),
   published_at TIMESTAMPTZ,
+  action_note TEXT,
+  action_sources JSON,
   status article_status NOT NULL DEFAULT 'PUBLISHED',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()

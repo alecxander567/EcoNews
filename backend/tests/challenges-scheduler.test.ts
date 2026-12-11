@@ -52,6 +52,7 @@ beforeEach(async () => {
     name: 'test-ai',
     isConfigured: () => false,
     generateText: async () => '',
+    generateGroundedText: async () => ({ status: 'failure', reason: 'not_configured' }),
   });
 });
 

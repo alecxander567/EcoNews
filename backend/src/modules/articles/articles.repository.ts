@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 
 import { prisma } from '../../infrastructure/database/prisma';
 import {
@@ -10,9 +10,33 @@ import {
   type ArticleListRecord,
   type ArticleQuery,
   type Paginated,
+  type ArticleActionSourceDto,
   type UserInterestArticleRecord,
   type UserInterestViewRecord,
 } from './articles.types';
+
+function parseActionSources(value: Prisma.JsonValue | null): ArticleActionSourceDto[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .flatMap((entry) => {
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+        return [];
+      }
+
+      const title = 'title' in entry ? entry.title : null;
+      const url = 'url' in entry ? entry.url : null;
+
+      if (typeof title !== 'string' || typeof url !== 'string') {
+        return [];
+      }
+
+      return [{ title, url }];
+    })
+    .slice(0, 5);
+}
 
 function buildWhere(query: ArticleQuery): Prisma.ArticleWhereInput {
   const where: Prisma.ArticleWhereInput = { status: 'PUBLISHED' };
@@ -95,6 +119,77 @@ export const articlesRepository = {
       where: { id, status: 'PUBLISHED' },
       include: articleDetailInclude(viewerId),
     });
+  },
+
+  async findActionContext(id: string): Promise<{
+    title: string;
+    summary: string | null;
+    excerpt: string | null;
+    actionNote: string | null;
+    actionSources: ArticleActionSourceDto[];
+    categories: Array<{ name: string; slug: string }>;
+  } | null> {
+    const article = await prisma.article.findFirst({
+      where: { id, status: 'PUBLISHED' },
+      select: {
+        title: true,
+        summary: true,
+        contentExcerpt: true,
+        actionNote: true,
+        actionSources: true,
+        categoryAssignments: {
+          select: { category: { select: { name: true, slug: true } } },
+        },
+      },
+    });
+
+    if (!article) {
+      return null;
+    }
+
+    return {
+      title: article.title,
+      summary: article.summary,
+      excerpt: article.contentExcerpt,
+      actionNote: article.actionNote,
+      actionSources: parseActionSources(article.actionSources),
+      categories: article.categoryAssignments.map((assignment) => assignment.category),
+    };
+  },
+
+  /** Writes the note only when none exists, so concurrent requests keep one canonical text. */
+  async saveActionNoteIfEmpty(
+    id: string,
+    note: string,
+    sources: ArticleActionSourceDto[],
+  ): Promise<void> {
+    await prisma.article.updateMany({
+      where: { id, actionNote: null },
+      data: {
+        actionNote: note,
+        // Sources are plain JSON objects and are re-validated by parseActionSources.
+        actionSources:
+          sources.length > 0 ? (sources as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+      },
+    });
+  },
+
+  async findActionNote(
+    id: string,
+  ): Promise<{ text: string; sources: ArticleActionSourceDto[] } | null> {
+    const article = await prisma.article.findUnique({
+      where: { id },
+      select: { actionNote: true, actionSources: true },
+    });
+
+    if (!article?.actionNote) {
+      return null;
+    }
+
+    return {
+      text: article.actionNote,
+      sources: parseActionSources(article.actionSources),
+    };
   },
 
   async existsPublishedById(id: string): Promise<boolean> {

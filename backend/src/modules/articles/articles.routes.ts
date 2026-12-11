@@ -7,7 +7,13 @@ import {
 } from '../../shared/middleware/rate-limit.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
 import { authenticate, optionalAuthenticate } from '../auth/auth.middleware';
-import { getArticle, listArticles, listBookmarks, listCategories } from './articles.controller';
+import {
+  getArticle,
+  getArticleAction,
+  listArticles,
+  listBookmarks,
+  listCategories,
+} from './articles.controller';
 import {
   addArticleBookmark,
   createArticleComment,
@@ -140,4 +146,10 @@ articlesRouter.delete(
   removeArticleBookmark,
 );
 
+articlesRouter.get(
+  '/:id/action',
+  optionalAuthenticate,
+  articlePreviewRateLimiter,
+  getArticleAction,
+);
 articlesRouter.get('/:id', optionalAuthenticate, getArticle);

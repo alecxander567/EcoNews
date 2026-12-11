@@ -23,6 +23,7 @@ import { HttpError } from "../../../lib/api/client";
 import { useCurrentUser } from "../../auth/hooks/useCurrentUser";
 import { ReportAction } from "../../reports/components/ReportAction";
 import { useReportTarget } from "../../reports/hooks/useReportTarget";
+import { ArticleActionSection } from "../components/ArticleActionSection";
 import { ArticleComments } from "../components/ArticleComments";
 import { ArticleReactions } from "../components/ArticleReactions";
 import { useArticleVote } from "../hooks/useArticleVote";
@@ -159,6 +160,8 @@ export function ArticleScreen() {
             ))}
           </>
         ) : null}
+
+        <ArticleActionSection articleId={article.id} />
 
         <Pressable
           onPress={() => void WebBrowser.openBrowserAsync(article.canonicalUrl)}

@@ -23,6 +23,7 @@ import {
 import { useFriends } from "../../friends/hooks/useFriends";
 import type { Friend } from "../../friends/types/friends";
 import {
+  useCommunityInvitations,
   useCommunityMembers,
   useInviteToCommunity,
 } from "../hooks/useCommunities";
@@ -55,7 +56,11 @@ function FriendRow({
       </View>
 
       {invited ? (
-        <View style={styles.invited}>
+        <View
+          accessible
+          accessibilityLabel={`${name} has already been invited`}
+          style={styles.invited}
+        >
           <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
           <Text style={styles.invitedLabel}>Invited</Text>
         </View>
@@ -93,11 +98,17 @@ export function CommunityInviteFriendsScreen() {
 
   const friends = useFriends({ page: 1, limit: 50 });
   const members = useCommunityMembers(communityId);
+  const invitations = useCommunityInvitations(communityId);
   const invite = useInviteToCommunity(communityId);
   const [invitedIds, setInvitedIds] = useState<Set<string>>(new Set());
 
   const memberIds = new Set(
     (members.data?.items ?? []).map((item) => item.userId),
+  );
+  const pendingInviteeIds = new Set(
+    (invitations.data?.items ?? [])
+      .filter((invitation) => invitation.status === "PENDING")
+      .map((invitation) => invitation.invitee.userId),
   );
   const candidates = (friends.data?.items ?? []).filter(
     (friend) => !memberIds.has(friend.userId),
@@ -117,7 +128,7 @@ export function CommunityInviteFriendsScreen() {
               member only after they accept.
             </Text>
 
-            {friends.isPending || members.isPending ? (
+            {friends.isPending || members.isPending || invitations.isPending ? (
               <ActivityIndicator color={colors.primary} />
             ) : null}
 
@@ -147,7 +158,8 @@ export function CommunityInviteFriendsScreen() {
           </View>
         }
         renderItem={({ item }) => {
-          const invited = invitedIds.has(item.userId);
+          const invited =
+            invitedIds.has(item.userId) || pendingInviteeIds.has(item.userId);
           const isInviting =
             invite.isPending && invite.variables?.inviteeId === item.userId;
 

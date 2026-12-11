@@ -54,6 +54,16 @@ export interface ArticleDetail extends Article {
   stats: ArticleDetailStats;
 }
 
+export interface ArticleActionSource {
+  title: string;
+  url: string;
+}
+
+export interface ArticleAction {
+  text: string;
+  sources: ArticleActionSource[];
+}
+
 export interface UrlPreview {
   url: string;
   canonicalUrl: string;

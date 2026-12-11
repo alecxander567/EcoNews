@@ -89,6 +89,15 @@ describe('article action generation', () => {
     expect(parseArticleAction('x'.repeat(1_201))).toBeNull();
   });
 
+  it('drops a trailing partial sentence when the model is cut off', () => {
+    expect(parseArticleAction('Plant native trees with your neighbors. Bring gloves and')).toBe(
+      'Plant native trees with your neighbors.',
+    );
+
+    // A response that never produced a complete sentence is unusable.
+    expect(parseArticleAction('Plant native trees with your neighbors and bring')).toBeNull();
+  });
+
   it('falls back to citizen guidance for environmental topics and a summary otherwise', () => {
     expect(
       buildFallbackArticleAction({
@@ -119,6 +128,28 @@ describe('article action generation', () => {
     expect(summaryFallback).toContain('opening-weekend records');
     expect(summaryFallback).not.toContain('government');
     expect(summaryFallback).not.toContain('EcoNews');
+  });
+
+  it('never builds a fallback from a summary that stops mid-sentence', () => {
+    const environmental = buildFallbackArticleAction({
+      title: 'Barangay river clean-up',
+      summary:
+        'Residents removed two tons of plastic from the river and then they continued to clean the',
+      excerpt: null,
+      categories: [{ name: 'Community', slug: 'community' }],
+    });
+
+    expect(environmental).toContain('As a citizen');
+    expect(environmental).not.toContain('two tons');
+
+    const other = buildFallbackArticleAction({
+      title: 'New film tops the box office',
+      summary: 'A local film broke opening-weekend records and then the studio',
+      excerpt: null,
+      categories: [{ name: 'Entertainment', slug: 'entertainment' }],
+    });
+
+    expect(other).toBe('A short summary is not available for this story right now.');
   });
 });
 

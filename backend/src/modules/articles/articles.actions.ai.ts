@@ -24,6 +24,29 @@ function clip(value: string, maxLength: number): string {
   return trimmed.length <= maxLength ? trimmed : `${trimmed.slice(0, maxLength - 1)}…`;
 }
 
+const SENTENCE_END_PATTERN = /[.!?](?:["'”’)\]]+)?(?=\s|$)/g;
+
+/** Keeps everything up to the last complete sentence, dropping a cut-off tail. */
+function trimToCompleteSentences(value: string): string {
+  const trimmed = value.trim();
+  let end = -1;
+
+  for (const match of trimmed.matchAll(SENTENCE_END_PATTERN)) {
+    end = (match.index ?? 0) + match[0].length;
+  }
+
+  return end >= 0 ? trimmed.slice(0, end).trim() : '';
+}
+
+/**
+ * Clips source text to a length budget without leaving a half-finished
+ * sentence behind. Truncated provider text returns an empty string.
+ */
+function clipToCompleteSentences(value: string, maxLength: number): string {
+  const trimmed = value.trim();
+  return trimToCompleteSentences(trimmed.slice(0, maxLength));
+}
+
 const CATEGORY_FALLBACK_ACTIONS: Record<string, string> = {
   community:
     'As a citizen, you can join local clean-ups, support neighbors who are organizing, and share verified updates with your barangay.',
@@ -63,16 +86,16 @@ export function buildFallbackArticleAction(context: ArticleActionContext): strin
 
   if (isCitizenActionTopic(context.categories)) {
     return [
-      suppliedSummary ? clip(suppliedSummary, 280) : '',
+      suppliedSummary ? clipToCompleteSentences(suppliedSummary, 280) : '',
       fallbackActionFor(context.categories),
     ]
       .filter(Boolean)
       .join(' ');
   }
 
-  return suppliedSummary
-    ? clip(suppliedSummary, 360)
-    : 'A short summary is not available for this story right now.';
+  const completeSummary = suppliedSummary ? clipToCompleteSentences(suppliedSummary, 360) : '';
+
+  return completeSummary || 'A short summary is not available for this story right now.';
 }
 
 export function buildArticleActionPrompt(context: ArticleActionContext): string {
@@ -90,20 +113,34 @@ export function buildArticleActionPrompt(context: ArticleActionContext): string 
     'If it is environmental: use Google Search to research the specific responses already underway. Name the concrete project, program, policy, law, or initiative and who is running it — a government agency, local government unit, NGO, community group, scientist, or company. Cover all types of actors, not only the government. Then give 1-2 specific, safe actions the reader can take. Do not invent project names, agencies, laws, dates, budgets, or statistics. If you cannot verify a specific project, say so plainly and give general guidance. Make the note clearly about this article, not a generic environmental message.',
     'If it is not environmental (for example entertainment, sports, celebrity, lifestyle, business, or general politics): do not give environmental advice and do not mention government projects. Write a clear, neutral 2-3 sentence summary of the article instead.',
     'Use 3-5 sentences and at most 120 words. Be specific and concrete.',
+    'The summary and excerpt may be cut off mid-sentence. Never continue or complete cut-off text, and stop at a complete sentence instead of writing a half-finished one.',
     'Do not mention EcoNews, do not ask the reader to follow EcoNews, and do not add a closing promotional line.',
     'Return plain text only. No JSON, no markdown fences, no headings, and no extra commentary.',
   ].join('\n');
 }
 
-/** Normalizes the model's plain-text response, returning null when unusable. */
+/**
+ * Normalizes the model's plain-text response, returning null when unusable.
+ * A response cut off mid-sentence is trimmed back to its last complete
+ * sentence so incomplete notes are never stored or shown.
+ */
 export function parseArticleAction(text: string): string | null {
   const normalized = text.replace(/\s+/g, ' ').trim();
 
-  if (normalized.length < 20 || normalized.length > MAX_NOTE_LENGTH) {
+  if (!normalized) {
     return null;
   }
 
-  return normalized;
+  const bounded =
+    normalized.length > MAX_NOTE_LENGTH
+      ? trimToCompleteSentences(normalized.slice(0, MAX_NOTE_LENGTH))
+      : trimToCompleteSentences(normalized);
+
+  if (bounded.length < 20 || bounded.length > MAX_NOTE_LENGTH) {
+    return null;
+  }
+
+  return bounded;
 }
 
 /**

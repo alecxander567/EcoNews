@@ -15,6 +15,7 @@ import {
 } from './url-preview.fetcher';
 
 export type { NewsProvider, NewsSourceConfig } from './news.types';
+export { UrlUpstreamError } from './url-preview.fetcher';
 
 /**
  * Provider selection. `externalSourceKey` names the adapter so one database row
@@ -73,6 +74,55 @@ export function urlPreviewOptions(): FetchUrlPreviewOptions {
   };
 }
 
-export function previewExternalUrl(rawUrl: string): Promise<UrlPreviewResult> {
-  return fetchUrlPreview(rawUrl, urlPreviewOptions());
+const PREVIEW_CACHE_TTL_MS = 10 * 60_000;
+const PREVIEW_CACHE_MAX_ENTRIES = 500;
+
+interface CachedPreview {
+  expiresAt: number;
+  result: UrlPreviewResult;
+}
+
+const previewCache = new Map<string, CachedPreview>();
+
+/** Test seam: the preview cache is process-local. */
+export function clearUrlPreviewCache(): void {
+  previewCache.clear();
+}
+
+/**
+ * Cached preview lookup. External pages, especially YouTube, throttle repeated
+ * requests, so a short-lived cache keeps re-pasting the same link cheap.
+ */
+export async function previewExternalUrl(rawUrl: string): Promise<UrlPreviewResult> {
+  const now = Date.now();
+  const cached = previewCache.get(rawUrl);
+
+  if (cached && cached.expiresAt > now) {
+    return cached.result;
+  }
+
+  if (cached) {
+    previewCache.delete(rawUrl);
+  }
+
+  const result = await fetchUrlPreview(rawUrl, urlPreviewOptions());
+
+  if (previewCache.size >= PREVIEW_CACHE_MAX_ENTRIES) {
+    for (const [key, entry] of previewCache) {
+      if (entry.expiresAt <= now) {
+        previewCache.delete(key);
+      }
+    }
+
+    if (previewCache.size >= PREVIEW_CACHE_MAX_ENTRIES) {
+      const oldest = previewCache.keys().next();
+
+      if (!oldest.done) {
+        previewCache.delete(oldest.value);
+      }
+    }
+  }
+
+  previewCache.set(rawUrl, { expiresAt: now + PREVIEW_CACHE_TTL_MS, result });
+  return result;
 }

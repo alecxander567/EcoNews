@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  clearUrlPreviewCache,
   resetNewsProviderFactory,
   setNewsProviderFactory,
   setUrlPreviewFetcher,
@@ -80,6 +81,7 @@ afterEach(() => {
   resetNewsProviderFactory();
   resetHostAddressResolver();
   setUrlPreviewFetcher(undefined);
+  clearUrlPreviewCache();
 });
 
 describe('news ingestion', () => {
@@ -325,6 +327,146 @@ describe('URL previews', () => {
     expect(looping.status).toBe(400);
     expect(looping.body.error.code).toBe('URL_PREVIEW_INVALID_URL');
     expect(hops).toBeLessThanOrEqual(5);
+  });
+
+  it('previews YouTube links through oEmbed and tolerates a throttled watch page', async () => {
+    const requested: string[] = [];
+
+    setUrlPreviewFetcher(async (input) => {
+      const url = String(input);
+      requested.push(url);
+
+      if (url.includes('/oembed')) {
+        return new Response(
+          JSON.stringify({
+            title: 'Restoring seagrass meadows',
+            author_name: 'Ocean Stories',
+            thumbnail_url: 'https://i.ytimg.com/vi/abc123/hqdefault.jpg',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response(null, { status: 429, headers: { 'retry-after': '0' } });
+    });
+
+    const auth = await authenticatedUser();
+    const response = await request(app)
+      .post(`${baseUrl}/url-preview`)
+      .set(auth)
+      .send({ url: 'https://youtu.be/abc123' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      title: 'Restoring seagrass meadows',
+      summary: null,
+      imageUrl: 'https://i.ytimg.com/vi/abc123/hqdefault.jpg',
+      publisherName: 'Ocean Stories',
+    });
+    expect(requested.some((url) => url.includes('/oembed'))).toBe(true);
+  });
+
+  it('fills the YouTube description from the watch page when it is available', async () => {
+    setUrlPreviewFetcher(async (input) => {
+      const url = String(input);
+
+      if (url.includes('/oembed')) {
+        return new Response(
+          JSON.stringify({
+            title: 'Tidal power',
+            thumbnail_url: 'https://i.ytimg.com/vi/xyz987/hqdefault.jpg',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return htmlResponse(
+        '<html><head><meta property="og:description" content="How tidal turbines work."></head></html>',
+      );
+    });
+
+    const auth = await authenticatedUser();
+    const response = await request(app)
+      .post(`${baseUrl}/url-preview`)
+      .set(auth)
+      .send({ url: 'https://www.youtube.com/watch?v=xyz987' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      title: 'Tidal power',
+      summary: 'How tidal turbines work.',
+      publisherName: 'YouTube',
+    });
+  });
+
+  it('retries throttled pages and reports a retryable upstream error', async () => {
+    let attempts = 0;
+
+    setUrlPreviewFetcher(async () => {
+      attempts += 1;
+      return new Response(null, { status: 429, headers: { 'retry-after': '0' } });
+    });
+
+    const auth = await authenticatedUser();
+    const response = await request(app)
+      .post(`${baseUrl}/url-preview`)
+      .set(auth)
+      .send({ url: 'https://news.example.com/throttled' });
+
+    expect(response.status).toBe(502);
+    expect(response.body.error.code).toBe('URL_PREVIEW_UPSTREAM_UNAVAILABLE');
+    expect(attempts).toBe(3);
+  });
+
+  it('retries a throttled page before succeeding', async () => {
+    let attempts = 0;
+
+    setUrlPreviewFetcher(async () => {
+      attempts += 1;
+
+      if (attempts === 1) {
+        return new Response(null, { status: 429, headers: { 'retry-after': '0' } });
+      }
+
+      return htmlResponse(
+        '<html><head><meta property="og:title" content="Recovered story"></head></html>',
+      );
+    });
+
+    const auth = await authenticatedUser();
+    const response = await request(app)
+      .post(`${baseUrl}/url-preview`)
+      .set(auth)
+      .send({ url: 'https://news.example.com/retry' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.title).toBe('Recovered story');
+    expect(attempts).toBe(2);
+  });
+
+  it('caches previews for repeated links', async () => {
+    let attempts = 0;
+
+    setUrlPreviewFetcher(async () => {
+      attempts += 1;
+      return htmlResponse(
+        '<html><head><meta property="og:title" content="Cached story"></head></html>',
+      );
+    });
+
+    const auth = await authenticatedUser();
+    const send = () =>
+      request(app)
+        .post(`${baseUrl}/url-preview`)
+        .set(auth)
+        .send({ url: 'https://news.example.com/cached' });
+
+    const first = await send();
+    const second = await send();
+
+    expect(first.body.data.title).toBe('Cached story');
+    expect(second.body.data.title).toBe('Cached story');
+    expect(attempts).toBe(1);
   });
 });
 

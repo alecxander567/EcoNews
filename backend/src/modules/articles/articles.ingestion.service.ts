@@ -1,7 +1,7 @@
 import type { ArticleOrigin, ArticleSourceType } from '@prisma/client';
 
 import { env } from '../../config/env';
-import { getNewsProvider, previewExternalUrl } from '../../infrastructure/news';
+import { getNewsProvider, previewExternalUrl, UrlUpstreamError } from '../../infrastructure/news';
 import type { NewsSourceConfig, RawNewsItem } from '../../infrastructure/news/news.types';
 import { logger } from '../../infrastructure/logging/logger';
 import { HttpError } from '../../shared/errors/http-error';
@@ -216,6 +216,14 @@ export const articlesIngestionService = {
     try {
       preview = await previewExternalUrl(normalized);
     } catch (error) {
+      if (error instanceof UrlUpstreamError) {
+        throw new HttpError(
+          502,
+          'The page is temporarily unavailable. Please try again shortly.',
+          'URL_PREVIEW_UPSTREAM_UNAVAILABLE',
+        );
+      }
+
       if (error instanceof UrlSafetyError) {
         throw new HttpError(400, error.message, `URL_PREVIEW_${error.code}`);
       }

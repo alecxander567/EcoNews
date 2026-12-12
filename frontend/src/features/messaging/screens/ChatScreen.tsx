@@ -11,8 +11,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
 import { Screen } from "../../../components/ui/Screen";
 import { UserAvatar } from "../../../components/ui/UserAvatar";
@@ -42,12 +40,10 @@ import {
 export function ChatScreen() {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  // Distance from the content's top to the screen top. Do not add the bottom
+  // safe-area inset: the keyboard covers that area, and adding it leaves a gap
+  // above the keyboard on devices with a taller navigation bar.
   const headerHeight = useHeaderHeight();
-  const insets = useSafeAreaInsets();
-  // The screen's safe-area padding sits inside the view that is being avoided,
-  // so the keyboard offset must include it for the composer to clear the
-  // keyboard exactly.
-  const keyboardOffset = headerHeight + insets.bottom;
   const params = useLocalSearchParams<{ conversationId?: string | string[] }>();
   const conversationId = Array.isArray(params.conversationId)
     ? params.conversationId[0]
@@ -165,7 +161,7 @@ export function ChatScreen() {
       <KeyboardAvoidingView
         style={styles.root}
         behavior="padding"
-        keyboardVerticalOffset={keyboardOffset}
+        keyboardVerticalOffset={headerHeight}
       >
         <View style={styles.header}>
           <UserAvatar

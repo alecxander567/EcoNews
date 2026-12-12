@@ -4,7 +4,7 @@ import { buildFallbackArticleAction, generateArticleAction } from './articles.ac
 import type { ArticleActionDto } from './articles.types';
 
 export const articleActionsService = {
-  /** Returns an AI-written "What can you do?" note for one published article. */
+  /** Returns the AI-written "About this article" summary for one published article. */
   async getAction(articleId: string): Promise<ArticleActionDto> {
     const context = await articlesRepository.findActionContext(articleId);
 

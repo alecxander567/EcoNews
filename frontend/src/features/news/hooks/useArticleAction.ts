@@ -3,7 +3,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { articlesService } from "../services/articles.service";
 import type { ArticleAction } from "../types/article";
 
-/** Owns server state for an article's "What can you do?" note. */
+/** Owns server state for an article's "About this article" summary. */
 export function useArticleAction(
   articleId: string,
 ): UseQueryResult<ArticleAction, Error> {

@@ -26,7 +26,7 @@ function actionErrorMessage(error: Error | null): string {
   if (error instanceof HttpError) {
     return error.message;
   }
-  return "We could not load ideas for this story. Please try again.";
+  return "We could not load the summary for this story. Please try again.";
 }
 
 export function ArticleActionSection({ articleId }: ArticleActionSectionProps) {
@@ -38,8 +38,12 @@ export function ArticleActionSection({ articleId }: ArticleActionSectionProps) {
   return (
     <View style={styles.section}>
       <View style={styles.headingRow}>
-        <Ionicons name="sparkles-outline" size={18} color={colors.primary} />
-        <Text style={styles.heading}>What can you do?</Text>
+        <Ionicons
+          name="information-circle-outline"
+          size={18}
+          color={colors.primary}
+        />
+        <Text style={styles.heading}>About this article</Text>
       </View>
 
       {isPending ? (

@@ -60,7 +60,7 @@ afterEach(() => {
 });
 
 describe('article action generation', () => {
-  it('builds a prompt that researches environmental responses and summarizes other topics', () => {
+  it('builds a prompt that summarizes the article without advice', () => {
     const prompt = buildArticleActionPrompt({
       title: 'Barangay clean-up drive',
       summary: 'Residents collected plastic waste.',
@@ -70,12 +70,13 @@ describe('article action generation', () => {
 
     expect(prompt).toContain('Barangay clean-up drive');
     expect(prompt).toContain('Community');
-    expect(prompt).toContain('Google Search');
-    expect(prompt).toContain('not environmental');
-    expect(prompt).toContain('summary of the article');
+    expect(prompt).toContain('About this article');
+    expect(prompt).toContain('neutral summary of the article');
+    expect(prompt).toContain('Do not search the web');
+    expect(prompt).toContain('Do not give advice');
     expect(prompt).toContain('Do not mention EcoNews');
+    expect(prompt).not.toContain('Google Search');
     expect(prompt).not.toContain('Follow EcoNews');
-    expect(prompt).not.toContain('government is already implementing a project');
   });
 
   it('normalizes plain-text responses and rejects unusable text', () => {
@@ -98,7 +99,27 @@ describe('article action generation', () => {
     expect(parseArticleAction('Plant native trees with your neighbors and bring')).toBeNull();
   });
 
-  it('falls back to citizen guidance for environmental topics and a summary otherwise', () => {
+  it('falls back to the article summary without advice', () => {
+    const summaryFallback = buildFallbackArticleAction({
+      title: 'Barangay river clean-up',
+      summary: 'Residents removed two tons of plastic from the river.',
+      excerpt: null,
+      categories: [{ name: 'Community', slug: 'community' }],
+    });
+
+    expect(summaryFallback).toBe('Residents removed two tons of plastic from the river.');
+
+    const excerptFallback = buildFallbackArticleAction({
+      title: 'New film tops the box office',
+      summary: null,
+      excerpt: 'A local film broke opening-weekend records.',
+      categories: [{ name: 'Entertainment', slug: 'entertainment' }],
+    });
+
+    expect(excerptFallback).toBe('A local film broke opening-weekend records.');
+    expect(excerptFallback).not.toContain('As a citizen');
+    expect(excerptFallback).not.toContain('EcoNews');
+
     expect(
       buildFallbackArticleAction({
         title: 'Community clean-up',
@@ -106,28 +127,7 @@ describe('article action generation', () => {
         excerpt: null,
         categories: [{ name: 'Community', slug: 'community' }],
       }),
-    ).toContain('As a citizen');
-
-    const articleSpecificFallback = buildFallbackArticleAction({
-      title: 'Barangay river clean-up',
-      summary: 'Residents removed two tons of plastic from the river.',
-      excerpt: null,
-      categories: [{ name: 'Community', slug: 'community' }],
-    });
-
-    expect(articleSpecificFallback).toContain('two tons of plastic');
-    expect(articleSpecificFallback).toContain('As a citizen');
-
-    const summaryFallback = buildFallbackArticleAction({
-      title: 'New film tops the box office',
-      summary: 'A local film broke opening-weekend records.',
-      excerpt: null,
-      categories: [{ name: 'Entertainment', slug: 'entertainment' }],
-    });
-
-    expect(summaryFallback).toContain('opening-weekend records');
-    expect(summaryFallback).not.toContain('government');
-    expect(summaryFallback).not.toContain('EcoNews');
+    ).toBe('A short summary is not available for this story right now.');
   });
 
   it('never builds a fallback from a summary that stops mid-sentence', () => {
@@ -139,8 +139,8 @@ describe('article action generation', () => {
       categories: [{ name: 'Community', slug: 'community' }],
     });
 
-    expect(environmental).toContain('As a citizen');
     expect(environmental).not.toContain('two tons');
+    expect(environmental).toBe('A short summary is not available for this story right now.');
 
     const other = buildFallbackArticleAction({
       title: 'New film tops the box office',
@@ -163,7 +163,7 @@ describe('GET /api/v1/articles/:id/action', () => {
     const response = await request(app).get(`${baseUrl}/${article.id}/action`);
 
     expect(response.status).toBe(200);
-    expect(response.body.data.text).toContain('As a citizen');
+    expect(response.body.data.text).toBe('A summary of the story.');
     expect(response.body.data.sources).toEqual([]);
   });
 

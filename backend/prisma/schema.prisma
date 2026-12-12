@@ -253,8 +253,8 @@ model Article {
   imageUrl       String?       @map("image_url") @db.Text
   publisherName  String?       @map("publisher_name") @db.VarChar(200)
   publishedAt    DateTime?     @map("published_at")
-  // Cached AI-written "What can you do?" note. Generated once per article so
-  // the same story always shows the same guidance.
+  // Cached AI-written "About this article" summary. Generated once per article
+  // so the same story always shows the same text.
   actionNote     String?       @map("action_note") @db.Text
   actionSources  Json?         @map("action_sources") @db.Json
   status         ArticleStatus @default(PUBLISHED)
